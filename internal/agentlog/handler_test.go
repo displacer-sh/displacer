@@ -28,6 +28,18 @@ func TestHandler_Calls_MaskedInBothPlaces(t *testing.T) {
 			l.With("node", "pg", "secret", "s-sekrit").WithGroup("req").Info("x", "id", 7)
 		}, map[string]string{"node": "pg", "secret": "[redacted]", "req.id": "7"}, "s-sekrit"},
 		{"in the message", func(l *slog.Logger) { l.Info("PGPASSWORD=pw-sekrit leaked") }, nil, "pw-sekrit"},
+		{"a map holding a token", func(l *slog.Logger) {
+			l.Info("cfg", "opts", map[string]string{"hub": "h:7600", "hub_token": "tok-sekrit"})
+		}, nil, "tok-sekrit"},
+		{"a struct holding a key", func(l *slog.Logger) {
+			l.Info("cfg", "opts", struct {
+				Name   string
+				APIKey string
+			}{"dx", "k-sekrit"})
+		}, nil, "k-sekrit"},
+		{"a slice of URLs with credentials", func(l *slog.Logger) {
+			l.Info("mirrors", "urls", []string{"https://u:pw-sekrit@x.example/"})
+		}, nil, "pw-sekrit"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

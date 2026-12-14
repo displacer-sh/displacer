@@ -76,7 +76,8 @@ func (h *handler) WithGroup(name string) slog.Handler {
 
 // mask is a with its secrets masked: the whole value when its key names a
 // secret, and credentials in its text otherwise. An error becomes its
-// masked text, which is how slog's handlers print one anyway.
+// masked text, which is how slog's handlers print one anyway. Any other
+// value of kind Any is masked through its JSON (maskAny).
 func mask(a slog.Attr) slog.Attr {
 	a.Value = a.Value.Resolve()
 	if redact.Key(a.Key) && a.Value.Kind() != slog.KindGroup {
@@ -100,6 +101,8 @@ func mask(a slog.Attr) slog.Attr {
 			a.Value = slog.StringValue(redact.String(v.Error()))
 		case fmt.Stringer:
 			a.Value = slog.StringValue(redact.String(v.String()))
+		default:
+			a.Value = slog.AnyValue(maskAny(v))
 		}
 	}
 	return a
