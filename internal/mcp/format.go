@@ -3,6 +3,8 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"displacer.sh/displacer/internal/controller"
@@ -69,8 +71,8 @@ func formatStatus(st controller.Status) string {
 		}
 		b.WriteString("\n")
 	}
-	for svc, n := range st.Needs {
-		fmt.Fprintf(&b, "\nin use for %s: %s (displacer_done puts it back)", n.Intent, svc)
+	for _, svc := range slices.Sorted(maps.Keys(st.Needs)) {
+		fmt.Fprintf(&b, "\nin use for %s: %s (displacer_done puts it back)", st.Needs[svc].Intent, svc)
 	}
 	if len(st.Advice) > 0 {
 		b.WriteString("\n\nadvice (displacer_apply with these IDs):\n")

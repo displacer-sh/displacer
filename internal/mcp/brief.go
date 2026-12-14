@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"displacer.sh/displacer/internal/controller"
@@ -38,8 +40,8 @@ func Brief(st controller.Status) string {
 	line("on this machine", here)
 	line("on servers", there)
 	line("forked here", forked)
-	for svc, n := range st.Needs {
-		fmt.Fprintf(&b, "  in use for %s: %s (displacer_done when finished)\n", n.Intent, svc)
+	for _, svc := range slices.Sorted(maps.Keys(st.Needs)) {
+		fmt.Fprintf(&b, "  in use for %s: %s (displacer_done when finished)\n", st.Needs[svc].Intent, svc)
 	}
 	if st.EnvFile != "" {
 		fmt.Fprintf(&b, "  addresses: source %s before a dev server or tests\n", st.EnvFile)
