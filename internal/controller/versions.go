@@ -1,0 +1,152 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"displacer.sh/displacer/internal/tunnel"
+	"displacer.sh/displacer/internal/wire"
+)
+
+// A node's build says what it has (wire.Version, from the handshake).
+// Before an action that needs a feature the controller checks the node
+// has it, and refuses that action for that node with a reason naming the
+// node, its build and the release that adds the feature. A node from
+// before versions (legacy) lists nothing: it's probed once per session
+// (its caps answer shows the features every node that answers it has),
+// and an action it can't be shown to have is tried, its "unknown method"
+// answer read as ErrUnsupported as before.
+
+// NodeVersion is a node's build and the features it has.
+type NodeVersion struct {
+	wire.Version
+	// Shown is, for a legacy node, what probing showed it has.
+	Shown []string `json:"shown,omitempty"`
+}
+
+// Has reports whether the node has feature f.
+func (v NodeVersion) Has(f string) bool {
+	return v.Version.Has(f) || slices.Contains(v.Shown, f)
+}
+
+// versioned is a Node that can say what its build has. Others (this
+// machine's node, and test nodes) run this build.
+type versioned interface {
+	Version(ctx context.Context) (NodeVersion, error)
+}
+
+// nodeVersion is node n's build.
+func (c *Controller) nodeVersion(ctx context.Context, n string) (NodeVersion, error) {
+	if vn, ok := c.nodeFor(n).(versioned); ok {
+		return vn.Version(ctx)
+	}
+	return NodeVersion{Version: wire.This()}, nil
+}
+
+// Version is the agent's build, probing a legacy agent once per session.
+func (r *RemoteNode) Version(ctx context.Context) (NodeVersion, error) {
+	p, err := r.get()
+	if err != nil {
+		return NodeVersion{}, err
+	}
+	if err := ProbeLegacy(ctx, p); err != nil {
+		return NodeVersion{}, err
+	}
+	shown, _ := p.Shown()
+	return NodeVersion{Version: p.Version, Shown: shown}, nil
+}
+
+// ProbeLegacy asks a legacy node for its caps, once per session, and
+// records what that shows it has (tunnel.Peer.SetShown). A node that
+// sends a version isn't probed.
+// A failure that isn't an answer is returned, and the node is probed again
+// next time.
+func ProbeLegacy(ctx context.Context, p *tunnel.Peer) error {
+	if !p.Version.Legacy() {
+		return nil
+	}
+	if _, probed := p.Shown(); probed {
+		return nil
+	}
+	var caps wire.Caps
+	err := unsupported(p.Call(ctx, wire.MCaps, struct{}{}, &caps))
+	if err != nil && !errors.Is(err, ErrUnsupported) {
+		return err
+	}
+	p.SetShown(wire.LegacyShown(caps, err == nil))
+	return nil
+}
+
+// featureErr is an action refused because a node's build lacks a
+// feature. It is ErrUnsupported too, so callers that cope with an older
+// node's "unknown method" cope with it the same way.
+type featureErr struct{ *wire.FeatureError }
+
+func (e featureErr) Unwrap() []error { return []error{ErrUnsupported, e.FeatureError} }
+
+// need refuses an action whose feature a node's build lacks. A legacy
+// node isn't refused here: the call is tried, as before versions.
+func (r *RemoteNode) need(p *tunnel.Peer, f string) error {
+	var fe *wire.FeatureError
+	if errors.As(wire.Need(r.name, p.Version, f), &fe) {
+		return featureErr{fe}
+	}
+	return nil
+}
+
+// callFor runs an RPC that needs feature f.
+func (r *RemoteNode) callFor(ctx context.Context, f, m string, params, result any) error {
+	p, err := r.get()
+	if err != nil {
+		return err
+	}
+	if err := r.need(p, f); err != nil {
+		return err
+	}
+	return p.Call(ctx, m, params, result)
+}
+
+// gateSpec is spec as node n can run it (wire.GateSpec): settings it
+// can't honor are dropped with a warning in the instance's events, and
+// one it must honor refuses the placement.
+func (c *Controller) gateSpec(ctx context.Context, n string, spec wire.ServiceSpec) (wire.ServiceSpec, error) {
+	v, err := c.nodeVersion(ctx, n)
+	if err != nil {
+		return spec, err
+	}
+	out, dropped, err := wire.GateSpec(spec, n, v.Version, v.Has)
+	if err != nil {
+		return spec, err
+	}
+	for _, d := range dropped {
+		c.event("warning: %s", wire.DroppedNote(spec.Service, n, v.Version, d))
+	}
+	return out, nil
+}
+
+// checkSpec refuses, before anything stops, a placement of svc on n that
+// needs a feature n's build lacks.
+func (c *Controller) checkSpec(ctx context.Context, svc, n string) error {
+	v, err := c.nodeVersion(ctx, n)
+	if err != nil {
+		return err
+	}
+	_, _, err = wire.GateSpec(c.runSpec(svc, n), n, v.Version, v.Has)
+	return err
+}
+
+// specWarnings says which of svc's settings node n's build doesn't honor,
+// for a placement's notes (the events say it too, from gateSpec).
+func (c *Controller) specWarnings(ctx context.Context, svc, n string) []string {
+	v, err := c.nodeVersion(ctx, n)
+	if err != nil {
+		return nil
+	}
+	_, dropped, _ := wire.GateSpec(c.runSpec(svc, n), n, v.Version, v.Has)
+	out := make([]string, 0, len(dropped))
+	for _, d := range dropped {
+		out = append(out, wire.DroppedNote(svc, n, v.Version, d))
+	}
+	return out
+}

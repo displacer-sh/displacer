@@ -1,0 +1,409 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"displacer.sh/displacer/internal/compose"
+	"displacer.sh/displacer/internal/node"
+	"displacer.sh/displacer/internal/wire"
+)
+
+// recNode is a node that records what it is asked to do. Methods a move
+// doesn't use come from the nil embedded Node and would panic.
+type recNode struct {
+	Node
+	name    string
+	log     *callLog
+	engine  string
+	volumes map[string]wire.VolumeState // what Volumes reports
+	failOn  string                      // a call name that fails
+	noVols  bool                        // answers like an agent from before volumes moved
+	gone    bool                        // unreachable: every call is ErrNotConnected
+	noWarm  bool                        // answers like an agent from before warming
+	has     map[string]bool             // images it has, for WarmImage and HasImage
+	expects []wire.VolumeTransfer       // every ExpectVolume, as given
+	sized   bool                        // its volumes keep their size (Kubernetes)
+	ver     *NodeVersion                // its build; nil is this build (versions_test.go)
+	ran     []wire.ServiceSpec          // every RunService, as given
+}
+
+// Caps answers as a Docker node.
+func (n *recNode) Caps(context.Context) (wire.Caps, error) {
+	c := wire.DockerCaps
+	c.SizedVolumes = n.sized
+	return c, nil
+}
+
+type callLog struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (l *callLog) add(s string) {
+	l.mu.Lock()
+	l.calls = append(l.calls, s)
+	l.mu.Unlock()
+}
+
+func (n *recNode) do(call string) error {
+	if n.gone {
+		return ErrNotConnected
+	}
+	n.log.add(n.name + ":" + call)
+	if n.failOn != "" && strings.HasPrefix(call, n.failOn) {
+		return errors.New(call + " failed")
+	}
+	return nil
+}
+
+func (n *recNode) Name() string { return n.name }
+func (n *recNode) RunService(_ context.Context, s wire.ServiceSpec) error {
+	n.ran = append(n.ran, s)
+	return n.do("run " + s.Service)
+}
+func (n *recNode) RemoveService(_ context.Context, r wire.Ref) error {
+	return n.do("stop " + r.Service)
+}
+func (n *recNode) RunProxy(_ context.Context, p wire.ProxySpec) error {
+	return n.do(fmt.Sprintf("proxy %s->%s hold=%v", p.Service, p.Target, p.Hold))
+}
+func (n *recNode) RemoveProxy(_ context.Context, r wire.Ref) error {
+	return nil // start clears its slot's proxy every time: not interesting
+}
+func (n *recNode) Teardown(context.Context, string) error { return n.do("teardown") }
+func (n *recNode) EnsureImage(_ context.Context, image string) error {
+	return n.do("image " + image)
+}
+func (n *recNode) WarmImage(_ context.Context, image string) (wire.ImageWarmed, error) {
+	if n.noWarm {
+		return wire.ImageWarmed{}, ErrUnsupported
+	}
+	return wire.ImageWarmed{Pulled: !n.has[image]}, n.do("warm " + image)
+}
+func (n *recNode) HasImage(_ context.Context, image string) (bool, error) { return n.has[image], nil }
+func (n *recNode) Build(_ context.Context, p wire.BuildParams, tarCtx io.Reader) error {
+	_, _ = io.Copy(io.Discard, tarCtx)
+	return n.do("build " + p.Tag)
+}
+func (n *recNode) Volumes(_ context.Context, p wire.VolumesParams) (wire.VolumesInfo, error) {
+	if n.noVols {
+		return wire.VolumesInfo{}, ErrUnsupported
+	}
+	out := wire.VolumesInfo{Engine: n.engine}
+	for _, v := range p.Volumes {
+		st := n.volumes[v]
+		st.Name = v
+		out.Volumes = append(out.Volumes, st)
+	}
+	return out, nil
+}
+func (n *recNode) ExpectVolume(_ context.Context, t wire.VolumeTransfer, _ node.Progress) error {
+	n.expects = append(n.expects, t)
+	return n.do("expect " + t.Volume + " from " + t.Peer)
+}
+func (n *recNode) SendVolume(_ context.Context, t wire.VolumeTransfer, _ node.Progress) (wire.VolumeCopied, error) {
+	if err := n.do("send " + t.Volume + " to " + t.Peer); err != nil {
+		return wire.VolumeCopied{}, err
+	}
+	return wire.VolumeCopied{Bytes: 1000}, nil
+}
+func (n *recNode) RemoveVolume(_ context.Context, p wire.VolumeParams) error {
+	return n.do("rmvol " + p.Volume)
+}
+func (n *recNode) Status(context.Context, string) ([]wire.ContainerState, error) {
+	return nil, n.do("status")
+}
+func (n *recNode) RenameVolume(_ context.Context, p wire.VolumeRename) error {
+	if err := n.do("rename " + p.Volume + " " + p.To); err != nil {
+		return err
+	}
+	n.volumes[p.To] = n.volumes[p.Volume]
+	delete(n.volumes, p.Volume)
+	return nil
+}
+
+type recNodes struct{ m map[string]*recNode }
+
+func (f recNodes) Local() Node          { return f.m["laptop"] }
+func (f recNodes) Get(name string) Node { return f.m[name] }
+func (f recNodes) Ensure(_ context.Context, name string) error {
+	if f.m[name].gone {
+		return ErrNotConnected
+	}
+	return nil
+}
+func (f recNodes) Info(name string) NodeStatus {
+	return NodeStatus{Name: name, Connected: !f.m[name].gone}
+}
+func (f recNodes) Known(name string) bool { return f.m[name] != nil }
+
+// moveSetup is a base with api and db (volume dbdata) up on the laptop, and
+// box unused.
+func moveSetup(t *testing.T) (*Controller, *callLog, map[string]*recNode) {
+	t.Helper()
+	log := &callLog{}
+	full := map[string]wire.VolumeState{"dx_demo_dbdata": {Exists: true, Size: 5000}}
+	nodes := map[string]*recNode{
+		"laptop": {name: "laptop", log: log, engine: "e1", volumes: full},
+		"box":    {name: "box", log: log, engine: "e2", volumes: map[string]wire.VolumeState{}},
+	}
+	p := testProject("api", "db")
+	p.Dir = t.TempDir()
+	p.Services["db"].Image = "postgres:17"
+	p.Services["db"].Volumes = []compose.Volume{{Source: "dbdata", Target: "/var/lib/postgresql/data"}}
+	c := New(Deps{Project: p, Nodes: recNodes{nodes}})
+	c.placement = map[string]string{"db": "laptop", "api": "laptop"}
+	c.running = map[string]bool{"laptop/db": true, "laptop/api": true}
+	c.used = map[string]bool{"laptop": true}
+	return c, log, nodes
+}
+
+func TestPlace_VolumeMove_StopsCopiesStartsThenRemovesSource(t *testing.T) {
+	t.Parallel()
+	c, log, _ := moveSetup(t)
+	res, err := c.Place(context.Background(), "db", "box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"box:warm postgres:17",                  // before the pause
+		"box:proxy api->laptop hold=false",      // the target's names
+		"laptop:stop db",                        // pause starts
+		"laptop:proxy db->box hold=true",        // the slot it leaves
+		"box:expect dx_demo_dbdata from laptop", // ticket first
+		"laptop:send dx_demo_dbdata to box",     // then the source sends
+		"box:run db",                            // pause ends when ready
+		"laptop:proxy db->box hold=false",       // release
+		"laptop:rmvol dx_demo_dbdata",           // the move stands
+	}
+	if !reflect.DeepEqual(log.calls, want) {
+		t.Errorf("calls:\n got %q\nwant %q", log.calls, want)
+	}
+	if c.placementOf("db") != "box" || res.Copied != 1000 || res.Paused == "" {
+		t.Errorf("placement %s, result %+v", c.placementOf("db"), res)
+	}
+	if c.holding["db"] != nil {
+		t.Error("still holding db")
+	}
+}
+
+func TestCopyVolumes_Sizes_GoWithTheTicket(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		size     int64 // x-displacer.size
+		measured int64 // on the source; -1 unknown
+		want     wire.VolumeTransfer
+	}{
+		{"measured, no size named", 0, 5000, wire.VolumeTransfer{Data: 5000}},
+		{"size named", 20 << 30, 5000, wire.VolumeTransfer{Size: 20 << 30, Data: 5000}},
+		{"unmeasured", 0, -1, wire.VolumeTransfer{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _, nodes := moveSetup(t)
+			c.proj.Services["db"].Volumes[0].Size = tt.size
+			nodes["laptop"].volumes["dx_demo_dbdata"] = wire.VolumeState{Exists: true, Size: tt.measured}
+			if _, err := c.Place(context.Background(), "db", "box"); err != nil {
+				t.Fatal(err)
+			}
+			got := nodes["box"].expects
+			if len(got) != 1 || got[0].Size != tt.want.Size || got[0].Data != tt.want.Data {
+				t.Errorf("expects = %+v, want size %d data %d", got, tt.want.Size, tt.want.Data)
+			}
+		})
+	}
+}
+
+func TestSpecFor_VolumeSize_NamedVolumesOnly(t *testing.T) {
+	t.Parallel()
+	p := testProject("db")
+	p.Services["db"].Volumes = []compose.Volume{
+		{Source: "dbdata", Target: "/data", Size: 20 << 30},
+		{Source: "cache", Target: "/cache"},
+		{Source: "/srv", Target: "/srv", Bind: true, Size: 1},
+	}
+	got := SpecFor(p, "demo", "db").VolumeRequests
+	if want := map[string]int64{"dx_demo_dbdata": 20 << 30}; !maps.Equal(got, want) {
+		t.Errorf("VolumeRequests = %v, want %v", got, want)
+	}
+}
+
+func TestPlace_VolumeMoveCopyFails_GoesBackWithSourceData(t *testing.T) {
+	t.Parallel()
+	c, log, nodes := moveSetup(t)
+	nodes["laptop"].failOn = "send"
+	if _, err := c.Place(context.Background(), "db", "box"); err == nil {
+		t.Fatal("want an error")
+	}
+	got := strings.Join(log.calls, "\n")
+	for _, w := range []string{"box:stop db", "box:rmvol dx_demo_dbdata", "laptop:run db", "box:teardown"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in:\n%s", w, got)
+		}
+	}
+	if strings.Contains(got, "laptop:rmvol") {
+		t.Errorf("removed the source volume:\n%s", got)
+	}
+	if c.placementOf("db") != "laptop" || c.holding["db"] != nil {
+		t.Errorf("placement %s, holding %v", c.placementOf("db"), c.holding)
+	}
+}
+
+func TestPlace_VolumeMoveTargetHasData_RefusesBeforeStopping(t *testing.T) {
+	t.Parallel()
+	c, log, nodes := moveSetup(t)
+	nodes["box"].volumes["dx_demo_dbdata"] = wire.VolumeState{Exists: true}
+	_, err := c.Place(context.Background(), "db", "box")
+	if err == nil || !strings.Contains(err.Error(), "--fresh") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(log.calls) != 0 || c.placementOf("db") != "laptop" {
+		t.Errorf("calls %q, placement %s", log.calls, c.placementOf("db"))
+	}
+}
+
+func TestPlace_VolumeTooBigForItsSize_RefusesBeforeStopping(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		size   int64 // x-displacer.size
+		data   int64 // measured on the source
+		sized  bool  // the target keeps volume sizes
+		refuse bool
+	}{
+		{"too big, sized target", 1000, 5000, true, true},
+		{"fits", 5000, 5000, true, false},
+		{"no size named", 0, 5000, true, false},
+		{"unmeasured", 1000, -1, true, false},
+		{"too big, Docker target", 1000, 5000, false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, log, nodes := moveSetup(t)
+			c.proj.Services["db"].Volumes[0].Size = tt.size
+			nodes["laptop"].volumes["dx_demo_dbdata"] = wire.VolumeState{Exists: true, Size: tt.data}
+			nodes["box"].sized = tt.sized
+			_, err := c.Place(context.Background(), "db", "box")
+			if got := err != nil && strings.Contains(err.Error(), "x-displacer.size"); got != tt.refuse {
+				t.Fatalf("err = %v, want refused %v", err, tt.refuse)
+			}
+			if tt.refuse && (len(log.calls) != 0 || c.placementOf("db") != "laptop") {
+				t.Errorf("calls %q, placement %s", log.calls, c.placementOf("db"))
+			}
+		})
+	}
+}
+
+func TestPlanVolumes_Cases_WhatMoves(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		fresh      bool
+		mode       string
+		sameEng    bool
+		oldAgent   bool
+		srcMissing bool
+		wantCopy   bool
+		wantErr    string
+		wantNote   string
+	}{
+		{name: "default copies", wantCopy: true},
+		{name: "fresh flag", fresh: true, wantNote: "fresh"},
+		{name: "fresh in compose", mode: compose.VolumesFresh, wantNote: "fresh"},
+		{name: "one engine", sameEng: true, wantNote: "share one Docker engine"},
+		{name: "old agent", oldAgent: true, wantErr: "redeploy"},
+		{name: "never created", srcMissing: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _, nodes := moveSetup(t)
+			c.proj.Services["db"].VolumeMode = tt.mode
+			if tt.sameEng {
+				nodes["box"].engine = "e1"
+			}
+			nodes["box"].noVols = tt.oldAgent
+			if tt.srcMissing {
+				nodes["laptop"].volumes = map[string]wire.VolumeState{}
+			}
+			m, notes, err := c.planVolumes(context.Background(), "db", "laptop", "box", tt.fresh)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (m != nil) != tt.wantCopy {
+				t.Errorf("move = %+v, want copy %v", m, tt.wantCopy)
+			}
+			if tt.wantNote != "" && !strings.Contains(strings.Join(notes, " "), tt.wantNote) {
+				t.Errorf("notes = %q, want %q", notes, tt.wantNote)
+			}
+		})
+	}
+}
+
+func TestMovableVolumes_BindSharedAnonymous_NamedAndAnonymousMove(t *testing.T) {
+	t.Parallel()
+	p := testProject("db", "backup")
+	p.Services["db"].Volumes = []compose.Volume{
+		{Source: "/src", Target: "/src", Bind: true},
+		{Source: "dbdata", Target: "/data"},
+		{Target: "/scratch"},
+		{Source: "dumps", Target: "/dumps"},
+	}
+	p.Services["backup"].Volumes = []compose.Volume{{Source: "dumps", Target: "/in", RO: true}}
+	c := New(Deps{Project: p, Nodes: fakeNodes{local: "laptop"}})
+	names, notes := c.movableVolumes("db")
+	if want := []string{"dx_demo_dbdata", "dx_demo_db_anon2"}; !reflect.DeepEqual(names, want) {
+		t.Errorf("names = %q, want %q", names, want)
+	}
+	if len(notes) != 1 || !strings.Contains(notes[0], "shared with backup") {
+		t.Errorf("notes = %q", notes)
+	}
+}
+
+func TestBinaryBytes_Units_AsWritten(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		n    int64
+		want string
+	}{
+		{512, "512B"},
+		{100 << 20, "100Mi"},
+		{314572800, "300Mi"},
+		{3 << 29, "1.5Gi"},
+		{20 << 30, "20Gi"},
+		{2 << 40, "2Ti"},
+	}
+	for _, tt := range tests {
+		if got := BinaryBytes(tt.n); got != tt.want {
+			t.Errorf("%d: %q, want %q", tt.n, got, tt.want)
+		}
+	}
+}
+
+func TestHumanBytes_Ranges_Formatted(t *testing.T) {
+	t.Parallel()
+	for n, want := range map[int64]string{-1: "size unknown", 999: "999 B", 1500: "1.5 kB", 45_600_000: "45.6 MB", 2_500_000_000: "2.50 GB"} {
+		if got := HumanBytes(n); got != want {
+			t.Errorf("HumanBytes(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+// TeamBase answers as an agent with no team base.
+func (n *recNode) TeamBase(context.Context, wire.TeamBaseParams) (wire.TeamBase, error) {
+	return wire.TeamBase{}, nil
+}

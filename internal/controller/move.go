@@ -1,0 +1,192 @@
+package controller
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"displacer.sh/displacer/internal/wire"
+)
+
+// maxHold bounds how long a host route waits for a moving service.
+const maxHold = 10 * time.Minute
+
+// moveWithData moves svc and its volumes (m): image ready on the target,
+// then a pause in which callers wait (held proxies and routes) while the
+// source stops, the volumes copy and the target starts. Until the target
+// is ready the source volumes are untouched, and any failure puts the
+// service back where it was. Callers hold placeMu.
+// Every node the move's plan uses is marked used, so going back releases
+// what the move set up there. The target's proxies come first, so its names
+// resolve. Once the service runs on the target it may have taken writes
+// there, so a later failure doesn't go back: it keeps the source's volumes
+// and says so.
+func (c *Controller) moveWithData(ctx context.Context, res PlaceResult, m *volumeMove) (PlaceResult, error) {
+	svc, from, to := m.svc, m.from, m.to
+	ch := Change{Kind: ChangeMove, Service: svc, From: from, To: to, Outcome: OutcomeStarted}
+	c.changed(ch, "%s: moving to %s with its data: %d volume(s), %s; it pauses while they copy",
+		svc, to, len(m.volumes), HumanBytes(m.total()))
+	if err := c.prepareImage(ctx, svc, to); err != nil {
+		ch.Outcome, ch.Step, ch.Error = OutcomeFailed, "image", err.Error()
+		c.changed(ch, "%s: failed before stopping it: %v", svc, err)
+		return res, err
+	}
+
+	c.hold(svc)
+	c.mu.Lock()
+	c.placement[svc] = to
+	c.mu.Unlock()
+	c.setBusy(svc, "moving to "+to)
+	defer c.setBusy(svc, "")
+	p := c.plan()
+	c.mu.Lock()
+	for n := range p.used {
+		c.used[n] = true
+	}
+	c.mu.Unlock()
+
+	var copied int64
+	stage, err := "proxies", c.ensureProxies(ctx, p, true)
+	paused := time.Now()
+	if err == nil {
+		stage, err = c.pauseAndCopy(ctx, p, m, &copied)
+	}
+	if err == nil {
+		stage, err = "start", c.reconcile(ctx)
+	}
+	c.mu.RLock()
+	started := c.running[slot(to, svc)]
+	c.mu.RUnlock()
+	if err != nil && !started {
+		c.rollback(ctx, m, stage, err)
+		return res, err
+	}
+	res.Paused = time.Since(paused).Round(time.Millisecond).String()
+	res.Copied = copied
+	c.release(ctx, svc)
+	if err != nil {
+		c.say(Event{Service: svc, To: to, Outcome: OutcomeFailed, Error: err.Error()},
+			"%s: running on %s, but: %v; the volumes on %s are kept", svc, to, err, from)
+		return res, err
+	}
+	res.Notes = append(res.Notes, c.removeVolumes(ctx, from, m.volumes)...)
+	ch.Outcome = OutcomeDone
+	c.changed(ch, "%s: moved with %s of data; paused %s", svc, HumanBytes(copied), res.Paused)
+	return res, c.saveState()
+}
+
+// pauseAndCopy stops svc on the source, points every proxy for it at the
+// target with hold set (the slot it leaves gets one too), and copies the
+// volumes. It says which stage failed.
+func (c *Controller) pauseAndCopy(ctx context.Context, p plan, m *volumeMove, copied *int64) (string, error) {
+	if err := c.nodeFor(m.from).RemoveService(ctx, wire.Ref{Project: c.id, Service: m.svc}); err != nil {
+		return "stop", fmt.Errorf("stop on %s: %w", m.from, err)
+	}
+	c.mu.Lock()
+	delete(c.running, slot(m.from, m.svc))
+	c.mu.Unlock()
+	if err := c.ensureProxies(ctx, p, false); err != nil {
+		return "proxies", err
+	}
+	n, err := c.copyVolumes(ctx, m)
+	*copied = n
+	if err != nil {
+		return "copy", err
+	}
+	return "", nil
+}
+
+// rollback puts a service whose move failed before it was ready on the
+// target back on the source, with the data it left there, and removes the
+// target's partial copies.
+func (c *Controller) rollback(ctx context.Context, m *volumeMove, stage string, cause error) {
+	c.changed(Change{Kind: ChangeMove, Service: m.svc, From: m.from, To: m.to, Outcome: OutcomeFailed, Step: stage,
+		Error: cause.Error()},
+		"%s: move failed (%s): %v; going back to %s", m.svc, stage, cause, m.from)
+	if err := c.nodeFor(m.to).RemoveService(ctx, wire.Ref{Project: c.id, Service: m.svc}); err != nil {
+		c.say(Event{Service: m.svc, To: m.to, Outcome: OutcomeFailed, Error: err.Error()}, "%s: removing it from %s: %v", m.svc, m.to, err)
+	}
+	for _, n := range c.removeVolumes(ctx, m.to, m.volumes) {
+		c.event("%s: %s", m.svc, n)
+	}
+	c.mu.Lock()
+	c.placement[m.svc] = m.from
+	delete(c.running, slot(m.to, m.svc))
+	c.mu.Unlock()
+	if err := c.reconcile(ctx); err != nil {
+		c.say(Event{Service: m.svc, To: m.from, Outcome: OutcomeFailed, Error: err.Error()}, "%s: restoring it on %s: %v", m.svc, m.from, err)
+	}
+	c.release(ctx, m.svc)
+}
+
+// prepareImage gets svc's image onto node n before the pause: pulled, or
+// built there.
+func (c *Controller) prepareImage(ctx context.Context, svc, n string) error {
+	s := c.proj.Services[svc]
+	tag := c.imageTag(s)
+	ready := n != c.localName() && c.readyImages(ctx, svc, n)
+	if s.Build != nil {
+		c.say(Event{Kind: KindBuild, Service: svc, To: n, Outcome: OutcomeStarted}, "building %s on %s", svc, n)
+		return c.build(ctx, c.nodeFor(n), s, tag)
+	}
+	if ready {
+		return nil
+	}
+	return c.nodeFor(n).EnsureImage(ctx, tag)
+}
+
+// hold makes new connections to svc wait instead of failing: proxies
+// created or retargeted from now on carry Hold, and host routes wait for
+// release.
+func (c *Controller) hold(svc string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.holding[svc] == nil {
+		c.holding[svc] = make(chan struct{})
+	}
+}
+
+// release ends a hold: proxies for svc are told to stop holding, and
+// waiting host routes dial.
+func (c *Controller) release(ctx context.Context, svc string) {
+	c.mu.Lock()
+	ch := c.holding[svc]
+	delete(c.holding, svc)
+	c.mu.Unlock()
+	if ch == nil {
+		return
+	}
+	defer close(ch)
+	p := c.plan()
+	for _, sl := range sortedKeys(p.slots) {
+		w := p.slots[sl]
+		n, s := splitSlot(sl)
+		if s != svc || w.real {
+			continue
+		}
+		spec := c.proxySpec(svc, w.target)
+		if w.proj != c.id {
+			spec.TargetProject = w.proj
+		}
+		if err := c.nodeFor(n).RunProxy(ctx, spec); err != nil {
+			c.event("%s: releasing its proxy on %s: %v", svc, n, err)
+		}
+	}
+}
+
+// waitHeld waits while svc is held, up to maxHold or ctx.
+func (c *Controller) waitHeld(ctx context.Context, svc string) {
+	c.mu.RLock()
+	ch := c.holding[svc]
+	c.mu.RUnlock()
+	if ch == nil {
+		return
+	}
+	t := time.NewTimer(maxHold)
+	defer t.Stop()
+	select {
+	case <-ch:
+	case <-t.C:
+	case <-ctx.Done():
+	}
+}
