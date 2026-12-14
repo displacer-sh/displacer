@@ -1,0 +1,9 @@
+big-shoulders-display-latin-800-normal.woff2 is a latin subset, in woff2, of Big Shoulders Display
+800, from the Fontsource package of that name: the same file as site/public/fonts holds.
+
+Big Shoulders Display. Copyright 2019 The Big Shoulders Project Authors
+(https://github.com/xotypeco/big_shoulders)
+
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). The licence lets
+the font be used, embedded and redistributed, alone or bundled with software, so long as it is not
+sold by itself and each copy carries the copyright notice and the licence.

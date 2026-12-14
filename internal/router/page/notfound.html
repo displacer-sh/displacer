@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Nothing at {{.Host}} · displacer</title>
+<style>
+{{.FontFace}}
+:root {
+  color-scheme: dark;
+  --background: #0f100f;
+  --surface: #171817;
+  --border-subtle: #202120;
+  --border: #2c2d2c;
+  --text: #edefee;
+  --text-secondary: #bcbdbc;
+  --text-muted: #868887;
+  --accent-solid: #ffa663;
+  --accent-text: #ffa663;
+  --halftone: #ffa663;
+  --focus: #dadcda;
+  --font-display: "Big Shoulders Display", "Avenir Next Condensed", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --font-text: "Libre Franklin", "Franklin Gothic Medium", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Commit Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --background: #f8f8f8;
+    --surface: #e8e8e8;
+    --border-subtle: #dadada;
+    --border: #c4c4c4;
+    --text: #222222;
+    --text-secondary: #5a5a5a;
+    --text-muted: #666666;
+    --accent-solid: #b95e00;
+    --accent-text: #9e4b00;
+    --halftone: #b95e00;
+    --focus: #383838;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--background); color: var(--text); -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 1rem/1.55 var(--font-text); }
+.page { max-width: 56rem; margin: 0 auto; padding: 1.5rem var(--gutter) 4rem; }
+.brand { display: flex; align-items: center; gap: 7px; }
+.brand svg { height: 16px; width: auto; flex: none; }
+.brand svg.word { height: 20px; fill: var(--text); }
+.brand .dots { fill: var(--halftone); }
+.brand .disc { fill: var(--text); }
+h1 { margin: clamp(3rem, 10vw, 6rem) 0 0; font: 800 clamp(3rem, 9vw, 5.5rem)/0.92 var(--font-display); }
+h1 .host { display: block; margin-top: 0.75rem; font: 400 clamp(1.125rem, 3vw, 1.75rem)/1.3 var(--font-mono); color: var(--text); overflow-wrap: break-word; }
+.lead { max-width: 34rem; margin: 1.5rem 0 0; font-size: 1.125rem; color: var(--text-secondary); }
+code { font-family: var(--font-mono); font-size: 0.92em; }
+.project { margin-top: 3.5rem; }
+.project h2 { margin: 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); font-size: 1.375rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.instance { margin-top: 1.25rem; }
+.instance h3 { margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: minmax(5rem, 10rem) minmax(0, 1fr); gap: 0.25rem 1.5rem; align-items: baseline; padding: 0.5rem 0; border-bottom: 1px solid var(--border-subtle); }
+.svc { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a { color: var(--text); text-decoration: underline; text-decoration-color: var(--text-muted); text-decoration-thickness: 1px; text-underline-offset: 0.2em; border-radius: 3px; }
+a:hover, a:focus-visible { color: var(--accent-text); text-decoration-color: currentColor; }
+a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.url { font-family: var(--font-mono); font-size: 0.875rem; overflow-wrap: break-word; }
+.empty { margin-top: 3rem; padding-top: 1.25rem; font-size: 1.125rem; border-top: 1px solid var(--border); color: var(--text-secondary); }
+.empty code { color: var(--text); }
+@media (max-width: 40rem) {
+  li { grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+<header class="brand" role="img" aria-label="Displacer">
+<svg viewBox="5 14.5 52.5 35" aria-hidden="true"><path class="dots" d="M21.43 33.14A1.27 1.27 0 1 1 21.43 30.86A18.6 18.6 0 0 0 21.43 33.14ZM17.41 30a1.13 1.13 0 1 0 2.26 0a1.13 1.13 0 1 0 -2.26 0ZM21.61 29.21A1.27 1.27 0 1 1 22.16 26.74A18.6 18.6 0 0 0 21.61 29.21ZM22.16 37.26A1.27 1.27 0 1 1 21.61 34.79A18.6 18.6 0 0 0 22.16 37.26ZM17.41 34a1.13 1.13 0 1 0 2.26 0a1.13 1.13 0 1 0 -2.26 0ZM13.07 32a0.93 0.93 0 1 0 1.86 0a0.93 0.93 0 1 0 -1.86 0ZM14.09 28a0.98 0.98 0 1 0 1.96 0a0.98 0.98 0 1 0 -1.96 0ZM16.9 25.07a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM22.76 25.02A1.27 1.27 0 1 1 23.26 23.88A18.6 18.6 0 0 0 22.76 25.02ZM23.27 40.13A1.28 1.28 0 1 1 22.75 38.97A18.6 18.6 0 0 0 23.27 40.13ZM16.9 38.93a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM14.09 36a0.98 0.98 0 1 0 1.96 0a0.98 0.98 0 1 0 -1.96 0ZM9.41 29.92a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM10.78 26a0.83 0.83 0 1 0 1.66 0a0.83 0.83 0 1 0 -1.66 0ZM13.34 22.81a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM16.8 20.72a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM20.73 20a1.27 1.27 0 1 0 2.54 0a1.27 1.27 0 1 0 -2.54 0ZM24.78 21.31A1.45 1.45 0 1 1 26.41 19.3A18.6 18.6 0 0 0 24.78 21.31ZM26.41 44.7A1.45 1.45 0 1 1 24.78 42.69A18.6 18.6 0 0 0 26.41 44.7ZM20.72 44a1.28 1.28 0 1 0 2.56 0a1.28 1.28 0 1 0 -2.56 0ZM16.8 43.28a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM13.34 41.19a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM10.78 38a0.83 0.83 0 1 0 1.66 0a0.83 0.83 0 1 0 -1.66 0ZM9.41 34.08a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM5.41 32a0.59 0.59 0 1 0 1.18 0a0.59 0.59 0 1 0 -1.18 0ZM5.89 28.02a0.61 0.61 0 1 0 1.22 0a0.61 0.61 0 1 0 -1.22 0ZM7.3 24.29a0.68 0.68 0 1 0 1.36 0a0.68 0.68 0 1 0 -1.36 0ZM9.56 21.05a0.78 0.78 0 1 0 1.56 0a0.78 0.78 0 1 0 -1.56 0ZM12.52 18.49a0.91 0.91 0 1 0 1.82 0a0.91 0.91 0 1 0 -1.82 0ZM16 16.78a1.06 1.06 0 1 0 2.12 0a1.06 1.06 0 1 0 -2.12 0ZM19.77 16.03a1.23 1.23 0 1 0 2.46 0a1.23 1.23 0 1 0 -2.46 0ZM23.6 16.28a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM27.44 18.28A1.57 1.57 0 1 1 29.89 16.38A18.6 18.6 0 0 0 27.44 18.28ZM29.89 47.62A1.57 1.57 0 1 1 27.44 45.72A18.6 18.6 0 0 0 29.89 47.62ZM23.6 47.72a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM19.77 47.97a1.23 1.23 0 1 0 2.46 0a1.23 1.23 0 1 0 -2.46 0ZM16 47.22a1.06 1.06 0 1 0 2.12 0a1.06 1.06 0 1 0 -2.12 0ZM12.52 45.51a0.91 0.91 0 1 0 1.82 0a0.91 0.91 0 1 0 -1.82 0ZM9.56 42.95a0.78 0.78 0 1 0 1.56 0a0.78 0.78 0 1 0 -1.56 0ZM7.3 39.71a0.68 0.68 0 1 0 1.36 0a0.68 0.68 0 1 0 -1.36 0ZM5.89 35.98a0.61 0.61 0 1 0 1.22 0a0.61 0.61 0 1 0 -1.22 0Z"/><circle class="disc" cx="40" cy="32" r="17"/></svg>
+<svg class="word" viewBox="3 -81 345 102" aria-hidden="true"><path d="M16.2 0.9Q10.4 0.9 7.3 -2.7Q4.1 -6.4 3.8 -14.7Q3.7 -17.6 3.6 -21.6Q3.6 -25.5 3.6 -29.9Q3.6 -34.2 3.6 -38.3Q3.7 -42.3 3.8 -45.3Q4.1 -53.7 7.3 -57.3Q10.5 -60.9 16.4 -60.9Q20.8 -60.9 23 -59.1Q25.2 -57.3 27.1 -53.8L29 -53.8L29 -80L41.9 -80L41.9 0L29 0L29 -6.2L27.1 -6.2Q25.2 -2.8 22.9 -0.9Q20.6 0.9 16.2 0.9ZM21.4 -8.5Q23.6 -8.5 25.9 -9.8Q28.1 -11 29 -13.3L29 -46.7Q28.1 -49 25.9 -50.2Q23.6 -51.5 21.4 -51.5Q19 -51.5 17.9 -50.2Q16.8 -49 16.7 -46.4Q16.4 -41.4 16.4 -35.5Q16.3 -29.5 16.4 -23.8Q16.4 -18 16.7 -13.6Q16.8 -11 17.9 -9.8Q19 -8.5 21.4 -8.5ZM51.3 -69.5L51.3 -80L65.2 -80L65.2 -69.5ZM51.8 0L51.8 -60L64.7 -60L64.7 0ZM90.2 0.9Q81.4 0.9 77.5 -2.9Q73.7 -6.7 73.4 -15.5Q73.3 -17.2 73.3 -19.4Q73.4 -21.7 73.5 -22.6L84.8 -22.6Q84.7 -19.9 84.7 -17.7Q84.7 -15.5 84.8 -14.1Q84.9 -11.2 86.3 -10Q87.6 -8.8 90.2 -8.8Q93.4 -8.8 94.8 -10Q96.2 -11.2 96.2 -14.1Q96.2 -15.4 96.2 -15.9Q96.2 -16.3 96.2 -16.7Q96.3 -17.1 96.2 -18.3Q96.2 -20.4 95.5 -21.7Q94.7 -23 92.8 -23.5L86.3 -25.4Q82 -26.7 79.1 -28.6Q76.1 -30.5 74.6 -33.4Q73.1 -36.4 73 -40.8Q73 -41.7 73 -42.6Q73 -43.4 73.1 -44.3Q73.1 -53.2 77 -57.1Q81 -60.9 90.8 -60.9Q99.8 -60.9 103.5 -57.2Q107.2 -53.4 107.6 -44.9Q107.7 -43.1 107.6 -40.8Q107.6 -38.5 107.5 -37.6L95.8 -37.6Q95.8 -38.7 95.9 -40.4Q95.9 -42.1 95.9 -43.8Q95.8 -45.5 95.8 -46.3Q95.7 -49 94.6 -50.1Q93.5 -51.2 90.8 -51.2Q88 -51.2 86.9 -50.1Q85.7 -49 85.6 -46.3Q85.6 -45 85.5 -44.3Q85.5 -43.7 85.5 -41.9Q85.5 -39.5 86.2 -38Q86.9 -36.4 89.4 -35.8L95.1 -34.3Q101.6 -32.7 104.9 -29.2Q108.1 -25.8 108.1 -19Q108.1 -18.1 108.1 -17.1Q108.1 -16.1 108.1 -15.1Q108.1 -6.6 104 -2.8Q99.9 0.9 90.2 0.9ZM116.4 20L116.4 -60L129.3 -60L129.3 -53.8L131.2 -53.8Q133.2 -57.3 135.4 -59.1Q137.6 -60.9 142 -60.9Q147.8 -60.9 151 -57.3Q154.2 -53.7 154.6 -45.3Q154.7 -42.7 154.7 -38.6Q154.8 -34.6 154.8 -30.2Q154.8 -25.7 154.7 -21.6Q154.7 -17.5 154.6 -14.7Q154.2 -6.4 150.7 -2.7Q147.2 0.9 141.3 0.9Q138.1 0.9 135.7 -0.7Q133.4 -2.4 131.2 -6.2L129.3 -6.2L129.3 20ZM136.1 -8.5Q138.5 -8.5 140 -9.8Q141.5 -11 141.7 -13.6Q141.8 -17.2 141.9 -21.4Q142 -25.6 142 -30Q142 -34.4 141.9 -38.6Q141.8 -42.8 141.7 -46.4Q141.5 -49 140.4 -50.2Q139.4 -51.5 136.9 -51.5Q134.7 -51.5 132.5 -50.2Q130.2 -49 129.3 -46.7L129.3 -13.3Q130.4 -10.8 132 -9.6Q133.5 -8.5 136.1 -8.5ZM163.8 0L163.8 -80L176.7 -80L176.7 0ZM197.8 0.8Q191.6 0.8 188.7 -2.4Q185.8 -5.5 185.2 -12.9Q185.1 -13.9 185.1 -15.2Q185.1 -16.5 185.1 -17.4Q185.5 -21.4 186.9 -24.3Q188.3 -27.1 191.3 -29.3Q194.3 -31.5 199.3 -33.5Q201.8 -34.6 204.3 -35.4Q206.8 -36.2 209.4 -36.9L209.4 -45.9Q209.4 -48.5 208.4 -49.8Q207.3 -51.2 204.3 -51.2Q201.8 -51.2 200.7 -50.1Q199.6 -49 199.5 -46.3Q199.4 -45.5 199.4 -43.8Q199.4 -42.1 199.4 -40.4Q199.4 -38.6 199.5 -37.6L186.9 -37.6Q186.9 -38.5 186.8 -40.8Q186.8 -43.1 186.8 -44.9Q187.1 -50.5 188.8 -54Q190.6 -57.6 194.4 -59.2Q198.2 -60.9 204.7 -60.9Q211.4 -60.9 215.2 -59.1Q219 -57.2 220.6 -53.2Q222.2 -49.2 222.2 -42.9L222.2 0L209.3 0L209.3 -6.2L207.6 -6.2Q205.9 -2.7 203.8 -1Q201.7 0.8 197.8 0.8ZM203.1 -8.5Q205.2 -8.5 206.8 -9.7Q208.4 -10.9 209.3 -13L209.3 -28.3Q207.6 -27.9 205.8 -27.3Q204.1 -26.6 202.6 -25.8Q199.9 -24.3 199 -22.2Q198 -20.1 197.9 -17.4Q197.8 -16.5 197.8 -15.6Q197.8 -14.8 197.9 -13.9Q198.1 -11.3 199.5 -9.9Q200.8 -8.5 203.1 -8.5ZM254.6 -37.6Q254.7 -38.7 254.7 -40.4Q254.7 -42.1 254.7 -43.8Q254.7 -45.5 254.6 -46.3Q254.5 -49 253.3 -50.1Q252.1 -51.2 249.4 -51.2Q246.6 -51.2 245.4 -50.1Q244.2 -49 244.1 -46.3Q244 -42.3 244 -38.2Q243.9 -34.2 243.9 -30.1Q243.9 -26.1 244 -22.1Q244 -18.1 244.1 -14.1Q244.2 -11.2 245.5 -10Q246.7 -8.8 249.6 -8.8Q252.2 -8.8 253.3 -10Q254.5 -11.2 254.6 -14.1Q254.7 -15.5 254.7 -17.7Q254.7 -19.9 254.6 -22.6L267.2 -22.6Q267.3 -21.7 267.3 -19.4Q267.4 -17.2 267.3 -15.5Q266.9 -6.7 262.8 -2.9Q258.7 0.9 249.6 0.9Q240.2 0.9 236 -2.9Q231.7 -6.7 231.2 -15.5Q231.1 -17.8 231.1 -21.6Q231 -25.4 231 -29.7Q231 -34.1 231.1 -38Q231.1 -41.9 231.2 -44.4Q231.8 -53.3 236 -57.1Q240.2 -60.9 249.4 -60.9Q258.6 -60.9 262.8 -57.2Q266.9 -53.4 267.3 -44.9Q267.4 -43.1 267.3 -40.8Q267.3 -38.5 267.2 -37.6ZM293.5 0.9Q284.2 0.9 279.9 -2.9Q275.6 -6.7 275.1 -15.5Q275 -17.8 275 -21.6Q274.9 -25.4 274.9 -29.7Q274.9 -34.1 275 -38Q275 -41.9 275.1 -44.4Q275.7 -53.3 280 -57.1Q284.2 -60.9 293.4 -60.9Q302.5 -60.9 306.6 -57.2Q310.8 -53.4 311.2 -44.9Q311.2 -43.7 311.3 -40.8Q311.3 -38 311.3 -34.5Q311.3 -31 311.1 -27.8L287.9 -27.8Q287.9 -24.4 287.9 -20.9Q288 -17.5 288.1 -14.1Q288.2 -11.2 289.4 -10Q290.7 -8.8 293.5 -8.8Q296.1 -8.8 297.2 -10Q298.4 -11.2 298.5 -14.1Q298.6 -15.5 298.6 -17.7Q298.6 -19.9 298.5 -22.6L311.1 -22.6Q311.2 -21.7 311.2 -19.4Q311.3 -17.2 311.2 -15.5Q310.8 -6.7 306.7 -2.9Q302.6 0.9 293.5 0.9ZM287.9 -36.8L298.6 -36.8Q298.6 -38.9 298.6 -40.9Q298.6 -42.9 298.6 -44.3Q298.6 -45.8 298.5 -46.3Q298.4 -48.9 297.2 -50.1Q296 -51.2 293.4 -51.2Q290.6 -51.2 289.4 -50.1Q288.2 -48.9 288.1 -46.3Q288 -43.9 288 -41.5Q287.9 -39.2 287.9 -36.8ZM319.8 0L319.8 -60L332.7 -60L332.7 -53L335 -53Q335.6 -57.1 337.6 -58.7Q339.7 -60.3 343 -60.3Q344.2 -60.3 345.3 -60.3Q346.4 -60.2 347 -60.1L347 -50.2L343.1 -50.2Q337.8 -50.2 335.6 -48.5Q333.3 -46.8 332.7 -43.7L332.7 0Z"/></svg>
+</header>
+<main>
+<h1>Nothing at <code class="host">{{range $i, $p := .HostParts}}{{if $i}}<wbr>{{end}}{{$p}}{{end}}</code></h1>
+<p class="lead">The host router has no service by that name. If this instance just started or restarted, reload in a moment.</p>
+{{range .Projects}}<section class="project">
+<h2>{{.Name}}</h2>
+{{range .Instances}}<div class="instance">
+<h3 title="{{.Name}}">{{.Name}}</h3>
+<ul>
+{{range .Rows}}<li><span class="svc" title="{{.Service}}">{{.Service}}</span><a class="url" href="{{.URL}}">{{range $i, $p := .URLParts}}{{if $i}}<wbr>{{end}}{{$p}}{{end}}</a></li>
+{{end}}</ul>
+</div>
+{{end}}</section>
+{{else}}<p class="empty">No instance with an HTTP service is running. Start one with <code>displacer up</code>.</p>
+{{end}}</main>
+</div>
+</body>
+</html>
