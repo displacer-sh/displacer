@@ -1,0 +1,42 @@
+# A demo project for displacer: Postgres and two small HTTP services. api
+# calls other and checks it can reach db. README.md shows how to run it.
+#
+# This is a plain Compose file. displacer keeps each service's name and
+# published ports the same wherever it runs, so api always finds other at
+# other:8080 and you always reach api at localhost:18080. Where each service
+# runs by default is in .displacer.yaml.
+name: demo
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: dev
+    ports:
+      - "15432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 1s
+      retries: 30
+
+  other:
+    build: ./svc
+    environment:
+      NAME: other
+    expose:
+      - "8080"
+
+  api:
+    build: ./svc
+    environment:
+      NAME: api
+      UPSTREAM: http://other:8080/
+      DB: db:5432
+    ports:
+      - "18080:8080"
+    depends_on: [db, other]
+
+volumes:
+  dbdata:

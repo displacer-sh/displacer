@@ -1,0 +1,15 @@
+# Where each service of this project runs by default. You commit this file.
+# A placement names a role, not a machine:
+#   local    this machine
+#   remote   your default server: the team's only machine, or the one
+#            `displacer up --remote MACHINE` names
+#   any other name is a role you map to one of your servers with
+#   `displacer role NAME MACHINE`
+# `displacer shift` overrides this file for your checkout only. It's saved in
+# .displacer/, which isn't committed. `displacer shift --save` writes here.
+# In a git worktree, entries that differ from the base checkout's file say
+# where that worktree's own copies of those services run.
+services:
+  api: local
+  db: remote
+  other: remote
