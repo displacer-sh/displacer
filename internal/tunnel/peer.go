@@ -209,14 +209,17 @@ type Handler func(peer *Peer, h wire.Header, c net.Conn)
 // Serve accepts streams from the peer until the session ends. Each stream
 // gets its own goroutine, which reads its Header and calls h. A stream
 // whose Header doesn't arrive within the handshake timeout is closed.
-// Serve doesn't wait for the handlers when it returns.
+// Serve returns once the session has ended and every handler has
+// returned.
 func (p *Peer) Serve(h Handler) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	for {
 		st, err := p.sess.accept()
 		if err != nil {
 			return
 		}
-		go func() {
+		wg.Go(func() {
 			var hdr wire.Header
 			_ = st.SetReadDeadline(time.Now().Add(handshakeTimeout))
 			if err := wire.ReadJSONLine(st, &hdr); err != nil {
@@ -225,7 +228,7 @@ func (p *Peer) Serve(h Handler) {
 			}
 			_ = st.SetReadDeadline(time.Time{})
 			h(p, hdr, st)
-		}()
+		})
 	}
 }
 
@@ -241,12 +244,17 @@ func Reply(c io.Writer, res any, err error) {
 }
 
 // Pipe copies both ways, half-closing each side as the other reaches EOF.
-// Once both directions have finished it closes both connections.
+// Once both directions have finished it closes both connections. A side
+// that fails, or that can't be half-closed, closes both at once.
 func Pipe(a, b net.Conn) {
 	done := make(chan struct{}, 2)
 	cp := func(dst, src net.Conn) {
-		_, _ = io.Copy(dst, src)
-		closeWrite(dst)
+		if _, err := io.Copy(dst, src); err != nil || !closeWrite(dst) {
+			// A side that failed, or one that can't pass the EOF on,
+			// ends both directions: the other copy would wait forever.
+			_ = a.Close()
+			_ = b.Close()
+		}
 		done <- struct{}{}
 	}
 	go cp(a, b)
@@ -257,10 +265,9 @@ func Pipe(a, b net.Conn) {
 	_ = b.Close()
 }
 
-// closeWrite half-closes c if it can: the other side reads EOF and may
-// still send.
-func closeWrite(c net.Conn) {
-	if cw, ok := c.(closeWriter); ok {
-		_ = cw.CloseWrite()
-	}
+// closeWrite half-closes c if it can, and reports whether it did: the
+// other side reads EOF and may still send.
+func closeWrite(c net.Conn) bool {
+	cw, ok := c.(closeWriter)
+	return ok && cw.CloseWrite() == nil
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/hashicorp/yamux"
@@ -274,10 +275,14 @@ func DialTCP(ctx context.Context, addr string, cfg ClientConfig) (*Peer, error) 
 
 // Listen accepts TCP connections on ln and runs a server handshake on each,
 // calling onPeer in its own goroutine, until ctx is done. Closing the
-// sessions onPeer receives is onPeer's job.
+// sessions onPeer receives is onPeer's job. When ctx ends it aborts the
+// handshakes still running and returns once each has finished, so onPeer
+// is never called after Listen returns.
 func Listen(ctx context.Context, ln net.Listener, cfg ServerConfig, onPeer func(*Peer)) error {
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
 	defer stop()
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -286,11 +291,19 @@ func Listen(ctx context.Context, ln net.Listener, cfg ServerConfig, onPeer func(
 			}
 			return fmt.Errorf("accept: %w", err)
 		}
-		go func() {
-			if p, err := Server(c, cfg); err == nil {
+		wg.Go(func() {
+			abort := context.AfterFunc(ctx, func() { _ = c.Close() })
+			p, err := Server(c, cfg)
+			if !abort() {
+				if err == nil {
+					_ = p.Close()
+				}
+				return
+			}
+			if err == nil {
 				onPeer(p)
 			}
-		}()
+		})
 	}
 }
 
