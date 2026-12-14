@@ -113,7 +113,7 @@ func (c *Controller) place(ctx context.Context, svc, to string, opts PlaceOption
 			res, err = c.moveWithData(ctx, res, m)
 			res.Duration = time.Since(t0).Round(time.Millisecond).String()
 			if err == nil || c.placementOf(svc) == to {
-				c.noteMoved(from, to, svc)
+				c.noteMoved(from, to, svc, opts.home)
 				_ = c.saveState()
 			}
 			return res, err
@@ -149,7 +149,7 @@ func (c *Controller) place(ctx context.Context, svc, to string, opts PlaceOption
 		}
 		return res, err
 	}
-	c.noteMoved(from, to, svc)
+	c.noteMoved(from, to, svc, opts.home)
 	if err := c.saveState(); err != nil {
 		return res, err
 	}

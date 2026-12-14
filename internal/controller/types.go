@@ -159,4 +159,7 @@ type PlaceOptions struct {
 	// keep it under a dated name and copy over it, instead of refusing.
 	// Going home and back do this: the copy being moved is the newer one.
 	KeepAside bool `json:"keepAside,omitempty"`
+	// home: this move is going home, so svc remembers where it came from
+	// (Away). Only Home sets it: a shift here by hand is an ordinary move.
+	home bool
 }

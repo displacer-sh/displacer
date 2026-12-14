@@ -74,7 +74,7 @@ func (c *Controller) HomeWith(ctx context.Context, o HomeOptions) HomeResult {
 			res.Failed = append(res.Failed, HomeFailure{Service: svc, Error: err.Error()})
 			continue
 		}
-		pr, err := c.place(ctx, svc, here, PlaceOptions{KeepAside: true})
+		pr, err := c.place(ctx, svc, here, PlaceOptions{KeepAside: true, home: true})
 		if err != nil {
 			res.Failed = append(res.Failed, HomeFailure{Service: svc, Error: err.Error()})
 			continue
@@ -171,16 +171,16 @@ func (c *Controller) placeAway(ctx context.Context, res PlaceResult, svc, from, 
 }
 
 // noteMoved updates where svc came from after it moved from `from` to `to`
-// with its data: coming here it remembers `from`; going back to where it
-// came from it forgets.
-func (c *Controller) noteMoved(from, to, svc string) {
+// with its data: going home here it remembers `from`; going back to where
+// it came from it forgets.
+func (c *Controller) noteMoved(from, to, svc string, home bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, ok := c.away[svc]
 	switch {
 	case ok && to == a.From:
 		delete(c.away, svc)
-	case !ok && to == c.localName() && from != to:
+	case !ok && home && to == c.localName() && from != to:
 		c.away[svc] = Away{From: from, Since: time.Now()}
 	}
 }

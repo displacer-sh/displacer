@@ -160,3 +160,23 @@ func TestHome_ServerAnswers_MovesWithDataAndRemembers(t *testing.T) {
 		t.Errorf("owed = %v", c.Owed())
 	}
 }
+
+// TestPlace_ShiftHere_NotAway shifts services from a server that answers
+// to this machine by hand. That is an ordinary move, not going home:
+// neither must show as offline from the server.
+func TestPlace_ShiftHere_NotAway(t *testing.T) {
+	t.Parallel()
+	for _, svc := range []string{"api", "db"} { // without data and with it
+		t.Run(svc, func(t *testing.T) {
+			t.Parallel()
+			c, _, _ := awaySetup(t)
+			// KeepAside as going home does: laptop already holds a copy of db.
+			if _, err := c.PlaceWith(context.Background(), svc, "laptop", PlaceOptions{KeepAside: true}); err != nil {
+				t.Fatal(err)
+			}
+			if a, ok := c.AwayFrom()[svc]; ok {
+				t.Fatalf("%s away after a shift here: %+v", svc, a)
+			}
+		})
+	}
+}
