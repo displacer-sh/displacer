@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"fmt"
+	"net"
 	"strings"
 
 	"displacer.sh/displacer/internal/mesh"
@@ -53,7 +54,7 @@ func explain(a server, l mesh.LinkInfo, hubJoined bool) (why, fix string) {
 // directReason reads a failed direct connection.
 func directReason(at mesh.Attempt) string {
 	host := at.Addr
-	if h, _, ok := strings.Cut(at.Addr, ":"); ok {
+	if h, _, err := net.SplitHostPort(at.Addr); err == nil {
 		host = h
 	}
 	e := at.Err

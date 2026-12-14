@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"displacer.sh/displacer/internal/controller"
 )
@@ -103,10 +104,13 @@ func boundArgs(in map[string]any) map[string]any {
 	return out
 }
 
-// firstLine is s's first line, cut to n bytes with an ellipsis.
+// firstLine is s's first line, cut to at most n bytes, at a rune's start, with an ellipsis.
 func firstLine(s string, n int) string {
 	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
 	if len(s) > n {
+		for n > 0 && !utf8.RuneStart(s[n]) {
+			n--
+		}
 		s = s[:n] + "…"
 	}
 	return s
