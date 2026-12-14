@@ -65,9 +65,9 @@ func (s *Server) Log() *slog.Logger { return s.o.Log }
 func (s *Server) Serves(id string) bool { return s.teamFor(id) != nil }
 
 // TLSInUse reports whether fp can't be enrolled in team id again, as
-// [trust.State.TLSInUse] decides: it was given to any device of the team,
-// revoked ones included, or belongs to a current machine. It's false for
-// a team this Server doesn't serve.
+// [trust.State.TLSInUse] decides: it was given to any device or machine of
+// the team, revoked and removed ones included. It's false for a team this
+// Server doesn't serve.
 //
 // TLSInUse takes the team's lock, so calling it inside [Server.InTeam]
 // for the same team deadlocks. Call it before InTeam, or inside InTeam

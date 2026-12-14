@@ -358,7 +358,10 @@
   {#if d.canRemove}
     <dialog class="sheet md-confirm" bind:this={confirmRemove} aria-labelledby="md-rm-t">
       <h2 id="md-rm-t">Take {c.name} out of the team?</h2>
-      <p>Its agent stops taking anyone's certificate. You can add it again with a new code.</p>
+      <p>
+        Its agent stops taking anyone's certificate, and its identity can't join again. To add the server back, start
+        its agent with a new state directory.
+      </p>
       <div class="sheet-acts">
         <button class="btn" type="button" onclick={() => confirmRemove?.close()}>Cancel</button>
         <button

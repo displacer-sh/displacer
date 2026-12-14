@@ -43,13 +43,16 @@ func (s *State) deviceByKey(id string) (Device, bool) {
 }
 
 // TLSInUse reports whether the TLS certificate with fingerprint fp was
-// ever given to a device of the team, revoked ones included, or belongs to
-// a current machine. Such a certificate can't be enrolled again, so a
-// revoked laptop's TLS identity never comes back.
+// ever given to a device or a machine of the team, revoked and removed
+// ones included. Such a certificate can't be enrolled again, so a revoked
+// laptop's or a removed server's TLS identity never comes back.
 func (s *State) TLSInUse(fp string) bool { return s.tlsInUse(fp) }
 
 // tlsInUse is [State.TLSInUse].
 func (s *State) tlsInUse(fp string) bool {
+	if s.retiredTLS[fp] {
+		return true
+	}
 	for _, d := range s.devices {
 		if d.TLS == fp {
 			return true

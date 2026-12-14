@@ -124,8 +124,10 @@ func newMachineRmCmd(e *env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "rm NAME",
 		Short: "Remove a machine from your team",
-		Long: `Remove a machine from your team. It stops taking anyone's certificate. It
-refuses while a service of a running project is placed there; move those
+		Long: `Remove a machine from your team. It stops taking anyone's certificate, and
+its key and TLS certificate can never join the team again: to bring the server
+back, start its agent with a new state directory and add it as a new machine.
+It refuses while a service of a running project is placed there; move those
 first, or pass --force.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

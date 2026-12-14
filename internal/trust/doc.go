@@ -20,8 +20,9 @@
 //   - Control keys belong to control planes. They sign certificates and
 //     nothing else, and can't receive an environment's secrets.
 //
-// A key that has been retired (a revoked device's or a removed control key)
-// never comes back, and neither does a revoked device's TLS identity.
+// A key that has been retired (a revoked device's, a removed machine's or a
+// removed control key) never comes back, and neither does a revoked
+// device's or a removed machine's TLS identity.
 //
 // # The log
 //

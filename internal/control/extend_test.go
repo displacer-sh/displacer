@@ -152,7 +152,7 @@ func TestServer_ServesAndTLSInUse_FollowTheLog(t *testing.T) {
 	}{
 		{"current device", f.team, fpOwner, true},
 		{"revoked device", f.team, fpMember, true},
-		{"removed machine", f.team, fpMachine, false},
+		{"removed machine", f.team, fpMachine, true},
 		{"never seen", f.team, fpNobody, false},
 		{"team not served", fp("no such team"), fpOwner, false},
 	}

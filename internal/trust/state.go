@@ -77,24 +77,28 @@ type State struct {
 	machines map[string]Machine
 	admins   map[string]Admin     // by key ID
 	control  map[string]PublicKey // by key ID
-	retired  map[string]bool      // key IDs of revoked devices and removed control keys
-	policy   []byte
-	envs     map[string]Env
-	envMax   map[string]uint64 // highest version each env name has had, kept after env.remove
-	minBuild string            // the team's minimum build, "" for none
+	retired  map[string]bool      // key IDs of revoked devices, removed machines and removed control keys
+	// retiredTLS is the TLS fingerprints of removed machines. A revoked
+	// device's stays on the device, which is kept.
+	retiredTLS map[string]bool
+	policy     []byte
+	envs       map[string]Env
+	envMax     map[string]uint64 // highest version each env name has had, kept after env.remove
+	minBuild   string            // the team's minimum build, "" for none
 }
 
 // NewState returns an empty state, ready for a team record.
 func NewState() *State {
 	return &State{
-		people:   map[string]Person{},
-		devices:  map[string]Device{},
-		machines: map[string]Machine{},
-		admins:   map[string]Admin{},
-		control:  map[string]PublicKey{},
-		retired:  map[string]bool{},
-		envs:     map[string]Env{},
-		envMax:   map[string]uint64{},
+		people:     map[string]Person{},
+		devices:    map[string]Device{},
+		machines:   map[string]Machine{},
+		admins:     map[string]Admin{},
+		control:    map[string]PublicKey{},
+		retired:    map[string]bool{},
+		retiredTLS: map[string]bool{},
+		envs:       map[string]Env{},
+		envMax:     map[string]uint64{},
 	}
 }
 

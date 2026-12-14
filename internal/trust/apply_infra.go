@@ -105,7 +105,9 @@ func applyMachineTags(s *State, r Record, g signer) (func(), error) {
 	}, nil
 }
 
-// applyMachineRemove removes a machine.
+// applyMachineRemove removes a machine and retires its key and its TLS
+// certificate, so neither can be enrolled again: a machine that comes
+// back joins with a new identity.
 func applyMachineRemove(s *State, r Record, g signer) (func(), error) {
 	b, err := decode[MachineRemoveBody](r)
 	if err != nil {
@@ -114,10 +116,15 @@ func applyMachineRemove(s *State, r Record, g signer) (func(), error) {
 	if !g.mayAdmin() {
 		return nil, notAllowed(r, "an admin")
 	}
-	if _, ok := s.machines[b.Name]; !ok {
+	m, ok := s.machines[b.Name]
+	if !ok {
 		return nil, invalid(r, "no machine %s", b.Name)
 	}
-	return func() { delete(s.machines, b.Name) }, nil
+	return func() {
+		delete(s.machines, b.Name)
+		s.retired[m.Key.ID()] = true
+		s.retiredTLS[m.TLS] = true
+	}, nil
 }
 
 // applyPolicy replaces the policy document, which trust keeps unparsed.

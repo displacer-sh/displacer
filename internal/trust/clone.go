@@ -15,6 +15,7 @@ func (s *State) Clone() *State {
 	c.policy, c.minBuild = slices.Clone(s.policy), s.minBuild
 	maps.Copy(c.people, s.people)
 	maps.Copy(c.retired, s.retired)
+	maps.Copy(c.retiredTLS, s.retiredTLS)
 	maps.Copy(c.envMax, s.envMax)
 	for k, v := range s.devices {
 		c.devices[k] = v.clone()
