@@ -1,0 +1,183 @@
+package compose
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"time"
+)
+
+// Placement aliases a service may use in x-displacer.placement; any other
+// value is a node name.
+const (
+	PlacementLocal  = "local"
+	PlacementRemote = "remote"
+)
+
+// DefaultFiles are the names FindFile looks for, in order.
+var DefaultFiles = []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"}
+
+// Project is a loaded compose project.
+type Project struct {
+	Name     string
+	Dir      string
+	File     string // absolute path of the compose file
+	Remote   string // x-displacer.remote: a team machine's name or address
+	Services map[string]*Service
+}
+
+// Service is one compose service in the shape displacer runs it.
+type Service struct {
+	Name        string
+	Image       string
+	Build       *Build
+	Command     []string
+	Entrypoint  []string
+	User        string // compose user: the container runs as it; "" is the image's
+	Env         []string
+	Ports       []int         // all container ports (published + exposed), sorted
+	Published   []PortMapping // host routes on the laptop
+	Volumes     []Volume
+	Healthcheck *Healthcheck
+	DependsOn   []string // sorted
+	// JobFor is, for a one-shot service, the services that wait on it
+	// with condition: service_completed_successfully, sorted. It runs to
+	// exit 0 once per start rather than staying up, on the node of the
+	// first of them (see jobs.go). Empty for every other service.
+	JobFor    []string
+	Placement string // x-displacer.placement: a node name, local or remote; "" if unset
+	HTTPPort  int    // the container port the host router serves; 0 if none (see httpport.go)
+	// Database is x-displacer.database: this service is a database server
+	// whose overlays each get their own database. Nil for other services.
+	Database *Database
+	// Fork is x-displacer.fork: "never" keeps displacer from suggesting
+	// this service be forked (an explicit fork still works).
+	Fork string
+	// VolumeMode is x-displacer.volumes: VolumesMove (the default) copies
+	// the service's named volumes when it changes node; VolumesFresh uses
+	// the new node's own.
+	VolumeMode string
+	// Sleep is x-displacer.sleep: SleepNever keeps an agent from stopping
+	// the service when it has had no traffic for a while.
+	Sleep string
+	// Icon is x-displacer.icon: the mark the UI shows for the service, in
+	// place of the one it works out from the image (a Simple Icons slug,
+	// such as redis, or a category, such as db).
+	Icon string
+	// Memory (bytes) and CPUs are the service's resource limits, from
+	// deploy.resources.limits or mem_limit and cpus; 0 if it names none.
+	Memory int64
+	CPUs   float64
+	// Migrate is x-displacer.migrate: a command run in the service's
+	// container on a team base each time main moves, once the base's
+	// services are up (the app's migrations).
+	Migrate []string
+}
+
+// SleepNever is x-displacer.sleep: never.
+const SleepNever = "never"
+
+// Volume modes (x-displacer.volumes).
+const (
+	VolumesMove  = "move"
+	VolumesFresh = "fresh"
+)
+
+// Build is a service's build section.
+type Build struct {
+	Context    string // absolute
+	Dockerfile string
+}
+
+// PortMapping is one published port.
+type PortMapping struct {
+	HostIP    string
+	Host      int
+	Container int
+}
+
+// Volume is one service mount.
+type Volume struct {
+	Source string // named volume, or absolute host path when Bind
+	Target string
+	Bind   bool
+	RO     bool
+	// Size is the named volume's x-displacer.size in bytes; 0 if it
+	// names none (see volumesize.go).
+	Size int64
+}
+
+// Healthcheck is a service's health check.
+type Healthcheck struct {
+	Test     []string
+	Interval time.Duration
+	Timeout  time.Duration
+	Retries  int
+}
+
+// HasBind reports whether the service bind-mounts host paths.
+func (s *Service) HasBind() bool {
+	for _, v := range s.Volumes {
+		if v.Bind {
+			return true
+		}
+	}
+	return false
+}
+
+// SortedNames returns service names in a stable order.
+func (p *Project) SortedNames() []string {
+	names := make([]string, 0, len(p.Services))
+	for n := range p.Services {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// FindFile returns the compose file in dir, or an error if there is none.
+func FindFile(dir string) (string, error) {
+	for _, f := range DefaultFiles {
+		p := filepath.Join(dir, f)
+		if _, err := os.Stat(p); err == nil {
+			return filepath.Abs(p)
+		}
+	}
+	return "", fmt.Errorf("no compose file in %s; use -f", dir)
+}
+
+// StartOrder returns services with dependencies first (stable, alphabetical
+// among peers). It's a plain depth-first sort rather than compose-go's graph
+// package, whose concurrent walk gives no stable order.
+func (p *Project) StartOrder() ([]string, error) {
+	const visiting, done = 1, 2
+	var order []string
+	state := map[string]int{}
+	var visit func(string) error
+	visit = func(n string) error {
+		switch state[n] {
+		case visiting:
+			return fmt.Errorf("depends_on cycle at %q", n)
+		case done:
+			return nil
+		}
+		state[n] = visiting
+		deps := append([]string(nil), p.Services[n].DependsOn...)
+		sort.Strings(deps)
+		for _, d := range deps {
+			if err := visit(d); err != nil {
+				return err
+			}
+		}
+		state[n] = done
+		order = append(order, n)
+		return nil
+	}
+	for _, n := range p.SortedNames() {
+		if err := visit(n); err != nil {
+			return nil, err
+		}
+	}
+	return order, nil
+}
