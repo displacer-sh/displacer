@@ -98,6 +98,20 @@ func TestVerifyCert_BadCerts_Refused(t *testing.T) {
 			c, _ := IssueCert(f.ctl, "team-2", f.memDevID, false, fp("mem-dev"), head, f.now.Add(time.Minute))
 			return c
 		}, fp("mem-dev"), ErrCert},
+		{"ahead with a bad signature", nil, func(f *fixture, head uint64) Cert {
+			c := issue(f, f.ctl, f.memDevID, false, fp("mem-dev"), head+1, f.now.Add(time.Minute))
+			c.Subject = f.ownerDevID
+			return c
+		}, fp("mem-dev"), ErrCert},
+		{"ahead and expired", nil, func(f *fixture, head uint64) Cert {
+			return issue(f, f.ctl, f.memDevID, false, fp("mem-dev"), head+1, f.now.Add(-time.Second))
+		}, fp("mem-dev"), ErrCert},
+		{"ahead for another TLS identity", nil, func(f *fixture, head uint64) Cert {
+			return issue(f, f.ctl, f.memDevID, false, fp("mem-dev"), head+1, f.now.Add(time.Minute))
+		}, fp("someone-else"), ErrCert},
+		{"ahead from a signer not known yet", nil, func(f *fixture, head uint64) Cert {
+			return issue(f, mustKey(f.t), f.memDevID, false, fp("mem-dev"), head+1, f.now.Add(time.Minute))
+		}, fp("mem-dev"), ErrBehind},
 		{"behind", nil, func(f *fixture, head uint64) Cert {
 			return issue(f, f.ctl, f.memDevID, false, fp("mem-dev"), head+1, f.now.Add(time.Minute))
 		}, fp("mem-dev"), ErrBehind},

@@ -144,24 +144,28 @@ func (c Cert) checkExt() error {
 
 // VerifyCert checks c for a peer that connected with TLS fingerprint
 // tlsFP, and returns who it speaks for. It refuses a certificate for
-// another team, one whose Head is past this log (ErrBehind, checked before
-// the signer so a new control key can be synced first), one not signed by
-// a current control key, one expired or with NotAfter more than
-// MaxCertLife ahead, one for another TLS fingerprint, and one whose
-// subject is unknown, revoked or removed, or whose TLS no longer matches.
+// another team, one not signed by a current control key, one expired or
+// with NotAfter more than MaxCertLife ahead, one for another TLS
+// fingerprint, and one whose subject is unknown, revoked or removed, or
+// whose TLS no longer matches.
+//
+// A certificate whose Head is past this log gets ErrBehind, so its holder
+// may sync this log forward. Everything that can be checked without the
+// missing records is checked first: its signature when its signer is a
+// control key this log already knows, its life and its TLS fingerprint.
+// Only a signer this log doesn't know yet, which a newer control key
+// would be, goes unchecked until the log catches up.
 func (s *State) VerifyCert(c Cert, tlsFP string, now time.Time) (Subject, error) {
 	if !s.started || c.Team != s.team {
 		return Subject{}, fmt.Errorf("%w: it is for team %q, not this one", ErrCert, c.Team)
 	}
-	if c.Head > s.seq {
-		return Subject{}, fmt.Errorf("%w (certificate head %d, log head %d)", ErrBehind, c.Head, s.seq)
-	}
+	behind := c.Head > s.seq
 	key, ok := s.control[c.Signer]
-	if !ok {
-		return Subject{}, fmt.Errorf("%w: signer %s is not a current control key", ErrCert, c.Signer)
-	}
-	if !key.Verify(c.signingBytes(), c.Sig) {
+	switch {
+	case ok && !key.Verify(c.signingBytes(), c.Sig):
 		return Subject{}, fmt.Errorf("%w: bad signature", ErrCert)
+	case !ok && !behind:
+		return Subject{}, fmt.Errorf("%w: signer %s is not a current control key", ErrCert, c.Signer)
 	}
 	if err := c.checkExt(); err != nil {
 		return Subject{}, err
@@ -174,6 +178,9 @@ func (s *State) VerifyCert(c Cert, tlsFP string, now time.Time) (Subject, error)
 	}
 	if tlsFP == "" || c.TLS != tlsFP {
 		return Subject{}, fmt.Errorf("%w: it is for another TLS identity", ErrCert)
+	}
+	if behind {
+		return Subject{}, fmt.Errorf("%w (certificate head %d, log head %d)", ErrBehind, c.Head, s.seq)
 	}
 	if c.Machine {
 		return s.machineSubject(c)
