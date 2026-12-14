@@ -1,0 +1,88 @@
+package mesh
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"time"
+
+	"displacer.sh/displacer/internal/tunnel"
+)
+
+// attach adds a session to its node's link, serves it until it ends, then
+// removes it. It returns at once. A session whose certificate isn't the
+// one its name stands for here is closed instead (see nameFreeLocked).
+//
+// A node that connected in may have no link yet (a controller, member or
+// peer), so attach makes one. When a link has another certificate than the
+// session's, the link takes the session's certificate and kind.
+// nameFreeLocked allows that only for a link with no certificate, or for a
+// node that connected in and is back with a new one after its old sessions
+// ended. When the last session of a transient
+// kind ends, its link is forgotten.
+func (m *Mesh) attach(p *tunnel.Peer, path Path, via string, onEnd func()) {
+	m.mu.Lock()
+	if err := m.nameFreeLocked(p.Name, p.Fingerprint); err != nil {
+		m.mu.Unlock()
+		m.cfg.Log.Warn("refused session", "node", p.Name, "err", err)
+		_ = p.Close()
+		if onEnd != nil {
+			onEnd()
+		}
+		return
+	}
+	l := m.links[p.Name]
+	if l != nil && l.spec.Fingerprint != p.Fingerprint {
+		l.spec.Fingerprint, l.spec.Kind = p.Fingerprint, p.Auth.Kind
+	}
+	if l == nil {
+		l = &link{spec: LinkSpec{Name: p.Name, Kind: p.Auth.Kind, Fingerprint: p.Fingerprint}, downSince: time.Now()}
+		m.links[p.Name] = l
+	}
+	s := &session{peer: p, path: path, via: via}
+	l.sessions = append(l.sessions, s)
+	l.last = p
+	sort.SliceStable(l.sessions, func(i, j int) bool { return l.sessions[i].path.rank() < l.sessions[j].path.rank() })
+	m.notifyLocked(l)
+	m.mu.Unlock()
+	m.cfg.Log.Info("link up", "node", p.Name, "path", path, "via", via)
+
+	m.goTracked(func() {
+		defer func() {
+			if onEnd != nil {
+				onEnd()
+			}
+		}()
+		stop := context.AfterFunc(m.ctx, func() { _ = p.Close() })
+		defer stop()
+		p.Serve(m.handle)
+		m.mu.Lock()
+		if cur := m.links[p.Name]; cur != nil {
+			cur.sessions = slices.DeleteFunc(cur.sessions, func(x *session) bool { return x == s })
+			m.notifyLocked(cur)
+			if transient(cur.spec.Kind) && len(cur.sessions) == 0 {
+				delete(m.links, p.Name)
+			}
+		}
+		m.mu.Unlock()
+		m.cfg.Log.Info("link session closed", "node", p.Name, "path", path)
+	})
+}
+
+// notifyLocked wakes waiters and reports the link's state to
+// Config.OnChange. m.mu is held.
+func (m *Mesh) notifyLocked(l *link) {
+	l.markState(time.Now())
+	close(m.changed)
+	m.changed = make(chan struct{})
+	if m.cfg.OnChange != nil {
+		m.cfg.OnChange(l.info())
+	}
+}
+
+// changes returns a channel closed on the next session change.
+func (m *Mesh) changes() <-chan struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.changed
+}
