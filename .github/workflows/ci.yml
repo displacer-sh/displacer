@@ -1,0 +1,85 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays: the cross-release run against the newest tag
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: "Git ref for the cross-release run (default: the newest tag)"
+        required: false
+
+jobs:
+  check:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install goimports
+        run: go install golang.org/x/tools/cmd/goimports@latest
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          install-only: true
+      - name: Format, vet, lint, test
+        run: make fmt vet lint test
+      - name: Wire samples and rules
+        run: go test -count=1 -v -run 'TestSamples|TestWireRules|TestSampleTypes|TestSchemaProblems' ./internal/wire
+
+  ui:
+    # The app's UI: types, format and unit tests, and that the generated
+    # API types and icons match the Go they come from.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ui/.nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Check the UI
+        run: make ui-check
+
+  crossversion:
+    # An old release's agent and hub with today's laptop, and today's agent
+    # and hub with the old laptop: a move with a volume and a build, on a
+    # direct link and through a hub. See scripts/crossversion.sh. With no
+    # earlier release tag and no old_ref given, there's nothing to compare
+    # against, so the run is skipped.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Pick the old ref
+        id: ref
+        env:
+          INPUT_REF: ${{ github.event.inputs.old_ref }}
+        run: |
+          ref="$INPUT_REF"
+          [ -n "$ref" ] || ref=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -z "$ref" ]; then
+            echo "no earlier release tag: skipping the cross-release run"
+          else
+            echo "old ref: $ref"
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - name: Old against current, both directions
+        if: steps.ref.outputs.ref != ''
+        env:
+          OLD_REF: ${{ steps.ref.outputs.ref }}
+        run: scripts/crossversion.sh "$OLD_REF" both
