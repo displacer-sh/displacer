@@ -1,0 +1,84 @@
+# The Mac app
+
+`Displacer.app` is a menu bar app for macOS 15 or newer. Its panel shows what
+needs you, what coding agents are doing, your machines and your projects, and
+its window shows the app's UI from [`ui/`](../ui/). It's a thin client of the
+same daemon as the CLI: everything it shows and does goes through the
+daemon's socket in your config directory (`~/.config/displacer/ctl.sock`, or
+`$DISPLACER_CONFIG_DIR`). See [The Mac app](https://displacer.sh/docs/mac-app/)
+for what it does.
+
+It's plain SwiftUI built with the Swift Package Manager. There's no Xcode
+project.
+
+## Build
+
+You need macOS with the Xcode command-line tools, and Node (the version in
+`ui/.nvmrc`) for the UI. From the repository root:
+
+```bash
+make app        # builds the UI and displacer, then bin/Displacer.app
+open bin/Displacer.app
+```
+
+`make app` runs `macos/build.sh`, which builds the package in release mode,
+copies in the icon, the fonts and `ui/dist`, stamps the version into
+`Info.plist` and signs the bundle ad hoc. `macos/build.sh --bundle-cli` also
+copies `bin/displacer` into the app. Without it, the app uses the
+`displacer` next to it (`bin/displacer`), then `~/.local/bin`, then your
+`PATH`.
+
+To compile the Swift code alone while you work on it:
+
+```bash
+swift build --package-path macos
+```
+
+The unit tests in `Tests/DisplacerTests` use Swift Testing. They cover
+decoding the daemon's answers, the app's routes and the daemon log. Run
+them from the repo root:
+
+```bash
+make macos-test
+```
+
+That runs `swift test` in `macos/`. With only the Command Line Tools and no
+Xcode selected, `swift test` can't find the testing macros on its own, so
+`make macos-test` adds their plugin path for you. By hand it's:
+
+```bash
+swift test --package-path macos -Xswiftc -plugin-path \
+  -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+```
+
+For anything the tests don't cover, build the app and run it against a
+daemon. To keep it away from a daemon you already have running, start it
+with a scratch config directory:
+
+```bash
+DISPLACER_CONFIG_DIR=/tmp/dx-cli bin/displacer daemon &
+DISPLACER_CONFIG_DIR=/tmp/dx-cli bin/Displacer.app/Contents/MacOS/Displacer
+```
+
+Set `DISPLACER_UI_DIR` to a built `ui/dist` and the window serves the UI from
+there rather than from the bundle, so a `make ui` shows up without
+rebuilding the app.
+
+## Where things are
+
+- `Sources/Displacer/`: the app. `DisplacerApp.swift` is the entry point,
+  `MenuPanel.swift` the menu bar panel and `WebController.swift` the window
+  that hosts the UI.
+- `AppScheme.swift` and `AppRoutes.swift` serve the UI and forward its API
+  calls to the daemon. A route the UI calls must be on the allow list in
+  `AppRoutes.swift`. The contract between the UI and its host is in
+  [`ui/src/host/README.md`](../ui/src/host/README.md).
+- `icon/make-icon.sh` regenerates `AppIcon.icns` from the mark in
+  `Mark.swift`. `icon/gen-glyphs.py` regenerates `Glyphs.swift` from the
+  Go icon tables. Both outputs are committed, so a normal build needs
+  neither.
+
+## Conventions
+
+Follow the Swift API Design Guidelines. Keep the app thin: anything that
+decides something belongs in the daemon, and the app asks the daemon for it.
