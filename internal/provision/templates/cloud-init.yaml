@@ -1,0 +1,30 @@
+#cloud-config
+# displacer: this server joins team {{.Team}} as machine {{.Name}} through the
+# hub at {{.Hub}}. Paste it as the server's user data.
+#
+# Its join code works once, for {{.Name}} only, until {{.ExpiresText}}.
+# Until it's used, whoever reads this could start a server that joins in
+# this one's place. Keep it out of shared files, and run
+# `displacer machine cancel {{.Name}}` if it leaks.
+{{- if .SharedHubToken}}
+# It also holds the hub's shared token, which lets anyone who reads it join
+# the hub (not your team) for as long as that token is in use.
+{{- end}}
+write_files:
+  - path: /etc/displacer/agent.env
+    owner: root:root
+    permissions: "0600"
+    content: |
+{{indent 6 .EnvFile}}
+  - path: /etc/systemd/system/displacer-agent.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+{{indent 6 .Unit}}
+  - path: /usr/local/lib/displacer/install.sh
+    owner: root:root
+    permissions: "0700"
+    content: |
+{{indent 6 .Install}}
+runcmd:
+  - [sh, /usr/local/lib/displacer/install.sh]
