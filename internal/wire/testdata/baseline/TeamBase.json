@@ -1,0 +1,1 @@
+{"team":"sample-Team","repo":"sample-Repo","project":"sample-Project","sha":"sample-SHA","services":["sample-Services"],"databases":{"sample-key":{"team":"sample-Team","database":"sample-Database","user":"sample-User","password":"sample-Password","note":"sample-Note"}},"updated":"2026-01-02T03:04:05Z","error":"sample-Error","note":"sample-Note"}

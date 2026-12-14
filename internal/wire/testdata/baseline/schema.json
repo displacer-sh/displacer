@@ -1,0 +1,435 @@
+{
+  "types": {
+    "BuildParams": {
+      "dockerfile": "string",
+      "tag": "string"
+    },
+    "Caps": {
+      "bindMounts": "bool",
+      "build": "bool",
+      "engine": "string",
+      "localImages": "bool",
+      "sizedVolumes": "bool",
+      "volumeMoves": "bool"
+    },
+    "ContainerState": {
+      "fingerprint": "string",
+      "image": "string",
+      "role": "string",
+      "service": "string",
+      "shared": "string",
+      "state": "string",
+      "status": "string"
+    },
+    "CtlAppendParams": {
+      "record": "trust.Record"
+    },
+    "CtlAppendResult": {
+      "hash": "string",
+      "seq": "uint64"
+    },
+    "CtlAuditAddParams": {
+      "action": "string",
+      "detail": "jsontext.Value",
+      "team": "string"
+    },
+    "CtlAuditEntry": {
+      "action": "string",
+      "actor": "string",
+      "detail": "jsontext.Value",
+      "id": "int64",
+      "time": "time.Time"
+    },
+    "CtlAuditListParams": {
+      "limit": "int",
+      "since": "time.Time",
+      "team": "string"
+    },
+    "CtlCertParams": {
+      "team": "string"
+    },
+    "CtlEnrollParams": {
+      "code": "string",
+      "key": "trust.PublicKey",
+      "kind": "string",
+      "name": "string",
+      "team": "string"
+    },
+    "CtlEnrollResult": {
+      "id": "int64",
+      "words": "[]string"
+    },
+    "CtlEnrollStatus": {
+      "status": "string"
+    },
+    "CtlEnrollStatusParams": {
+      "id": "int64"
+    },
+    "CtlEnrollment": {
+      "id": "int64",
+      "key": "trust.PublicKey",
+      "kind": "string",
+      "name": "string",
+      "person": "string",
+      "requested": "time.Time",
+      "tls": "string",
+      "words": "[]string"
+    },
+    "CtlEnvGetParams": {
+      "env": "string",
+      "team": "string"
+    },
+    "CtlEnvPutParams": {
+      "env": "string",
+      "envelope": "jsontext.Value",
+      "team": "string",
+      "version": "uint64"
+    },
+    "CtlEnvelope": {
+      "env": "string",
+      "envelope": "jsontext.Value",
+      "version": "uint64"
+    },
+    "CtlInfo": {
+      "key": "trust.PublicKey",
+      "keyID": "string",
+      "name": "string",
+      "serves": "bool"
+    },
+    "CtlInfoParams": {
+      "team": "string"
+    },
+    "CtlInvite": {
+      "code": "string",
+      "expires": "time.Time"
+    },
+    "CtlInviteParams": {
+      "identity": "string",
+      "kind": "string",
+      "name": "string",
+      "personID": "string",
+      "team": "string",
+      "ttl": "time.Duration"
+    },
+    "CtlRecords": {
+      "records": "[]trust.Record",
+      "team": "string"
+    },
+    "CtlResolveParams": {
+      "id": "int64",
+      "record": "*trust.Record",
+      "status": "string"
+    },
+    "CtlSyncParams": {
+      "after": "uint64",
+      "team": "string"
+    },
+    "CtlTeamParams": {
+      "team": "string"
+    },
+    "DBRestored": {
+      "kept": "string"
+    },
+    "DBStream": {
+      "database": "string",
+      "main": "bool",
+      "password": "string",
+      "project": "string",
+      "service": "string",
+      "shared": "bool",
+      "user": "string"
+    },
+    "EnrollOffer": {
+      "key": "trust.PublicKey",
+      "name": "string",
+      "tls": "string",
+      "words": "[]string"
+    },
+    "ExecParams": {
+      "cmd": "[]string",
+      "env": "[]string",
+      "project": "string",
+      "service": "string"
+    },
+    "ExecResult": {
+      "exitCode": "int",
+      "stderr": "string",
+      "stdout": "string"
+    },
+    "ForgetBuilds": {
+      "live": "[]string",
+      "others": "[]string",
+      "prefix": "string",
+      "services": "[]string"
+    },
+    "ForgotBuilds": {
+      "removed": "[]string"
+    },
+    "Header": {
+      "method": "string",
+      "node": "string",
+      "op": "string",
+      "owner": "string",
+      "params": "jsontext.Value",
+      "port": "int",
+      "project": "string",
+      "service": "string"
+    },
+    "Healthcheck": {
+      "interval": "int64",
+      "retries": "int",
+      "test": "[]string",
+      "timeout": "int64"
+    },
+    "Hello": {
+      "cred": "jsontext.Value",
+      "node": "string",
+      "proof": "string",
+      "token": "string"
+    },
+    "HelloReply": {
+      "error": "string",
+      "node": "string",
+      "proof": "string",
+      "stun": "string"
+    },
+    "ImageParams": {
+      "image": "string"
+    },
+    "ImageWarmed": {
+      "bytes": "int64",
+      "pulled": "bool"
+    },
+    "Intro": {
+      "addrs": "[]string",
+      "fingerprint": "string",
+      "initiator": "bool",
+      "name": "string",
+      "relays": "[]string"
+    },
+    "MachineStats": {
+      "containers": "int",
+      "cpuPercent": "float64",
+      "cpus": "int",
+      "diskTotal": "uint64",
+      "diskUsed": "uint64",
+      "memTotal": "uint64",
+      "memUsed": "uint64",
+      "netRx": "float64",
+      "netTx": "float64",
+      "time": "time.Time"
+    },
+    "P2PParams": {
+      "candidates": "[]string",
+      "pwd": "string",
+      "ufrag": "string"
+    },
+    "ProxySpec": {
+      "hold": "bool",
+      "ports": "[]int",
+      "project": "string",
+      "service": "string",
+      "target": "string",
+      "targetProject": "string"
+    },
+    "Ref": {
+      "project": "string",
+      "service": "string",
+      "tail": "int"
+    },
+    "RepoHead": {
+      "branch": "string",
+      "repo": "string",
+      "sha": "string"
+    },
+    "RepoToken": {
+      "branch": "string",
+      "cloneURL": "string",
+      "expiresAt": "time.Time",
+      "repo": "string",
+      "token": "string"
+    },
+    "RepoTokenParams": {
+      "repo": "string"
+    },
+    "Response": {
+      "error": "string",
+      "result": "jsontext.Value"
+    },
+    "ServiceSpec": {
+      "binds": "[]string",
+      "cmd": "[]string",
+      "dependsOn": "[]string",
+      "entrypoint": "[]string",
+      "env": "[]string",
+      "environment": "string",
+      "fingerprint": "string",
+      "healthcheck": "*wire.Healthcheck",
+      "image": "string",
+      "job": "bool",
+      "memory": "int64",
+      "nanoCPUs": "int64",
+      "ports": "[]int",
+      "project": "string",
+      "pull": "bool",
+      "service": "string",
+      "sleep": "string",
+      "user": "string",
+      "volumeRequests": "map[string]int64"
+    },
+    "SharedDatabase": {
+      "created": "bool",
+      "databases": "[]string",
+      "name": "string"
+    },
+    "SharedDatabaseParams": {
+      "instance": "string",
+      "maxAge": "int64",
+      "mode": "string",
+      "name": "string",
+      "op": "string",
+      "project": "string",
+      "service": "string"
+    },
+    "SharedParams": {
+      "database": "string",
+      "engine": "string",
+      "spec": "wire.ServiceSpec",
+      "user": "string"
+    },
+    "SharedServer": {
+      "database": "string",
+      "note": "string",
+      "password": "string",
+      "team": "string",
+      "user": "string"
+    },
+    "TeamBase": {
+      "databases": "map[string]wire.SharedServer",
+      "error": "string",
+      "note": "string",
+      "project": "string",
+      "repo": "string",
+      "services": "[]string",
+      "sha": "string",
+      "team": "string",
+      "updated": "time.Time"
+    },
+    "TeamBaseParams": {
+      "leave": "bool",
+      "project": "string",
+      "repo": "string"
+    },
+    "TeamInfo": {
+      "team": "string"
+    },
+    "Traffic": {
+      "active": "int64",
+      "bytesIn": "uint64",
+      "bytesOut": "uint64",
+      "conns": "uint64",
+      "source": "string",
+      "target": "string"
+    },
+    "VolumeCopied": {
+      "bytes": "int64"
+    },
+    "VolumeParams": {
+      "owner": "string",
+      "project": "string",
+      "ticket": "string",
+      "volume": "string"
+    },
+    "VolumeRename": {
+      "project": "string",
+      "to": "string",
+      "volume": "string"
+    },
+    "VolumeState": {
+      "empty": "bool",
+      "exists": "bool",
+      "name": "string",
+      "size": "int64"
+    },
+    "VolumeTransfer": {
+      "data": "int64",
+      "peer": "string",
+      "project": "string",
+      "size": "int64",
+      "ticket": "string",
+      "volume": "string"
+    },
+    "VolumesInfo": {
+      "engine": "string",
+      "volumes": "[]wire.VolumeState"
+    },
+    "VolumesParams": {
+      "project": "string",
+      "volumes": "[]string"
+    }
+  },
+  "consts": {
+    "CtlApproved": "approved",
+    "CtlExpired": "expired",
+    "CtlKindDevice": "device",
+    "CtlKindMachine": "machine",
+    "CtlPending": "pending",
+    "CtlRefused": "refused",
+    "MCaps": "caps",
+    "MCtlAppend": "ctl.append",
+    "MCtlAuditAdd": "ctl.audit.add",
+    "MCtlAuditList": "ctl.audit.list",
+    "MCtlCert": "ctl.cert",
+    "MCtlEnroll": "ctl.enroll",
+    "MCtlEnrollStatus": "ctl.enroll.status",
+    "MCtlEnvGet": "ctl.env.get",
+    "MCtlEnvPush": "ctl.env.push",
+    "MCtlEnvPut": "ctl.env.put",
+    "MCtlInfo": "ctl.info",
+    "MCtlInvite": "ctl.invite",
+    "MCtlPending": "ctl.pending",
+    "MCtlRecords": "ctl.records",
+    "MCtlResolve": "ctl.resolve",
+    "MCtlSync": "ctl.sync",
+    "MEnrollOffer": "enroll.offer",
+    "MEnsureImage": "ensureImage",
+    "MExec": "exec",
+    "MForgetBuilds": "forgetBuilds",
+    "MICE": "ice",
+    "MIntroduce": "introduce",
+    "MLogs": "logs",
+    "MP2P": "p2p",
+    "MRemoveProxy": "removeProxy",
+    "MRemoveService": "removeService",
+    "MRemoveVolume": "removeVolume",
+    "MRenameVolume": "renameVolume",
+    "MRepoMoved": "repoMoved",
+    "MRepoToken": "repoToken",
+    "MRepos": "repos",
+    "MRunProxy": "runProxy",
+    "MRunService": "runService",
+    "MSharedDatabase": "sharedDatabase",
+    "MStats": "stats",
+    "MStatus": "status",
+    "MTeamBase": "teamBase",
+    "MTeamInfo": "teamInfo",
+    "MTeardown": "teardown",
+    "MTraffic": "traffic",
+    "MUseShared": "useShared",
+    "MVolumeExpect": "volumeExpect",
+    "MVolumeSend": "volumeSend",
+    "MVolumes": "volumes",
+    "MWarmImage": "warmImage",
+    "OpBuild": "build",
+    "OpDBIn": "dbIn",
+    "OpDBOut": "dbOut",
+    "OpDial": "dial",
+    "OpRPC": "rpc",
+    "OpRelay": "relay",
+    "OpRelayed": "relayed",
+    "OpVolumeIn": "volumeIn",
+    "SharedCreate": "create",
+    "SharedDrop": "drop",
+    "SharedList": "list"
+  }
+}

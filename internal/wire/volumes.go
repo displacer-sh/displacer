@@ -1,0 +1,60 @@
+package wire
+
+// VolumesParams asks about a project's named volumes on a node (MVolumes).
+type VolumesParams struct {
+	Project string   `json:"project"`
+	Volumes []string `json:"volumes"`
+}
+
+// VolumesInfo is MVolumes' result.
+type VolumesInfo struct {
+	Engine  string        `json:"engine"` // the Docker engine's ID
+	Volumes []VolumeState `json:"volumes"`
+}
+
+// VolumeState is one volume on a node.
+type VolumeState struct {
+	Name   string `json:"name"`
+	Exists bool   `json:"exists"`
+	Empty  bool   `json:"empty"`
+	Size   int64  `json:"size"` // bytes; -1 if unknown
+}
+
+// VolumeParams names a volume: volumeIn's header params, and
+// MRemoveVolume's.
+type VolumeParams struct {
+	Project string `json:"project"`
+	Volume  string `json:"volume"`
+	Ticket  string `json:"ticket,omitempty"` // volumeIn from a peer
+	Owner   string `json:"owner,omitempty"`  // volumeIn from a peer: whose volume
+}
+
+// VolumeTransfer is one volume going from one node to another, by ticket:
+// MVolumeExpect on the receiver (Peer: the sender), then MVolumeSend on the
+// sender (Peer: the receiver), which opens volumeIn to the receiver.
+type VolumeTransfer struct {
+	Project string `json:"project"`
+	Volume  string `json:"volume"`
+	Peer    string `json:"peer"`
+	Ticket  string `json:"ticket"`
+	// Size is the volume's x-displacer.size and Data the source's
+	// measure of it, both in bytes and 0 if unknown: the receiver sizes
+	// a new volume by them (engine.NewVolume). Only MVolumeExpect
+	// carries them, and an older agent ignores them.
+	Size int64 `json:"size,omitempty"`
+	Data int64 `json:"data,omitempty"`
+}
+
+// VolumeCopied is how much a volume transfer carried.
+type VolumeCopied struct {
+	Bytes int64 `json:"bytes"`
+}
+
+// VolumeRename moves a project's volume to another of its names
+// (MRenameVolume): a server keeps its older copy aside before newer data
+// comes back to it.
+type VolumeRename struct {
+	Project string `json:"project"`
+	Volume  string `json:"volume"`
+	To      string `json:"to"`
+}
