@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.621 -2.750 5.241 5.100" width="314" height="306" font-family="Menlo, monospace">
+<rect x="-2.621" y="-2.750" width="5.241" height="5.100" fill="#131413"/>
+<path d="M2.021 0.000L1.010 1.750L-1.010 1.750L-2.021 0.000L-1.010 -1.750L1.010 -1.750Z" fill="#1a1b1a" stroke="#757675" stroke-width="0.02"/>
+<path d="M-1.010 -1.750L1.010 -1.750" stroke="#ffa663" stroke-width="0.035" opacity="0.6"/>
+<text x="-1.010" y="-1.870" font-size="0.2" fill="#edefee">This Mac <tspan fill="#bcbdbc" font-size="0.15">this-mac</tspan></text>
+<path d="M-0.511 -0.500L-0.689 -0.193L-1.043 -0.193L-1.221 -0.500L-1.044 -0.807L-0.689 -0.807Z" fill="none" stroke="#707271" stroke-width="0.012" stroke-dasharray="0.03 0.03"/>
+<path d="M0.177 -0.307L0.289 -0.500L0.177 -0.693" fill="none" stroke="#c5c7c6" stroke-width="0.022" stroke-linejoin="round" opacity="0.9"/>
+<path d="M0.355 0.000L0.577 0.000L0.689 -0.193" fill="none" stroke="#c5c7c6" stroke-width="0.022" stroke-linejoin="round" opacity="0.9"/>
+<path d="M0.177 0.307L0.289 0.500L0.511 0.500" fill="none" stroke="#c5c7c6" stroke-width="0.022" stroke-linejoin="round" opacity="0.9"/>
+<path d="M0.177 0.693L0.289 0.500L0.177 0.307" fill="none" stroke="#c5c7c6" stroke-width="0.022" stroke-linejoin="round" opacity="0.9"/>
+<path d="M-0.689 0.193L-0.577 0.000L-0.289 -0.500L0.289 -0.500L0.511 -0.500" fill="none" stroke="#c5c7c6" stroke-width="0.022" stroke-linejoin="round" opacity="0.9"/>
+<path d="M0.355 0.000L0.177 0.307L-0.177 0.307L-0.355 0.000L-0.355 -0.145L-0.177 -0.452L0.177 -0.452L0.355 -0.145Z" fill="#0c0d0d" stroke="#868887" stroke-width="0.012"/>
+<path d="M0.355 -0.145L0.178 0.162L-0.177 0.162L-0.355 -0.145L-0.178 -0.452L0.177 -0.452Z" fill="#373938" stroke="#c5c7c6" stroke-width="0.02"/>
+<text x="0.000" y="-0.145" font-size="0.12" fill="#edefee" text-anchor="middle" dominant-baseline="middle">api</text>
+<path d="M0.355 -1.000L0.177 -0.693L-0.177 -0.693L-0.355 -1.000L-0.355 -1.145L-0.177 -1.452L0.177 -1.452L0.355 -1.145Z" fill="#0c0d0d" stroke="#868887" stroke-width="0.012"/>
+<path d="M0.355 -1.145L0.178 -0.838L-0.177 -0.838L-0.355 -1.145L-0.178 -1.452L0.177 -1.452Z" fill="#373938" stroke="#c5c7c6" stroke-width="0.02"/>
+<text x="0.000" y="-1.145" font-size="0.12" fill="#edefee" text-anchor="middle" dominant-baseline="middle">cache</text>
+<path d="M1.221 -0.500L1.043 -0.193L0.689 -0.193L0.511 -0.500L0.511 -0.645L0.689 -0.952L1.043 -0.952L1.221 -0.645Z" fill="#0c0d0d" stroke="#868887" stroke-width="0.012"/>
+<path d="M1.221 -0.645L1.044 -0.338L0.689 -0.338L0.511 -0.645L0.688 -0.952L1.043 -0.952Z" fill="#373938" stroke="#c5c7c6" stroke-width="0.02"/>
+<text x="0.866" y="-0.645" font-size="0.12" fill="#edefee" text-anchor="middle" dominant-baseline="middle">db</text>
+<path d="M1.221 0.500L1.043 0.807L0.689 0.807L0.511 0.500L0.511 0.355L0.689 0.048L1.043 0.048L1.221 0.355Z" fill="#0c0d0d" stroke="#868887" stroke-width="0.012"/>
+<path d="M1.221 0.355L1.044 0.662L0.689 0.662L0.511 0.355L0.688 0.048L1.043 0.048Z" fill="#373938" stroke="#c5c7c6" stroke-width="0.02"/>
+<text x="0.866" y="0.355" font-size="0.12" fill="#edefee" text-anchor="middle" dominant-baseline="middle">mail</text>
+<path d="M0.355 1.000L0.177 1.307L-0.177 1.307L-0.355 1.000L-0.355 0.855L-0.177 0.548L0.177 0.548L0.355 0.855Z" fill="#0c0d0d" stroke="#868887" stroke-width="0.012"/>
+<path d="M0.355 0.855L0.178 1.162L-0.177 1.162L-0.355 0.855L-0.178 0.548L0.177 0.548Z" fill="#373938" stroke="#c5c7c6" stroke-width="0.02"/>
+<text x="0.000" y="0.855" font-size="0.12" fill="#edefee" text-anchor="middle" dominant-baseline="middle">web</text>
+<path d="M-0.511 0.500L-0.689 0.807L-1.043 0.807L-1.221 0.500L-1.221 0.355L-1.043 0.048L-0.689 0.048L-0.511 0.355Z" fill="#0c0d0d" stroke="#868887" stroke-width="0.012"/>
+<path d="M-0.511 0.355L-0.689 0.662L-1.043 0.662L-1.221 0.355L-1.044 0.048L-0.689 0.048Z" fill="#373938" stroke="#c5c7c6" stroke-width="0.02"/>
+<text x="-0.866" y="0.355" font-size="0.12" fill="#edefee" text-anchor="middle" dominant-baseline="middle">worker</text>
+</svg>
