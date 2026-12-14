@@ -20,16 +20,28 @@ import (
 // node that connected in and is back with a new one after its old sessions
 // ended. When the last session of a transient
 // kind ends, its link is forgotten.
-func (m *Mesh) attach(p *tunnel.Peer, path Path, via string, onEnd func()) {
-	m.mu.Lock()
-	if err := m.nameFreeLocked(p.Name, p.Fingerprint); err != nil {
-		m.mu.Unlock()
+//
+// ctx is the session's reason to exist: the maintain that dialed it, or
+// the mesh for one that came in. Once it ends, or the mesh closes, the
+// session is closed instead, so a link removed while its handshake ran
+// doesn't come back. attach reports whether it attached p.
+func (m *Mesh) attach(ctx context.Context, p *tunnel.Peer, path Path, via string, onEnd func()) bool {
+	refuse := func(err error) bool {
 		m.cfg.Log.Warn("refused session", "node", p.Name, "err", err)
 		_ = p.Close()
 		if onEnd != nil {
 			onEnd()
 		}
-		return
+		return false
+	}
+	m.mu.Lock()
+	if ctx.Err() != nil || m.ctx.Err() != nil {
+		m.mu.Unlock()
+		return refuse(errClosed)
+	}
+	if err := m.nameFreeLocked(p.Name, p.Fingerprint); err != nil {
+		m.mu.Unlock()
+		return refuse(err)
 	}
 	l := m.links[p.Name]
 	if l != nil && l.spec.Fingerprint != p.Fingerprint {
@@ -44,10 +56,7 @@ func (m *Mesh) attach(p *tunnel.Peer, path Path, via string, onEnd func()) {
 	l.last = p
 	sort.SliceStable(l.sessions, func(i, j int) bool { return l.sessions[i].path.rank() < l.sessions[j].path.rank() })
 	m.notifyLocked(l)
-	m.mu.Unlock()
-	m.cfg.Log.Info("link up", "node", p.Name, "path", path, "via", via)
-
-	m.goTracked(func() {
+	m.goTrackedLocked(func() {
 		defer func() {
 			if onEnd != nil {
 				onEnd()
@@ -67,6 +76,9 @@ func (m *Mesh) attach(p *tunnel.Peer, path Path, via string, onEnd func()) {
 		m.mu.Unlock()
 		m.cfg.Log.Info("link session closed", "node", p.Name, "path", path)
 	})
+	m.mu.Unlock()
+	m.cfg.Log.Info("link up", "node", p.Name, "path", path, "via", via)
+	return true
 }
 
 // notifyLocked wakes waiters and reports the link's state to

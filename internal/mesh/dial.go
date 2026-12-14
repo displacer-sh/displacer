@@ -126,7 +126,7 @@ func (m *Mesh) connect(ctx context.Context, spec LinkSpec) ([]Attempt, error) {
 		p, err := tunnel.DialTCP(dctx, addr, cc)
 		cancel()
 		if err == nil {
-			err = m.adopt(p, spec, PathDirect, "", nil)
+			err = m.adopt(ctx, p, spec, PathDirect, "", nil)
 		}
 		if err == nil {
 			return nil, nil
@@ -137,7 +137,7 @@ func (m *Mesh) connect(ctx context.Context, spec LinkSpec) ([]Attempt, error) {
 	for _, r := range spec.Relays {
 		p, err := m.viaRelay(ctx, r, spec.Name, cc)
 		if err == nil {
-			err = m.adopt(p, spec, PathRelay, r, nil)
+			err = m.adopt(ctx, p, spec, PathRelay, r, nil)
 		}
 		if err == nil {
 			return nil, nil
@@ -153,9 +153,10 @@ func (m *Mesh) connect(ctx context.Context, spec LinkSpec) ([]Attempt, error) {
 }
 
 // adopt checks a new client session is the node the spec names, then
-// attaches it with the spec's kind. A session it refuses is closed, and
+// attaches it with the spec's kind while link, the context of the
+// maintain that dialed it, is live. A session it refuses is closed, and
 // onEnd runs either way once the session is done.
-func (m *Mesh) adopt(p *tunnel.Peer, spec LinkSpec, path Path, via string, onEnd func()) error {
+func (m *Mesh) adopt(link context.Context, p *tunnel.Peer, spec LinkSpec, path Path, via string, onEnd func()) error {
 	err := error(nil)
 	if p.Name != spec.Name {
 		err = fmt.Errorf("expected node %s, reached %s", spec.Name, p.Name)
@@ -172,7 +173,9 @@ func (m *Mesh) adopt(p *tunnel.Peer, spec LinkSpec, path Path, via string, onEnd
 		return err
 	}
 	p.Auth.Kind = spec.Kind
-	m.attach(p, path, via, onEnd)
+	if !m.attach(link, p, path, via, onEnd) {
+		return errClosed
+	}
 	return nil
 }
 

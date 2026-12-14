@@ -109,9 +109,26 @@ func (m *Mesh) Close() {
 	m.wg.Wait()
 }
 
-// goTracked runs f on a goroutine that Close waits for.
-func (m *Mesh) goTracked(f func()) {
+// errClosed is a session refused because the mesh is closing or its link
+// was removed.
+var errClosed = errors.New("mesh closed or link removed")
+
+// goTracked runs f on a goroutine that Close waits for, and reports
+// whether it did: once Close has begun it runs nothing.
+func (m *Mesh) goTracked(f func()) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.goTrackedLocked(f)
+}
+
+// goTrackedLocked is goTracked with m.mu held. Close cancels m.ctx before
+// it takes m.mu and waits, so every Add here happens before that Wait.
+func (m *Mesh) goTrackedLocked(f func()) bool {
+	if m.ctx.Err() != nil {
+		return false
+	}
 	m.wg.Go(f)
+	return true
 }
 
 // AddLink adds or updates a link. A link this node dials is kept up until
@@ -146,7 +163,7 @@ func (m *Mesh) addLinkLocked(spec LinkSpec) {
 	if spec.Dial {
 		ctx, stop := context.WithCancel(m.ctx)
 		l.stop = stop
-		m.goTracked(func() { m.maintain(ctx, spec.Name) })
+		m.goTrackedLocked(func() { m.maintain(ctx, spec.Name) })
 	}
 }
 

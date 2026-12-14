@@ -203,6 +203,7 @@ func (m *Mesh) upgrade(ctx context.Context, spec LinkSpec, relayed *tunnel.Peer)
 	if v := relayed.Version; !v.Legacy() && !v.Has(wire.FeatP2PQUIC) {
 		return &wire.FeatureError{Node: spec.Name, Version: v, Feature: wire.FeatP2PQUIC}
 	}
+	link := ctx
 	ctx, cancel := context.WithTimeout(ctx, p2pTimeout)
 	defer cancel()
 	a, ours, err := m.offer(ctx)
@@ -231,7 +232,7 @@ func (m *Mesh) upgrade(ctx context.Context, spec LinkSpec, relayed *tunnel.Peer)
 		return fmt.Errorf("QUIC handshake: %w", err)
 	}
 	ok = true
-	return m.adopt(p, spec, PathP2P, "", func() { _ = a.Close() })
+	return m.adopt(link, p, spec, PathP2P, "", func() { _ = a.Close() })
 }
 
 // olderBuild says plainly when the other node doesn't know the p2p RPC:
@@ -273,10 +274,14 @@ func (m *Mesh) answer(p *tunnel.Peer, params json.RawMessage) (*wire.P2PParams, 
 		m.p2p.release(p.Name)
 		return nil, err
 	}
-	m.goTracked(func() {
+	if !m.goTracked(func() {
 		defer m.p2p.release(p.Name)
 		m.acceptP2P(p.Name, a, theirs)
-	})
+	}) {
+		_ = a.Close()
+		m.p2p.release(p.Name)
+		return nil, errClosed
+	}
 	return &ours, nil
 }
 
@@ -303,5 +308,5 @@ func (m *Mesh) acceptP2P(from string, a *ice.Agent, theirs wire.P2PParams) {
 		m.cfg.Log.Info("hole-punched handshake failed", "node", from, "err", err)
 		return
 	}
-	m.attach(tp, PathP2P, "", func() { _ = a.Close() })
+	m.attach(m.ctx, tp, PathP2P, "", func() { _ = a.Close() })
 }

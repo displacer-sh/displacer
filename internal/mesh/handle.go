@@ -104,7 +104,7 @@ func (m *Mesh) relayed(p *tunnel.Peer, h wire.Header, c net.Conn) {
 		_ = tp.Close()
 		return
 	}
-	m.attach(tp, PathRelay, p.Name, nil)
+	m.attach(m.ctx, tp, PathRelay, p.Name, nil)
 }
 
 // opName is an op, or an RPC's method, for errors.

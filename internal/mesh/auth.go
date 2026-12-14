@@ -13,7 +13,7 @@ import (
 // Listen accepts sessions on ln until ctx ends.
 func (m *Mesh) Listen(ctx context.Context, ln net.Listener) error {
 	return tunnel.Listen(ctx, ln, m.serverConfig(), func(p *tunnel.Peer) {
-		m.attach(p, PathDirect, "", nil)
+		m.attach(m.ctx, p, PathDirect, "", nil)
 	})
 }
 
