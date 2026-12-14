@@ -1,0 +1,121 @@
+/* Overview (depth-h default): its grid, the column templates, and its own rows. The parts are components.css's. */
+.ov-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap);
+  grid-template-areas: "tiles tiles" "work work" "proj proj" "cap mach"; }
+.ov-tiles { grid-area: tiles; }
+.ov-work { grid-area: work; }
+.ov-proj { grid-area: proj; }
+.ov-cap { grid-area: cap; position: relative; z-index: 2; }
+.ov-mach { grid-area: mach; }
+.ov-quiet { grid-area: quiet; display: none; }
+.ov-grid:not(:has(.ov-cap)) { grid-template-areas: "tiles tiles" "work work" "proj proj" "mach mach"; }
+.ov-grid.has-atn { grid-template-areas: "atn atn" "tiles tiles" "work work" "proj proj" "cap mach"; }
+.ov-grid.solo { grid-template-areas: "tiles tiles" "work work" "proj proj" "cap room"; }
+.ov-grid.solo:not(:has(.ov-cap)) { grid-template-areas: "tiles tiles" "work work" "proj proj" "room room"; }
+.ov-atn { grid-area: atn; }
+.ov-room { grid-area: room; }
+.ov-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ov-tiles .tile-cap .sb-hm { color: inherit; }
+
+/* Needs attention: first when something stops work; the red glyphs and count carry it, the hairline only hints */
+.ov-pb { --cols: 14px minmax(0, max-content) minmax(0, 1fr) auto 11px; column-gap: 10px; height: 36px; }
+.ov-pb:hover, a.ov-pb:focus-visible { background: var(--ko-hover); }
+.ov-pb > .i { width: 14px; height: 14px; color: var(--bad); }
+.ov-pb > .i:last-child { width: 11px; height: 11px; color: var(--text-secondary); }
+.ov-pb .pbs { display: flex; align-items: center; gap: 8px; --mk: 13px; white-space: nowrap; }
+.ov-pb .pbs b { font-weight: 600; }
+.ov-pb .pbs .sb-pj { width: 15px; height: 15px; color: var(--text-secondary); }
+.ov-pb .pbw { font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-pb .pbw .mono { color: var(--text); }
+.ov-pb .pbt { font-size: 11.5px; color: var(--text-secondary); }
+
+/* the empty place a machine or project would fill: the Map's hexagon, dashed */
+.ov-nx { position: relative; width: 112px; height: 100px; display: flex; align-items: center; justify-content: center; }
+.ov-nx.sm { width: 96px; height: 84px; }
+.ov-gh { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ov-gh path { fill: none; stroke: var(--mid); stroke-width: .6; stroke-dasharray: 2 1.6; }
+
+/* solo: More room, the next step */
+.ov-roomb { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
+.ov-roomacts { display: flex; flex-direction: column; gap: 8px; }
+.ov-roomacts .btn { border-radius: 8px; height: 32px; }
+
+/* no project: one empty place, one way in */
+.ov-none { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  min-height: calc(100% - 44px); padding-bottom: 56px; max-width: none; }
+.ov-none .ov-nx { margin-bottom: 18px; }
+.ov-nxi { position: relative; width: 34px; height: 34px; color: var(--text-secondary); }
+.ov-none h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.ov-none p { margin: 6px 0 18px; font-size: 12.5px; color: var(--text-secondary); }
+.ov-none code { color: var(--text); font-size: 12px; }
+.ov-add { height: 32px; border-radius: 8px; gap: 16px; padding: 0 14px; }
+.ov-add kbd { font: 11.5px var(--sans); color: var(--text-secondary); }
+
+/* Working now */
+.ov-wr { --cols: 24px minmax(0, 150px) minmax(0, 1fr) minmax(0, 84px) 52px; }
+.ov-wr .br { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-wr .pj { font-size: 12.5px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-wr .du { font-size: 11.5px; color: var(--text-secondary); justify-self: end; white-space: nowrap; }
+
+/* Projects: name, agents, worktrees, running; then machines as the content widens. Per-project CPU and memory are on
+   the Projects page. */
+.ov-pt { --cols: minmax(110px, 1.3fr) 96px minmax(118px, 1fr) 64px; }
+.ov-pt .c-m { display: none; }
+.ov-pt .sb-pj { width: 16px; height: 16px; color: var(--text-secondary); }
+.ov-pt .tr:hover { --ri-bg: var(--hover); }
+
+/* Capacity: CPU and memory, each opening its machines */
+.res { display: block; position: relative; padding: 6px 8px 8px; margin: 0 -8px; border-radius: 8px; cursor: default; }
+.res + .pop + .res { margin-top: 6px; }
+.res:hover, .res[aria-expanded="true"] { background: var(--hover); }
+.res:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.res-l { display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; }
+.res-f { margin-left: auto; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.res-f b { font-size: 15px; font-weight: 600; color: var(--text); }
+.res .meter { margin-top: 8px; }
+.cap-pop { width: min(520px, calc(100vw - 40px)); }
+.cap-r, .cap-t { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 118px; align-items: center; column-gap: 12px; height: 28px;
+  padding: 0 8px; border-radius: 6px; }
+.cap-r:hover, .cap-r:focus-visible { background: var(--pop-hover); }
+.cap-r .hm { --mk: 13px; }
+.cap-n { display: inline-flex; align-items: center; gap: 6px; width: 100%; overflow: hidden; white-space: nowrap; font-size: 12px; }
+.cap-n .i { width: 12px; height: 12px; color: var(--text-secondary); }
+.cap-n .pc { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; font-size: 11px; color: var(--text-secondary); }
+.cap-n .pc .i { width: 11px; height: 11px; }
+.cap-f { text-align: right; font-size: 11.5px; white-space: nowrap; color: var(--text-secondary); }
+.cap-f b { font-weight: 600; color: var(--text); }
+.cap-t { margin-top: 4px; height: 30px; background: var(--pop-hover); }
+.cap-t .cap-n { color: var(--text-secondary); font-size: 11.5px; }
+
+/* Machines */
+.ov-mr { --cols: 18px minmax(0, 1fr) auto 28px; column-gap: 10px; --mk: 13px; }
+.ov-mr .nm { font-size: 12px; }
+.ov-mr .lk { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
+.ov-mr .lk.ko { color: var(--bad); font-weight: 600; }
+.ov-mr .lk .i { width: 12px; height: 12px; }
+.ov-mr .ct { font-size: 11.5px; color: var(--text-secondary); text-align: right; }
+.ov-mr .cores { display: none; font-size: 11.5px; color: var(--text-secondary); }
+
+/* Quiet */
+.ov-qg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; margin: 0 -8px; }
+.qc { display: flex; align-items: center; gap: 9px; min-width: 0; height: 32px; padding: 0 8px; border-radius: 8px; --mk: 12px; }
+.qc:hover { background: var(--hover); --ri-bg: var(--hover); }
+.qc .sb-pj { width: 16px; height: 16px; color: var(--text-secondary); }
+.qn { font-size: 12.5px; margin-right: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs { margin-left: auto; font-size: 11px; color: var(--text-secondary); }
+
+@container content (min-width: 760px) {
+  .ov-pt { --cols: minmax(110px, 1.2fr) 92px minmax(124px, 1fr) 64px 88px; }
+  .ov-pt .c-m { display: flex; }
+  .ov-wr { --cols: 24px minmax(0, 170px) minmax(0, 1fr) minmax(0, 96px) 56px; }
+  .ov-mr { --cols: 18px minmax(0, 1fr) auto auto 28px; }
+  .ov-mr .cores { display: block; }
+}
+@container content (min-width: 1100px) {
+  .ov-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: "tiles tiles" "work cap" "proj proj" "mach quiet"; }
+  .ov-grid:not(:has(.ov-cap)) { grid-template-areas: "tiles tiles" "work work" "proj proj" "mach quiet"; }
+  .ov-grid.has-atn { grid-template-areas: "atn atn" "tiles tiles" "work cap" "proj proj" "mach quiet"; }
+  .ov-grid.solo { grid-template-areas: "tiles tiles" "work cap" "proj proj" "room room"; }
+  .ov-quiet { display: block; }
+  .ov-more { display: none; }
+  .ov-pt { --cols: minmax(130px, 1.3fr) 100px minmax(140px, 1fr) 72px 100px; }
+}

@@ -1,0 +1,582 @@
+/* Settings (settings-v1 on H): the sections' column, full height beside the sidebar, then a section's groups:
+   a 13 pt heading over a card of rows. The parts not in components.css (the rows) are here. */
+
+/* the frame's scroll becomes the section's: the column stays put */
+body:is([data-view="settings"], [data-view="team"], [data-view="account"]) .content > .scroll {
+  padding: 0;
+  overflow: hidden;
+}
+body:is([data-view="settings"], [data-view="team"], [data-view="account"]) .content > .scroll > * {
+  max-width: none;
+}
+.st {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-rows: var(--chrome-h) minmax(0, 1fr);
+  height: 100%;
+}
+.st > .band {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  padding: 0 28px;
+}
+.sp {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  overflow: auto;
+  padding: 4px 28px 28px;
+}
+.sp > * {
+  max-width: 760px;
+}
+
+/* the sections' column */
+.sn {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: calc(var(--chrome-h) + 6px) 8px 12px;
+  border-right: 1px solid var(--sb-div);
+  overflow: auto;
+}
+.sn a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--text);
+}
+.sn a .i {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--text-secondary);
+}
+.sn a:hover {
+  background: var(--hover);
+}
+.sn a.on {
+  background: var(--sb-on);
+}
+.sn a.on .i {
+  color: var(--text);
+}
+.sn a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sn hr {
+  border: 0;
+  border-top: 1px solid var(--sb-hair);
+  margin: 7px 9px;
+}
+.sn .ls {
+  display: none;
+}
+
+/* a group: its heading, then a card of rows */
+.grp {
+  margin-top: 14px;
+}
+.grp:first-child,
+.rb + .grp {
+  margin-top: 4px;
+}
+.grp > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  margin: 0 0 8px 2px;
+  font-size: var(--fs-h);
+  font-weight: 600;
+}
+.grp > h2 .n {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.grp > h2 .end {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+.grp form {
+  display: contents;
+}
+.box {
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--card);
+  padding: 0 var(--pad);
+}
+.box > .empty {
+  padding: 24px 12px 22px;
+}
+.box > .card-empty {
+  padding: 12px 0;
+}
+
+.r {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 6px 0;
+}
+.r + .r,
+.r + .tbl,
+.r + p.r {
+  box-shadow: inset 0 1px 0 var(--sep);
+}
+.r[hidden] + .r {
+  box-shadow: none;
+}
+.r.tall {
+  min-height: 56px;
+}
+.r .l {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+}
+.r .l > .i,
+.r .l > .om,
+.r .l > .hg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-secondary);
+}
+.r .l:has(> .s) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.r .l .s {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.r .l2 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.r .l2 b {
+  font-weight: 600;
+}
+.r .v {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.r .v > * {
+  flex: none;
+}
+.r .v > .ellip {
+  flex: 0 1 auto;
+}
+.st .s {
+  color: var(--text-secondary);
+}
+.r .mono {
+  font-size: 12px;
+}
+.ok-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ko-t {
+  color: var(--bad);
+}
+.ko-t .i {
+  width: 13px;
+  height: 13px;
+}
+.m {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.m .hg,
+.m .om,
+.m > .i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text-secondary);
+}
+.lnk {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--edge-3);
+  text-underline-offset: 2px;
+}
+.lnk:hover {
+  color: var(--text);
+}
+.chg {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  background: var(--pill);
+  color: var(--text);
+}
+.unit {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.st-av,
+.st-tt {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--edge-3);
+  color: var(--text);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.st-av .i,
+.st-tt .i {
+  width: 15px;
+  height: 15px;
+}
+.st code,
+.st-sheet code {
+  font: 11.5px var(--mono);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--chip);
+  border: 1px solid var(--chip-edge);
+}
+
+/* controls: fields by size, a segmented choice of radios (the switch is components.css .sw) */
+.r .fld {
+  width: 210px;
+  height: 26px;
+}
+.r .fld.sh {
+  width: 76px;
+}
+.r .fld.lg {
+  width: 300px;
+}
+.r .fld:focus-visible,
+.sf .fld:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.r .fld.sel {
+  width: auto;
+  padding-right: 4px;
+}
+.st .seg label {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 12px;
+  border-radius: 5px;
+  color: var(--text-secondary);
+  font: 12.5px var(--mono);
+  cursor: pointer;
+}
+.st .seg label:hover {
+  color: var(--text);
+}
+.st .seg label:has(input:checked) {
+  background: var(--seg-on);
+  color: var(--text);
+  font-weight: 500;
+}
+.st .seg label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+}
+.st .seg input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* the restart banner */
+.rb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: 4px 0 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--r);
+  border: 1px solid var(--edge-3);
+  font-size: 12.5px;
+}
+.rb > .i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.rb > span {
+  flex: 1;
+}
+.rb.ko {
+  border-color: var(--ko-edge);
+  color: var(--bad);
+}
+
+/* tables in a card */
+.box > .tbl {
+  margin: 0 -8px;
+  padding-bottom: 4px;
+}
+.box .tbl .th {
+  height: 32px;
+}
+.box .tbl .tr {
+  height: var(--row-tall);
+  font-size: 12.5px;
+}
+.tbl .tr > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tbl .tr > .a {
+  overflow: visible;
+}
+.tbl .tr .a {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.tbl .tr .a form {
+  display: contents;
+}
+.tbl .l2 {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tbl .sub {
+  display: none;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.tbl .pj {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+}
+.hl {
+  --cols: minmax(0, 1.2fr) minmax(0, 1.4fr) 70px;
+}
+.mc {
+  --cols: minmax(110px, 1.1fr) minmax(0, 1.2fr) minmax(0, 0.9fr) 90px 78px 80px;
+}
+.ag4 {
+  --cols: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) 80px;
+}
+.ag4 .m .ag {
+  width: 22px;
+  height: 22px;
+}
+.as {
+  --cols: minmax(0, 1.4fr) 80px 60px 84px 90px;
+}
+.pr4 {
+  --cols: minmax(0, 1fr) minmax(0, 1.4fr) 76px 90px;
+}
+.tick {
+  display: inline-flex;
+  color: var(--ok);
+}
+.tick .i {
+  width: 14px;
+  height: 14px;
+}
+.r .tick {
+  gap: 5px;
+  color: var(--text);
+}
+.r .tick .i {
+  color: var(--ok);
+}
+.miss {
+  color: var(--text-secondary);
+}
+.more-n {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  box-shadow: inset 0 1px 0 var(--sep);
+}
+.more-n .i {
+  width: 13px;
+  height: 13px;
+}
+a.more-n:hover {
+  color: var(--text);
+}
+
+/* narrower: the optional columns go, then the column shortens */
+@container content (max-width: 700px) {
+  .mc {
+    --cols: minmax(0, 1.4fr) minmax(0, 1fr) 78px 80px;
+  }
+  .mc .opt {
+    display: none;
+  }
+  .tbl .sub {
+    display: block;
+  }
+  .sn .lf {
+    display: none;
+  }
+  .sn .ls {
+    display: inline;
+  }
+  .st {
+    grid-template-columns: 136px minmax(0, 1fr);
+  }
+  .sp {
+    padding: 4px 20px 24px;
+  }
+  .st > .band {
+    padding: 0 20px;
+  }
+  .r .fld {
+    width: 170px;
+  }
+  .r .fld.lg {
+    width: 220px;
+  }
+}
+
+/* sheets: a form's fields */
+.st-sheet {
+  width: 400px;
+}
+.st-sheet p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+.sf {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.sf .s {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.sf .fld {
+  width: 100%;
+  height: 28px;
+}
+
+/* the hidden attribute wins over a row's or a button's display */
+.st [hidden],
+.st-sheet [hidden] {
+  display: none !important;
+}
+.st .fld::placeholder,
+.st-sheet .fld::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* where a setting's value comes from, quietly */
+.src {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.src[data-source="environment"] {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--pill);
+  color: var(--text);
+}
+.src[data-source="file"] {
+  color: var(--text);
+}
+.r p.ko-t,
+p.r.ko-t {
+  font-size: 12px;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 8px;
+  box-shadow: none;
+}
+.r .l .l1 {
+  display: flex;
+  align-items: center;
+}
+.was {
+  text-decoration: line-through;
+}
+
+/* people in a team */
+.pe {
+  --cols: minmax(0, 1.2fr) minmax(0, 1.6fr) 90px 70px;
+}
+.pe .you {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.rolechip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--chip);
+  border: 1px solid var(--chip-edge);
+  font-size: 11.5px;
+}
+.rolechip.admin {
+  color: var(--text);
+  font-weight: 600;
+}
+.tbl .tr.static:hover {
+  background: none;
+}
+.words {
+  font: 13px var(--mono);
+  letter-spacing: 0.02em;
+}
+.lk {
+  --cols: minmax(0, 1.2fr) minmax(0, 1.4fr);
+}
+.sheet .err {
+  margin-top: 8px;
+  color: var(--bad);
+  font-size: 12px;
+}

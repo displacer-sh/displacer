@@ -1,0 +1,60 @@
+/* Add a machine: a sheet dropped from the band over Machines, which
+   stays at full contrast and inert behind it. Steps: name, connecting, words, added. */
+
+.behind { pointer-events: none; }
+.sheet.add { position: fixed; top: 0; left: calc(var(--sb-w) + (100vw - var(--sb-w)) / 2); width: min(560px, calc(100vw - var(--sb-w) - 32px));
+  max-height: calc(100vh - 12px); overflow-y: auto; padding: 18px 22px 16px; border-radius: 0 0 12px 12px; }
+html.sb-off .sheet.add { left: 50%; width: min(560px, calc(100vw - 32px)); }
+.sheet.add::backdrop { background: transparent; }
+.sheet.add .st { display: none; flex-direction: column; gap: 14px; }
+.sheet.add[data-step="name"] .st-name, .sheet.add[data-step="connecting"] .st-name,
+.sheet.add[data-step="words"] .st-words, .sheet.add[data-step="added"] .st-added { display: flex; }
+.sheet.add .sh { display: flex; align-items: center; gap: 8px; }
+.sheet.add h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.sheet.add .bk { margin-left: -6px; }
+.sheet.add .lead { font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
+.sheet.add .lead code { font-size: 12px; color: var(--text); }
+.cmd { display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 10px; border: 1px solid var(--pop-edge);
+  background: var(--page); }
+.cmd code { flex: 1; min-width: 0; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.flds { display: flex; flex-direction: column; gap: 8px; }
+.field { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 12.5px; }
+.field > span { color: var(--text-secondary); }
+.field .fld { height: 28px; font-size: 12.5px; }
+.field .fld:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.hint { margin-top: -6px; padding-left: 86px; font-size: 11.5px; }
+.err { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--ko-edge); color: var(--bad); font-size: 12.5px; }
+.err[hidden] { display: none; }
+.sf { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--pop-edge); }
+
+/* connecting: the dotted hexagon of a machine not yet known, and the live words */
+.land { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 150px;
+  border-radius: 10px; border: 1px solid var(--pop-edge); }
+.sheet.add[data-step="connecting"] .land, .land.arrived { display: flex; }
+.sheet.add[data-step="connecting"] .flds, .sheet.add[data-step="connecting"] .hint { opacity: .6; pointer-events: none; }
+.sheet.add[data-step="connecting"] .sf .pri { opacity: .5; pointer-events: none; }
+.land .ph { height: 84px; width: auto; }
+.land .ph path { fill: none; stroke: var(--glyph-edge); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.land .w { display: inline-flex; align-items: center; gap: 8px; font: 12.5px var(--mono); color: var(--displacer); }
+@media (prefers-reduced-motion: no-preference) {
+  .land .ph path { animation: march 1.2s linear infinite; }
+  @keyframes march { to { stroke-dashoffset: -12; } }
+}
+
+/* the words: six, large, to compare with the agent's */
+.words { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: w; }
+.words li { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--edge-3);
+  font-size: 15px; font-weight: 600; counter-increment: w; }
+.words li::before { content: counter(w); font-size: 11px; font-weight: 400; color: var(--text-secondary); }
+
+/* added */
+.land.arrived { height: 170px; border: 0; }
+.land.arrived .th { width: 150px; height: 130px; }
+.land.arrived .th .tg { stroke: var(--displacer-fill); }
+@media (prefers-reduced-motion: no-preference) {
+  .land.arrived .th .tg { animation: settle 1.8s ease .4s both; }
+  @keyframes settle { from { stroke: var(--displacer-fill); } to { stroke: var(--glyph-edge); } }
+}
+@media (prefers-reduced-motion: reduce) { .land.arrived .th .tg { stroke: var(--glyph-edge); } }
+.who { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; }
+.who b { font-size: 15px; }

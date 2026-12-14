@@ -1,0 +1,130 @@
+/* Search (⌘K): the dialog. It draws with overview.css's host marks and meters, which main.ts loads first. */
+
+.sx { position: fixed; inset: 26px 0 auto; margin: 0 auto; width: min(640px, calc(100vw - 48px));
+  max-height: calc(100vh - 52px); padding: 0; display: none; flex-direction: column; overflow: hidden;
+  background: var(--pop); color: var(--text); border: 1px solid var(--pop-edge); border-radius: 12px; box-shadow: var(--pop-shadow);
+  --ri-bg: var(--pop); }
+.sx[open] { display: flex; }
+.sx::backdrop { background: rgba(0, 0, 0, .5); }
+[data-theme="light"] .sx::backdrop { background: rgba(0, 0, 0, .22); }
+@media (prefers-reduced-motion: no-preference) {
+  .sx[open] { animation: sx-in .14s ease-out; }
+  @keyframes sx-in { from { opacity: 0; transform: translateY(-6px); } }
+}
+
+/* which parts show in which mode (dialog[data-mode]) */
+.sx [data-sx-mode] { display: none !important; }
+.sx:is([data-mode="find"], [data-mode="move"], [data-mode="none"]) .sx-q { display: flex !important; }
+.sx[data-mode="move"] .sx-mv, .sx[data-mode="confirm"] .sx-ch, .sx[data-mode="confirm"] .sx-cfb { display: flex !important; }
+.sx[data-mode="none"] .sx-none, .sx[data-mode="confirm"] .sx-cf { display: block !important; }
+.sx[data-mode="confirm"] .sx-list, .sx[data-mode="confirm"] .sx-hints, .sx[data-mode="confirm"] .sx-ar { display: none; }
+
+.sx kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 5px;
+  font: 11.5px var(--sans); color: var(--text-secondary); background: var(--pop-hover); border: 1px solid var(--pop-edge); }
+.sx kbd .i { width: 11px; height: 11px; }
+
+/* the field, or the confirmation's title */
+.sx-top { flex: none; border-bottom: 1px solid var(--pop-edge); }
+.sx-q, .sx-ch { align-items: center; gap: 12px; height: 50px; padding: 0 14px 0 18px; }
+.sx-q > .i { width: 17px; height: 17px; color: var(--text-secondary); flex: none; }
+.sx-in { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: 16px var(--sans); }
+.sx-in::placeholder { color: var(--text-secondary); }
+.sx-ch .sx-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-size: 15px; white-space: nowrap; overflow: hidden; }
+.sx-title b { font-weight: 600; }
+.sx-title .i, .sx-title svg { width: 17px; height: 17px; flex: none; }
+.sx-title .sx-ic { display: inline-flex; color: var(--text-secondary); }
+.sx-title .sx-s { font-size: 13px; color: var(--text-secondary); }
+.sx-back .i { width: 13px; height: 13px; }
+
+/* move: what moves, from where to where */
+.sx-mv { flex: none; align-items: center; gap: 9px; height: 40px; padding: 0 18px; border-bottom: 1px solid var(--pop-edge); white-space: nowrap; overflow: hidden;
+  font-size: 13.5px; --mk: 13px; }
+.sx-mv b { font-weight: 600; }
+.sx-mv .i, .sx-mv .sx-ic svg { width: 15px; height: 15px; flex: none; }
+.sx-mv .sx-ic { display: inline-flex; color: var(--text-secondary); }
+.sx-mv .sx-s { color: var(--text-secondary); font-size: 12.5px; }
+.sx-mv .sx-sp { flex: 1; }
+.sx-mv .sx-mn { font-family: var(--mono); font-size: 12.5px; }
+
+/* the list */
+.sx-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px 8px; overscroll-behavior: contain; }
+.sx-g { display: flex; align-items: baseline; gap: 8px; padding: 12px 10px 5px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.sx-g .n { font-weight: 400; }
+.sx-i { display: grid; grid-template-columns: 20px auto minmax(0, 1fr) auto; grid-template-areas: "ic n s e" ". d d d"; column-gap: 10px;
+  align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; cursor: default; --mk: 14px; }
+.sx-i.on { background: var(--pop-hover); }
+.sx-ic { grid-area: ic; display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+.sx-ic .i, .sx-ic svg { width: 17px; height: 17px; }
+.sx-ic .hm { --mk: 15px; }
+.sx-n { grid-area: n; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-n.mono { font-size: 12.5px; }
+.sx-n u, .sx-n b { font-weight: 600; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sx-s { grid-area: s; display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-s .mono { font-size: 12px; }
+.sx-s .i { width: 12px; height: 12px; }
+.sx-e { grid-area: e; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; }
+.sx-e > span { display: inline-flex; align-items: center; gap: 5px; }
+.sx-e .i { width: 13px; height: 13px; }
+.sx-e .hm { --mk: 13px; }
+.sx-e .ko, .sx-free.ko { color: var(--bad); font-weight: 600; }
+.sx-free b { font-weight: 600; color: var(--text); }
+.sx-free.ko b { color: inherit; }
+.sx-e .lv { height: 12px; }
+.sx-i[data-kind="service"] .sx-e > span:last-child { color: var(--text); }
+
+/* the selected row's second line */
+.sx-d { grid-area: d; display: none; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 2px 0 9px; font-size: 12.5px; color: var(--text); }
+.sx-i.on .sx-d { display: flex; }
+.sx-d > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sx-d > span + span::before { content: "·"; color: var(--text-secondary); margin-right: 8px; }
+.sx-d .go { color: var(--displacer); }
+.sx-d .go .mono { color: var(--text); }
+.sx-d .lv { height: 12px; }
+.sx-i.on .sx-meters { display: grid; grid-template-columns: 120px auto 80px auto; gap: 10px; }
+.sx-meters > span::before { content: none !important; }
+.sx-meters .meter { width: 100%; }
+.sx-meters .mono { font-size: 12px; color: var(--text-secondary); }
+.sx-used, .sx-kept { display: none; }
+
+/* nothing found */
+.sx-none p { margin: 0; padding: 34px 10px 22px; text-align: center; font-size: 14px; color: var(--text-secondary); }
+.sx-none q { color: var(--text); quotes: "“" "”"; }
+
+/* confirm */
+.sx-cf { padding: 12px 10px 4px; }
+.sx-fromto { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 14px 18px; border: 1px solid var(--pop-edge); border-radius: 10px; }
+.sx-fromto > .i { width: 16px; height: 16px; color: var(--text); }
+.sx-end { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sx-to { align-items: flex-end; }
+.sx-en { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; --mk: 17px; }
+.sx-en .sx-ic { color: var(--text); }
+.sx-en .sx-mn { font-family: var(--mono); font-size: 14px; }
+.sx-el { font-size: 12.5px; color: var(--text-secondary); }
+.sx-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); row-gap: 10px; margin: 16px 8px 10px; }
+.sx-facts > div { display: contents; }
+.sx-facts dt { font-size: 12.5px; color: var(--text-secondary); }
+.sx-facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12.5px; --mk: 12px; }
+.sx-facts dd .mono { font-size: 12px; }
+.sx-facts dd > span { display: inline-flex; align-items: center; gap: 6px; }
+.sx-facts .i { width: 12px; height: 12px; color: var(--text-secondary); }
+.sx-facts .ok { color: var(--text); }
+.sx-facts .ok .i { color: var(--ok); }
+.sx-room dd .meter { width: 160px; }
+.sx-roomt { color: var(--text-secondary); }
+
+/* the foot: keys, and what Enter does */
+.sx-foot { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 12px; border-top: 1px solid var(--pop-edge); font-size: 12.5px; }
+.sx-ar { display: flex; gap: 4px; }
+.sx-hints { margin-left: auto; display: flex; align-items: center; }
+.sx-hints > span { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; }
+.sx-hints > span[hidden] { display: none; }
+.sx-hints > span:not([hidden]) ~ span:not([hidden]) { border-left: 1px solid var(--pop-edge); }
+.sx-hints > span:last-child { padding-right: 0; }
+.sx-cfb { flex: 1; align-items: center; gap: 8px; }
+.sx-cfb .sx-sp { flex: 1; }
+.sx-cfb .btn { height: 30px; gap: 10px; border-radius: 8px; }
+.sx-cfb .btn kbd { background: none; }
+.sx-cfb .btn.pri kbd { color: var(--btn-pri-text); border-color: var(--btn-pri-text); }
+.sx .meter { background: var(--pop-edge); }
+.sx-room dd .meter { flex: none; }

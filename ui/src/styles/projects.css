@@ -1,0 +1,53 @@
+/* Projects: the totals band and the table. The parts are components.css's; this is the page's layout. */
+.pj-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: 6px 0 var(--gap); }
+button.tile { font: inherit; color: inherit; cursor: pointer; }
+button.tile:hover { border-color: var(--tile-hover-edge); }
+button.tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.tile[aria-pressed="true"] { border-color: var(--edge-3); background: var(--hover); }
+.pj-t .tile-n { font-variant-numeric: tabular-nums; }
+.pj-t.ko .tile-n { color: var(--bad); }
+.pj-err { color: var(--bad); }
+
+/* the table: pin, project, worktrees, services, machines, last; then CPU and memory, then the branch, as the content widens */
+.pj-tbl { --cols: 28px minmax(120px, 1.4fr) minmax(128px, 1fr) 64px minmax(64px, 104px) 40px; column-gap: 12px; }
+.pj-tbl .c-b, .pj-tbl .c-u { display: none; }
+.pj-tbl .tr:hover { --ri-bg: var(--hover); }
+.pj-tbl .th > span:nth-child(n+4) { white-space: nowrap; }
+.pj-tbl .c-l { justify-self: end; font-size: var(--fs-xs); }
+.pj-tbl .th .c-l { font-family: var(--sans); }
+.pj-tbl .hms { --mk: 13px; gap: 7px; overflow: hidden; }
+.pj-tbl .cell-num .of { color: var(--text-secondary); font-size: var(--fs-xs); }
+.pj-tbl .c-b { font-size: 12px; }
+.pj-tbl .mbar .v { min-width: 46px; }
+.pj-tbl .meter { display: none; }
+
+/* the star: the row's pin, always shown when on; above the row's link */
+.pj-pin { position: relative; z-index: 1; display: flex; }
+.pj-pin .ib { opacity: 0; }
+.pj-pin .ib.on, .tr:hover .pj-pin .ib, .pj-pin .ib:focus-visible { opacity: 1; }
+
+/* the name opens the map; its link covers the row */
+.pj-open { font-weight: 600; }
+.pj-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-row); }
+.pj-open:focus-visible { outline: none; }
+.pj-open:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pj-h { display: inline-flex; align-items: center; justify-content: center; width: 19px; flex: none; }
+.pj-h .i { width: 14px; height: 14px; color: var(--bad); }
+.pj-ko { display: inline-flex; align-items: center; gap: 4px; color: var(--bad); }
+.pj-ko .i { width: 13px; height: 13px; }
+.pj-ko b { font-weight: 600; }
+
+@container content (min-width: 700px) {
+  .pj-tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+@container content (min-width: 760px) {
+  .pj-tbl { --cols: 28px minmax(120px, 1.4fr) minmax(128px, 1fr) 64px minmax(64px, 104px) 48px 64px 40px; }
+  .pj-tbl .c-u { display: block; }
+  .pj-tbl .c-u { text-align: right; }
+}
+@container content (min-width: 1100px) {
+  .pj-tbl { --cols: 28px minmax(130px, 1.4fr) minmax(70px, 120px) minmax(136px, 1fr) 72px minmax(70px, 104px) 120px 128px 44px; column-gap: 14px; }
+  .pj-tbl .meter { display: block; }
+  .pj-tbl .c-u { text-align: left; }
+  .pj-tbl .c-b { display: block; }
+}

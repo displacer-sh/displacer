@@ -1,0 +1,113 @@
+/* Displacer's tokens. The content is near black; the sidebar one
+   visible step brighter; cards are the content's tone plus a hairline, never a lighter fill; popovers and sheets
+   are the only lighter surfaces. Tangerine (--displacer) marks live work and the wordmark, nothing else; red and green
+   are health only. Every text pair is >= 4.5:1 and every meaningful non-text pair >= 3:1.
+   Light ([data-theme=light]) is the same scheme, softened; its sidebar is a step darker. */
+:root {
+  color-scheme: dark;
+  /* type */
+  --sans: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fs: 13px; --fs-sm: 12px; --fs-xs: 11.5px; --fs-title: 17px; --fs-h: 13px;
+  /* space */
+  --pad: 16px; --gap: 12px; --r: 12px; --r-row: 8px; --r-ctl: 6px;
+  --row: 38px; --row-tall: 42px;
+  --chrome-h: 40px; --sb-w: 192px; --chrome-inset: 0px;
+
+  /* content */
+  --page: #0f100f;          /* content, and cards (a hairline, not a fill) */
+  --card: transparent;
+  --edge: #202120;          /* card hairline (decorative) */
+  --sep: #181918;           /* row separator in a card (decorative) */
+  --hover: #161716;         /* a content row hovered */
+  --sel: #212221;           /* a row's action hovered */
+  --track: #1e1f1e;         /* an empty bar's track (decorative) */
+  --fill: #d4d6d5;          /* a bar's fill, an active cell */
+  --mid: #868887;           /* a quieter fill: relayed, idle cells, 24 h bars */
+  --chip: #141514; --chip-edge: #2a2b2a;   /* agent keycaps, chips */
+  --tile-hover-edge: #3c3d3c;
+  --ko-edge: #4a2828; --ko-hover: #1a1212; /* a card that needs attention */
+  --pill: #2a2b2a;
+  --field: #0f100f; --field-edge: #6b6d6c; --seg-edge: #4a4c4b; --seg-on: #686a69;
+  --btn-pri: #edefee; --btn-pri-text: #131413; --btn-pri-hover: #ffffff;
+  --edge-3: #7a7b7a;        /* button and tile edges that carry meaning (>= 3:1) */
+  --window-edge: #2c2d2c;
+
+  /* the sidebar */
+  --sb-bg: #171817; --sb-hover: #1e1f1e; --sb-on: #272827;
+  --sb-field: #121312; --sb-field-edge: #2c2d2c;
+  --sb-hair: #282928;       /* the foot's rule, the tree guide */
+  --sb-div: #252625;        /* sidebar | content */
+  --sb-pill: #2e2f2e; --sb-pill-on: #363736;
+  --tog-hover: #232423;     /* chrome buttons hovered */
+  --nav-off: #4d4e4d;       /* forward with nowhere to go (inactive: exempt) */
+
+  /* popovers and sheets: the only lighter surfaces */
+  --pop: #1d1f1e; --pop-edge: #323332; --pop-hover: #272928; --pop-ko-hover: #241c1c;
+  --pop-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+
+  /* text and meaning */
+  --text: #edefee;
+  --text-secondary: #bcbdbc;
+  --text-on: #c5c7c6;       /* a shortcut on a selected row */
+  --displacer: #ffa663;          /* Tangerine: live words, the wordmark */
+  --displacer-fill: #ffa663;     /* Tangerine as a fill: trails, reserved bars */
+  --paper: #ffa663;              /* tangerine paper, the same in both themes: the sidebar's selected row, as the docs' */
+  --on-paper: #131413;           /* ink on tangerine paper (9.57:1) */
+  --ok: #00ac44;
+  --bad: #e06060;
+  --focus: #dadcda;
+  --lights: #4c4e4d; --lights-edge: #626463;
+
+  /* worktree colours: the Map only */
+  --wt1: #cc6492; --wt2: #575ce3; --wt3: #686e35; --wt4: #e3cbff; --wt5: #1e767e; --wt6: #53affa;
+
+  /* iso icons: faces take the surface behind them */
+  --ri-bg: var(--page); --ri-top: .55; --ri-side: .16;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f0f0f0;
+  --card: #f8f8f8;
+  --edge: #dadada;
+  --sep: #e4e4e4;
+  --hover: #e8e8e8;
+  --sel: #dedede;
+  --track: #dcdcdc;
+  --fill: #505050;
+  --mid: #767676;
+  --chip: #f8f8f8; --chip-edge: #cacaca;
+  --tile-hover-edge: #a9a9a9;
+  --ko-edge: #e0cdd2; --ko-hover: #ebe5e7;
+  --pill: #e0e0e0;
+  --field: #ffffff; --field-edge: #747474; --seg-edge: #a9a9a9; --seg-on: #ffffff;
+  --btn-pri: #222222; --btn-pri-text: #f8f8f8; --btn-pri-hover: #000000;
+  --edge-3: #747474;
+  --window-edge: #c4c4c4;
+
+  --sb-bg: #e8e8e8; --sb-hover: #dfdfdf; --sb-on: #d6d6d6;
+  --sb-field: #f0f0f0; --sb-field-edge: #cacaca;
+  --sb-hair: #d2d2d2;
+  --sb-div: #d2d2d2;
+  --sb-pill: #d6d6d6; --sb-pill-on: #cacaca;
+  --tog-hover: #dcdcdc;
+  --nav-off: #a9a9a9;
+
+  --pop: #fcfcfc; --pop-edge: #d1d1d1; --pop-hover: #ececec; --pop-ko-hover: #efe5e7;
+  --pop-shadow: 0 12px 32px rgba(0, 0, 0, .14);
+
+  --text: #222222;
+  --text-secondary: #5a5a5a;
+  --text-on: #3a3a3a;
+  --displacer: #9e4b00;
+  --displacer-fill: #b95e00;
+  --ok: #077045;
+  --bad: #8c1733;
+  --focus: #383838;
+  --lights: #d4d4d4; --lights-edge: #bcbcbc;
+
+  --wt1: #4e2552; --wt2: #524cad; --wt3: #db388c; --wt4: #9e4bff; --wt5: #067c85; --wt6: #1100ab;
+
+  --ri-top: .04; --ri-side: .14;
+}

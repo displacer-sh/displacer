@@ -1,0 +1,199 @@
+/* The window frame and the sidebar. It's one continuous frame with no title-bar strip. The top 40 pt band (--chrome-h) holds the traffic lights (native in
+   the Mac app), the sidebar toggle, back and forward against the sidebar's right edge, and the view's title. */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; min-width: 720px; min-height: 460px; overflow: hidden; background: var(--page); }
+body { font: var(--fs)/1.35 var(--sans); color: var(--text); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: default; }
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h1 { font-size: var(--fs-title); font-weight: 600; letter-spacing: -.01em; }
+h2 { font-size: var(--fs-h); font-weight: 600; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.i, .mk { width: 16px; height: 16px; flex: none; }
+.mk { color: var(--text); }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* iso icons: the drawing's faces follow the surface (--ri-bg) and theme (--ri-top / --ri-side) */
+svg[data-style="iso"] [fill-opacity="0.55"] { fill-opacity: var(--ri-top, .55); }
+svg[data-style="iso"] [fill-opacity="0.16"] { fill-opacity: var(--ri-side, .16); }
+.on .ri-fillable, [aria-pressed="true"] .ri-fillable { fill: currentColor; }
+
+/* ---- the window ---------------------------------------------------------------------------------------------- */
+.window { position: relative; display: grid; grid-template-columns: var(--sb-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  width: 100vw; height: 100vh; min-width: 720px; min-height: 460px; background: var(--page); }
+html.sb-off .window { grid-template-columns: 0 minmax(0, 1fr); --chrome-inset: 140px; }
+
+/* the band: lights (drawn only outside the Mac app's own window, in the demo), toggle, back, forward */
+.chrome { position: absolute; z-index: 40; inset: 0 auto auto 0; width: 100%; height: var(--chrome-h); pointer-events: none; }
+.lights { position: absolute; left: 13px; top: 14px; display: none; gap: 8px; }
+html.demo-lights .lights { display: flex; }
+.lights span { width: 12px; height: 12px; border-radius: 50%; background: var(--lights); border: 1px solid var(--lights-edge); }
+.chrome-btn { position: absolute; top: 7px; width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center;
+  justify-content: center; color: var(--text-secondary); pointer-events: auto; }
+.chrome-btn .i { width: 15px; height: 15px; }
+.chrome-btn.tog .i { width: 16px; height: 16px; }
+.chrome-btn.tog { left: calc(var(--sb-w) - 90px); }
+.chrome-btn.back { left: calc(var(--sb-w) - 62px); }
+.chrome-btn.fwd { left: calc(var(--sb-w) - 34px); }
+html.sb-off .chrome-btn.tog { left: 72px; }
+/* The stream's health, only when there is something wrong to say: at the
+   chrome's right end, a pill so it reads over any view. */
+.chrome-link { position: absolute; top: 9px; right: 12px; padding: 3px 9px; border-radius: 999px; font-size: var(--fs-xs);
+  color: var(--text-secondary); background: var(--pop); border: 1px solid var(--pop-edge); }
+.chrome-link.off { color: var(--bad); }
+html.sb-off .chrome-btn.back { left: 100px; }
+html.sb-off .chrome-btn.fwd { left: 126px; }
+/* full screen (the Mac app sets html.fullscreen): no traffic lights, so no gap for them */
+html.fullscreen.sb-off .window { --chrome-inset: 84px; }
+html.fullscreen.sb-off .chrome-btn.tog { left: 12px; }
+html.fullscreen.sb-off .chrome-btn.back { left: 40px; }
+html.fullscreen.sb-off .chrome-btn.fwd { left: 66px; }
+.chrome-btn:hover:not([aria-disabled="true"]) { background: var(--tog-hover); color: var(--text); }
+html.sb-off .chrome-btn:hover:not([aria-disabled="true"]) { background: var(--sel); }
+.chrome-btn[aria-disabled="true"] { color: var(--nav-off); }
+.chrome-btn:focus-visible { outline-offset: -2px; }
+
+/* ---- the content: its own top row shares the band and is the drag area --------------------------------------- */
+.content { position: relative; min-width: 0; min-height: 0; background: var(--page); container: content / inline-size; }
+.content > .scroll { height: 100%; overflow: auto; padding: 0 22px 24px; }
+.content > .scroll > * { max-width: 1240px; }
+.band { display: flex; align-items: center; gap: 10px; height: var(--chrome-h); padding-left: var(--chrome-inset); margin-bottom: 4px;
+  position: sticky; top: 0; z-index: 5; background: var(--page); }
+.band h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.band .band-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+/* ---- the sidebar ---------------------------------------------------------------------------------------------- */
+nav.sb { --ri-bg: var(--sb-bg); position: relative; display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden;
+  padding: var(--chrome-h) 8px 0; background: var(--sb-bg); border-right: 1px solid var(--sb-div); isolation: isolate; }
+html.sb-off nav.sb { visibility: hidden; border: 0; padding: 0; }
+.sb .i { width: 16px; height: 16px; flex: none; }
+.sb kbd { font: 11px var(--sans); color: var(--text-secondary); letter-spacing: .02em; }
+.sb a, .sb button { color: var(--text); background: none; border: 0; cursor: default; text-align: left; }
+.sb a:focus-visible, .sb button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* the Crescent: the afterimage in currentColor, the disc in the text colour */
+.cm { flex: none; overflow: visible; }
+.cm-d { fill: currentColor; }
+.cm-s { fill: var(--text); }
+
+/* the wordmark: the Crescent's Tangerine dots are the one pop of colour, in its own row under the band */
+.sb-brand { flex: none; display: flex; align-items: center; height: 52px; margin-bottom: 4px; }
+.sb-logo { display: flex; align-items: center; height: 48px; padding: 0 8px; border-radius: 8px; color: var(--text) !important; }
+/* the full wordmark (shared/brand.js): the word in ink, its afterimage in the accent's dots */
+.wm { display: block; width: 132px; height: auto; aspect-ratio: 356 / 102; }
+.wm .wm-word { fill: var(--text); }
+.wm .wm-dot { fill: var(--displacer); }
+
+nav.sb .sb-search { display: flex; flex: none; align-items: center; gap: 7px; height: 28px; padding: 0 8px; margin-bottom: 14px; border-radius: 7px;
+  background: var(--sb-field); border: 1px solid var(--sb-field-edge); font-size: 12.5px; color: var(--text-secondary) !important; }
+.sb-search .i { width: 13px; height: 13px; }
+.sb-search kbd { margin-left: auto; }
+nav.sb .sb-search:hover { border-color: var(--edge-3); }
+
+.sb-scroll { flex: 1 1 auto; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 1px;
+  margin: 0 -8px; padding: 0 8px 6px; scrollbar-width: none; }
+.sb-row { display: flex; flex: none; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 6px; min-width: 0; }
+.sb-row > .i { color: var(--text-secondary); }
+.sb-row:hover { background: var(--sb-hover); --ri-bg: var(--sb-hover); }
+.sb-row.on, .sb-row.on:hover { background: var(--sb-on); --ri-bg: var(--sb-on); }
+.sb-row.on > .i, .sb-row.sb-par > .i { color: var(--text); }
+.sb-row.on kbd { color: var(--text-on); }
+.sb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-end { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.sb-end kbd { display: none; }
+.sb-row:hover .sb-end kbd, .sb-row:focus-visible .sb-end kbd { display: inline; }
+.sb-pill { min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px; background: var(--sb-pill); color: var(--text);
+  font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
+.sb-row.on .sb-pill { background: var(--sb-pill-on); }
+.sb-ko { display: inline-flex; align-items: center; gap: 3px; color: var(--bad); font-size: 11.5px; font-weight: 600; }
+.sb-ko .i { width: 13px; height: 13px; }
+.sb-row.on .sb-ko span { color: var(--text); }
+.sb-unseen { width: 6px; height: 6px; border-radius: 50%; background: var(--text); margin: 0 1px; }
+.sb-c { min-width: 16px; text-align: right; font: 11px var(--mono); color: var(--text-secondary); }
+
+.sb-h { display: flex; flex: none; align-items: center; gap: 6px; height: 22px; padding: 8px 8px 0; margin-bottom: 1px; box-sizing: content-box;
+  font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.sb-h2 { margin-top: 2px; }
+.sb-add { margin-left: auto; width: 20px; height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-secondary) !important; opacity: 0; }
+.sb-add .i { width: 12px; height: 12px; }
+.sb-h:hover .sb-add, .sb-add:focus-visible { opacity: 1; }
+.sb-add:hover { background: var(--sb-hover) !important; color: var(--text) !important; }
+
+/* projects: Displacer's project icon, the same for every project; told apart by name */
+.sb-pj { width: 16px; height: 16px; flex: none; color: var(--text-secondary); }
+.sb-p.open .sb-pj, .sb-row.on .sb-pj, .sb-row:hover .sb-pj, .sb-p:hover .sb-pj { color: var(--text); }
+.sb-p.open .sb-row { font-weight: 600; }
+.sb-p:hover .sb-row { background: var(--sb-hover); }
+.sb-p { position: relative; }
+.sb-star { display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px;
+  border-radius: 5px; background: var(--sb-hover) !important; color: var(--text-secondary) !important; place-items: center; }
+.sb-star .i { width: 14px; height: 14px; }
+.sb-star.on { color: var(--text) !important; }
+.sb-star.on .i { fill: currentColor; }
+.sb-p:hover .sb-star, .sb-p:focus-within .sb-star { display: grid; }
+.sb-p:has(.sb-row.on) .sb-star { background: var(--sb-on) !important; }
+.sb-p:hover .sb-end, .sb-p:focus-within .sb-end { visibility: hidden; }
+.sb-all { margin-top: 4px; }
+
+/* children: an open project's Activity and Map, machines that need a look */
+.sb-kids { position: relative; display: flex; flex-direction: column; gap: 1px; margin: 0 0 2px; }
+.sb-kids::before { content: ""; position: absolute; left: 15.5px; top: 2px; bottom: 6px; width: 1px; background: var(--sb-hair); }
+.sb-kid { height: 24px; padding-left: 28px; font-size: 12.5px; }
+.sb-kid > .i { width: 14px; height: 14px; }
+.sb-hm { width: 13px; height: 13px; flex: none; color: var(--text-secondary); }
+.sb-hm-apple { width: 14px; height: 14px; margin-top: -1px; }
+.sb-hm-hetzner { width: 11px; height: 11px; margin: 0 1px; }
+.sb-mk .sb-kid { font-family: var(--mono); font-size: 12px; }
+.sb-row.on .sb-hm { color: var(--text); }
+
+/* The selected row is a strip of tangerine paper with ink on it and its right edge cut off square, the way the
+   website's docs mark their current page. Everything on it (glyphs, marks, counts, shortcuts) is ink. */
+:is(.sb-row.on, .sb-row[aria-current="page"]),
+:is(.sb-row.on, .sb-row[aria-current="page"]):hover,
+.sb-p:hover :is(.sb-row.on, .sb-row[aria-current="page"]) {
+  background: var(--paper); --ri-bg: var(--paper); color: var(--on-paper) !important;
+  border-radius: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+:is(.sb-row.on, .sb-row[aria-current="page"]) :is(.i, .sb-pj, .sb-hm, kbd, .sb-c, .sb-ko, .sb-ko span) { color: var(--on-paper); }
+:is(.sb-row.on, .sb-row[aria-current="page"]) .sb-pill { background: color-mix(in srgb, var(--on-paper) 16%, transparent); color: var(--on-paper); }
+:is(.sb-row.on, .sb-row[aria-current="page"]) .sb-unseen { background: var(--on-paper); }
+.sb-p:has(.sb-row.on, .sb-row[aria-current="page"]) .sb-star { background: transparent !important; color: var(--on-paper) !important; }
+:is(.sb-row.on, .sb-row[aria-current="page"]):focus-visible { outline-offset: -2px; }
+
+/* the foot: Settings, then one control for the team and the account (its menu opens upward) */
+.sb-foot { flex: none; display: flex; flex-direction: column; gap: 1px; margin: 0 -8px; padding: 6px 8px 6px;
+  border-top: 1px solid var(--sb-hair); background: var(--sb-bg); }
+.sb-tw { position: relative; margin: 2px 0; }
+.sb-team { display: grid; grid-template-columns: 26px minmax(0, 1fr) 13px; align-items: center; gap: 8px; width: 100%; height: 40px;
+  padding: 0 6px 0 5px; border-radius: 8px; }
+.sb-team:hover, .sb-team[aria-expanded="true"] { background: var(--sb-hover) !important; --ri-bg: var(--sb-hover); }
+.sb-tt { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--edge-3); color: var(--text); display: flex;
+  align-items: center; justify-content: center; }
+.sb-tt .i { width: 15px; height: 15px; }
+.sb-tn { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sb-tn b { font-weight: 600; font-size: 13px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-hub { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; line-height: 14px; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-hub.ko { color: var(--bad); }
+.sb-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--ok); }
+.sb-dot.ko { background: var(--bad); }
+.sb-ud { width: 13px !important; height: 13px !important; color: var(--text-secondary); }
+.sb-set { font-size: 12.5px; }
+.sb-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 14px; color: var(--text-secondary); }
+.sb-un { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sb-who .sb-hub::before { content: "·"; margin-right: 1px; color: var(--text-secondary); }
+.sb-mh { padding: 4px 8px 3px; font-size: 11px; color: var(--text-secondary); }
+.sb-me .ml { display: flex; flex-direction: column; }
+.sb-av { width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--edge-3); color: var(--text); flex: none;
+  display: flex; align-items: center; justify-content: center; }
+.sb-av .i { width: 12px; height: 12px; }
+
+/* the team menu: a popover above the switcher */
+.sb-tmenu { position: absolute; z-index: 50; left: 0; right: 0; bottom: calc(100% + 4px); padding: 5px; }
+.sb-tmenu .sb-tt { width: 22px; height: 22px; border-radius: 6px; }
+.sb-tmenu .sb-tt .i { width: 13px; height: 13px; }

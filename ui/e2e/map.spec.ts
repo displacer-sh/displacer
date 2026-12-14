@@ -1,0 +1,69 @@
+/**
+ * The Map over the demo's "problem" world: shop's machines and containers
+ * draw, the strip says which rows are worktrees, its explanation goes when
+ * dismissed, and a worktree's map shows that worktree.
+ *
+ * @module
+ */
+import { expect, test } from "@playwright/test";
+import { errors } from "./errors";
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test("a project's map draws its machines and containers", async ({ page }) => {
+  const seen = errors(page);
+  await page.goto("/p/shop/map");
+  const map = page.getByTestId("map");
+  await expect(map.locator(".tl")).toHaveCount(5);
+  await expect(map.locator(".tl", { hasText: "This Mac" })).toBeVisible();
+  await expect(map.locator(".tl.down", { hasText: "hetzner-2" })).toContainText("unreachable");
+  expect(await map.locator(".hx").count()).toBeGreaterThan(10);
+  await expect(map.locator(".hub")).toBeVisible();
+  expect(await map.locator(".bands .band.k-p2p .hr").count()).toBeGreaterThan(0);
+  expect((await map.locator("path.grid").getAttribute("d"))?.length).toBeGreaterThan(1000);
+  await expect(map.locator(".mcard.wcard")).toContainText("15 services");
+
+  await map
+    .getByRole("button", { name: /^api, / })
+    .first()
+    .click();
+  await expect(map.locator(".mcard.cc")).toContainText("api");
+  await page.keyboard.press("Escape");
+  await expect(map.locator(".mcard.cc")).toHaveCount(0);
+  expect(seen).toEqual([]);
+});
+
+test("the strip says which rows are worktrees", async ({ page }) => {
+  const seen = errors(page);
+  // the demo keeps no prefs and refuses the change: answer as a daemon does
+  await page.route("**/v1/prefs", (r) =>
+    r.request().method() === "POST" ? r.fulfill({ json: { pinned: [], dismissed: ["map-worktrees"] } }) : r.fallback(),
+  );
+  await page.goto("/p/shop/map");
+  const strip = page.getByRole("navigation", { name: "Worktrees" });
+  await expect(strip.getByText("Base", { exact: true })).toBeVisible();
+  await expect(strip.locator(".wsec", { hasText: "Worktrees" })).toContainText("9");
+  const row = strip.locator('.wt[data-key="fix-cart-total"]');
+  await expect(row).toContainText("worktree · branch fix/cart-total");
+  await expect(row.getByRole("img", { name: "2 own copies" })).toBeVisible();
+  await expect(row.getByRole("img", { name: "15 containers" })).toBeVisible();
+
+  const why = strip.getByText("Each worktree runs its own copy of what it changed. The rest comes from main.");
+  await expect(why).toBeVisible();
+  const posted = page.waitForRequest((r) => r.url().endsWith("/v1/prefs") && r.method() === "POST");
+  await strip.getByRole("button", { name: "Dismiss" }).click();
+  expect((await posted).postDataJSON()).toEqual({ dismiss: "map-worktrees" });
+  await expect(why).toHaveCount(0);
+
+  await row.click();
+  await expect(page.locator(".mcard.wcard")).toContainText("fix/cart-total");
+  expect(seen).toEqual([]);
+});
+
+test("a worktree's map shows that worktree", async ({ page }) => {
+  const seen = errors(page);
+  await page.goto("/p/shop.fix-cart-total/map");
+  await expect(page.getByRole("radio", { name: /fix-cart-total/ })).toBeChecked();
+  await expect(page.locator(".mcard.wcard")).toContainText("2 own · 13 from main");
+  expect(seen).toEqual([]);
+});

@@ -1,0 +1,22 @@
+/* Machines with this Mac alone: the one place the app carries the brand's poster character. One
+   poster line in Big Shoulders 800, the sentence, two buttons, and the bone halftone afterimage cropped by the
+   content's right edge. In light appearance the afterimage is smaller and a mid grey, since bone turns into a heavy
+   black mass there. Poster type and halftone belong to empty, first-run and daemon-down states only. */
+
+@font-face { font-family: "Big Shoulders Display"; font-weight: 800; font-style: normal; font-display: block;
+  src: url("/fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2"); }
+:root { --poster: "Big Shoulders Display", "Avenir Next Condensed", "Arial Narrow", sans-serif; }
+.poster { font-family: var(--poster); font-weight: 800; text-transform: uppercase; line-height: .92; letter-spacing: 0; color: var(--text); }
+
+.mx-hero { position: relative; display: flex; align-items: center; min-height: 380px; margin: 0 -22px 12px 0; padding: 28px 0 36px 34px;
+  overflow: hidden; }
+.mx-hero .after { position: absolute; top: 50%; right: 44px; width: 340px; height: 340px; transform: translate(50%, -50%); fill: var(--fill);
+  pointer-events: none; }
+:root[data-theme="light"] .mx-hero .after { width: 250px; height: 250px; fill: color-mix(in srgb, var(--mid) 62%, var(--page)); }
+.mx-hero .copy { position: relative; max-width: 600px; }
+.mx-hero h2 { margin: 0; font-size: clamp(52px, 9.4cqi, 100px); }
+.mx-hero p { margin-top: 20px; max-width: 400px; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.mx-hero p code { font: 13.5px var(--mono); color: var(--text); }
+.mx-hero .mx-acts { display: flex; gap: 8px; margin-top: 22px; }
+.mx-hero .btn { height: 30px; padding: 0 14px; }
+@container content (max-width: 700px) { .mx-hero .after { opacity: .5; } }

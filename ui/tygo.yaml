@@ -1,0 +1,57 @@
+# TypeScript types of the API's Go types (`make ui-types`, from the repo's
+# root). The generated files are never edited: change the Go, run it again.
+# A type from a package not listed here comes out as `any`; add the
+# package (or a mapping) when the UI reads it.
+packages:
+  - path: displacer.sh/displacer/internal/wire
+    output_path: ui/src/api/gen/wire.ts
+    include_files: [stats.go, compat.go]
+    type_mappings:
+      time.Time: "string /* RFC 3339 */"
+      time.Duration: "number /* ns */"
+  - path: displacer.sh/displacer/internal/controller
+    output_path: ui/src/api/gen/controller.ts
+    frontmatter: |
+      import type * as wire from "./wire";
+    type_mappings:
+      wire.Compat: "wire.Compat"
+      time.Time: "string /* RFC 3339 */"
+      time.Duration: "number /* ns */"
+  - path: displacer.sh/displacer/internal/daemon
+    output_path: ui/src/api/gen/daemon.ts
+    exclude_files: [updatewait.go, extend.go]
+    frontmatter: |
+      import type * as controller from "./controller";
+      import type * as wire from "./wire";
+      import type * as device from "./device";
+      import type * as maplayout from "./maplayout";
+      import type * as marks from "./marks";
+    type_mappings:
+      maplayout.Result: "maplayout.Result"
+      maplayout.Trail: "maplayout.Trail"
+      maplayout.Link: "maplayout.Link"
+      marks.Mark: "marks.Mark"
+      time.Time: "string /* RFC 3339 */"
+      time.Duration: "number /* ns */"
+      controller.Event: "controller.Event"
+      controller.Status: "controller.Status"
+      controller.PlaceResult: "controller.PlaceResult"
+      controller.SyncResult: "controller.SyncResult"
+      controller.HomeResult: "controller.HomeResult"
+      wire.MachineStats: "wire.MachineStats"
+      wire.Traffic: "wire.Traffic"
+      wire.Compat: "wire.Compat"
+      wire.ReleaseStatus: "wire.ReleaseStatus"
+      device.MachineInfo: "device.MachineInfo"
+      device.Summary: "device.Summary"
+  - path: displacer.sh/displacer/internal/device
+    output_path: ui/src/api/gen/device.ts
+    include_files: [team.go, machines.go, files.go]
+    type_mappings:
+      time.Time: "string /* RFC 3339 */"
+  - path: displacer.sh/displacer/internal/maplayout
+    output_path: ui/src/api/gen/maplayout.ts
+    include_files: [result.go, types.go, trail.go, roads.go, geom.go, lattice.go]
+  - path: displacer.sh/displacer/internal/marks
+    output_path: ui/src/api/gen/marks.ts
+    include_files: [service.go]

@@ -1,0 +1,12 @@
+dist/
+node_modules/
+src/api/gen/
+test-results/
+playwright-report/
+package-lock.json
+tygo.yaml
+# The stylesheets keep a dense one-rule-a-line form.
+src/styles/
+src/*/*.css
+src/icons/gen.ts
+src/icons/brands.ts

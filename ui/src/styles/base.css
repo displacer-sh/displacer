@@ -1,0 +1,8 @@
+/* The page's ground: the reset and type every page starts from. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; background: var(--page); }
+body { font: var(--fs)/1.35 var(--sans); color: var(--text); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
