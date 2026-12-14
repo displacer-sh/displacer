@@ -220,8 +220,10 @@
           <b>Personal</b>
         </span>{#if d.team.personal}{@html icon("check")}{/if}
       </a>
-      <a class="mi x" role="menuitem" href="{paths.team}#join">Join a team…</a>
-      <a class="mi x" role="menuitem" href="{paths.team}#share">New team…</a>
+      {#if d.team.teams}
+        <a class="mi x" role="menuitem" href="{paths.team}#join">Join a team…</a>
+        <a class="mi x" role="menuitem" href="{paths.team}#share">New team…</a>
+      {/if}
       <hr />
       {#if !d.team.personal}
         <a class="mi x" role="menuitem" href={paths.team}>Team settings</a>

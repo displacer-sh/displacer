@@ -2,7 +2,7 @@
   @component
   This Mac alone: the poster line, what to do next and the two ways to
   do it, over the halftone afterimage the content's edge crops. Join a
-  team only shows to a team of one.
+  team only shows to a team of one, in a build that joins teams.
 -->
 <script lang="ts">
   import "../styles/machines-empty.css";
@@ -10,7 +10,7 @@
   import { paths } from "../shell/views";
   import { afterimage } from "./halftone";
 
-  let { personal }: { personal: boolean } = $props();
+  let { join }: { join: boolean } = $props();
 
   const after = afterimage(16);
 </script>
@@ -24,7 +24,7 @@
     </p>
     <div class="mx-acts">
       <a class="btn pri" href={paths.addMachine}>{@html icon("new")}Add a machine</a>
-      {#if personal}<a class="btn" href={paths.team}>{@html icon("team")}Join a team</a>{/if}
+      {#if join}<a class="btn" href={paths.team}>{@html icon("team")}Join a team</a>{/if}
     </div>
   </div>
 </section>

@@ -117,6 +117,26 @@ func TestTeam_Get_SummaryWithPeople(t *testing.T) {
 	}
 }
 
+func TestTeam_Get_TeamsOnlyWithTheirRoutes(t *testing.T) {
+	tests := []struct {
+		name string
+		more func(*http.ServeMux, *demo.Backend)
+		want bool
+	}{
+		{"open build", nil, false},
+		{"with the team's routes", func(m *http.ServeMux, b *demo.Backend) { b.Actions(m) }, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var v daemon.TeamView
+			getJSON(t, demoServerWith(t, demo.Default, tt.more).URL+"/v1/team", &v)
+			if v.Teams != tt.want {
+				t.Errorf("teams = %v, want %v", v.Teams, tt.want)
+			}
+		})
+	}
+}
+
 func TestAgents_GetAndSetUp_ReportFiles(t *testing.T) {
 	ts := demoServer(t, demo.Default)
 	var f daemon.AgentFiles

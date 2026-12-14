@@ -1194,6 +1194,11 @@ export interface TeamView extends device.Summary {
    * is the daemon's own.
    */
   controlAt?: string;
+  /**
+   * Teams: this build joins a team and shares one on a control plane.
+   * An open build doesn't, and the app offers neither.
+   */
+  teams: boolean;
 }
 /**
  * TeamJoining is a join waiting for approval: the words to read to the admin.

@@ -14,6 +14,7 @@ skips one whose version it has drawn.
   import type { Els } from "../map/scene.svelte";
   import Strip from "../map/Strip.svelte";
   import { paths, projectOf } from "../shell/views";
+  import { fleet } from "../stores/fleet.svelte";
   import { Resource } from "../stores/resource.svelte";
 
   let { id }: { id: string } = $props();
@@ -113,7 +114,7 @@ skips one whose version it has drawn.
       <div class="invite" role="group" aria-label="Add a machine" hidden bind:this={els.invite}>
         <span class="ig">{@html icon("machines")}</span>
         <a class="btn" href={paths.addMachine}>{@html icon("new")}Add a machine</a>
-        <a class="btn" href={paths.team}>{@html icon("team")}Join a team</a>
+        {#if fleet.team.value?.teams}<a class="btn" href={paths.team}>{@html icon("team")}Join a team</a>{/if}
       </div>
       <div class="ztag" hidden bind:this={els.ztag}></div>
     </div>

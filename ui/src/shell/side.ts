@@ -10,7 +10,7 @@
  */
 import type { Status } from "../api/gen/controller";
 import type { Info, Live, Problem } from "../api/gen/daemon";
-import type { Summary } from "../api/gen/device";
+import type { TeamView } from "../api/gen/daemon";
 import { projectOf, type Place } from "./views";
 
 /** thisMac is how the UI names the machine it runs on. */
@@ -45,6 +45,8 @@ export interface SideProject {
 export interface SideTeam {
   name: string;
   personal: boolean;
+  /** Teams: this build joins and shares teams, so the menu offers both. */
+  teams: boolean;
   hasHub: boolean;
   hubDown: boolean;
 }
@@ -70,7 +72,7 @@ export interface SideInput {
   attention?: Problem[];
   live?: Live;
   pins?: string[];
-  team?: Summary;
+  team?: TeamView;
 }
 
 /** isHub says an agent entry is the hub, not a machine. */
@@ -108,7 +110,13 @@ export function side(x: SideInput): Side {
     pinned: [],
     active: [],
     all: 0,
-    team: { name: t?.name ?? "", personal: !t?.name || t.people <= 1, hasHub: false, hubDown: false },
+    team: {
+      name: t?.name ?? "",
+      personal: !t?.name || t.people <= 1,
+      teams: !!t?.teams,
+      hasHub: false,
+      hubDown: false,
+    },
     user: accountName(t?.identity || t?.person || ""),
   };
   if (!info) return d;

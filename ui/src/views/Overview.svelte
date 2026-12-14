@@ -159,7 +159,7 @@
           <div class="ov-nx sm"><Hex /></div>
           <span class="ov-roomacts">
             <a class="btn" href={paths.addMachine}>Add a machine</a>
-            <a class="btn" href="{paths.team}#join">Join a team</a>
+            {#if fleet.team.value?.teams}<a class="btn" href="{paths.team}#join">Join a team</a>{/if}
           </span>
         </div>
       </section>

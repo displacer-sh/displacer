@@ -70,7 +70,7 @@
 {#if !d}
   {#if error}<p class="card-empty" data-testid="error">{error}</p>{/if}
 {:else if d.solo}
-  <Hero personal={d.personal} />
+  <Hero join={d.join} />
   <section class="mx-sect" aria-label="This Mac">
     <h2 class="sec">This Mac<span class="n mono">1</span></h2>
     <div class="mx-cards one"><Card c={d.cards[0]!} /></div>

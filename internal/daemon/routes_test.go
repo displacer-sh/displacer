@@ -20,6 +20,13 @@ import (
 // snapshot running until the test ends.
 func demoServer(t *testing.T, scenario string) *httptest.Server {
 	t.Helper()
+	return demoServerWith(t, scenario, nil)
+}
+
+// demoServerWith is demoServer with more routes, as a build's Extension
+// adds them.
+func demoServerWith(t *testing.T, scenario string, more func(*http.ServeMux, *demo.Backend)) *httptest.Server {
+	t.Helper()
 	w, err := demo.Open(scenario)
 	if err != nil {
 		t.Fatal(err)
@@ -38,6 +45,9 @@ func demoServer(t *testing.T, scenario string) *httptest.Server {
 	unwatch()
 	mux := http.NewServeMux()
 	daemon.Routes(mux, b)
+	if more != nil {
+		more(mux, b)
+	}
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close) // before the snapshot stops: cleanups run last first
 	return ts

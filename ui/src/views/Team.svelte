@@ -8,7 +8,7 @@
   import { post } from "../api/client";
   import type { TeamView } from "../api/gen/daemon";
   import { hostglyph, icon } from "../icons/icons";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { toast } from "../shell/toast.svelte";
   import type { Place } from "../shell/views";
   import { fleet, link } from "../stores/fleet.svelte";
@@ -37,10 +37,14 @@
   const sheetFor: Record<string, "join" | "share"> = { "#join": "join", "#share": "share" };
   const fromHash = () => {
     const w = sheetFor[location.hash];
-    if (w && sheets) sheets.open(w);
+    if (w && sheets && teams) sheets.open(w);
   };
+  // The sheets open once the daemon says this build joins teams.
+  const teams = $derived(!!t?.teams);
+  $effect(() => {
+    if (teams) untrack(fromHash);
+  });
   onMount(() => {
-    fromHash();
     addEventListener("hashchange", fromHash);
     return () => removeEventListener("hashchange", fromHash);
   });
@@ -123,22 +127,26 @@
         <div class="empty">
           {@html icon("team", "ic", true)}
           <h3>No team</h3>
-          <p class="secondary">
-            This Mac has a team of one. Join a team with an invite from its admin, or share yours on a control plane.
-          </p>
-          <div class="acts-row">
-            <button class="btn pri" type="button" onclick={() => sheets.open("join")}>Join a team…</button>
-            <button class="btn" type="button" onclick={() => sheets.open("share")}>Share on a control plane…</button>
-          </div>
+          {#if t.teams}
+            <p class="secondary">
+              This Mac has a team of one. Join a team with an invite from its admin, or share yours on a control plane.
+            </p>
+            <div class="acts-row">
+              <button class="btn pri" type="button" onclick={() => sheets.open("join")}>Join a team…</button>
+              <button class="btn" type="button" onclick={() => sheets.open("share")}>Share on a control plane…</button>
+            </div>
+          {:else}
+            <p class="secondary">This Mac has a team of one. Its machines are yours alone.</p>
+          {/if}
         </div>
       </div>
     </section>
   {:else if t}
     <section class="grp" aria-label="Team">
       <h2>
-        Team<span class="end">
-          <button class="btn sm" type="button" onclick={() => sheets.open("join")}>Join a team…</button>
-        </span>
+        Team{#if t.teams}<span class="end">
+            <button class="btn sm" type="button" onclick={() => sheets.open("join")}>Join a team…</button>
+          </span>{/if}
       </h2>
       <div class="box">
         <div class="r tall">

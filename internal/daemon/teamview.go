@@ -41,6 +41,9 @@ type TeamView struct {
 	// ControlAt is where the team's control plane runs: "this Mac" when it
 	// is the daemon's own.
 	ControlAt string `json:"controlAt,omitempty"`
+	// Teams: this build joins a team and shares one on a control plane.
+	// An open build doesn't, and the app offers neither.
+	Teams bool `json:"teams"`
 }
 
 // TeamJoining is a join waiting for approval: the words to read to the admin.
@@ -120,7 +123,9 @@ func teamViewRoutes(mux *http.ServeMux, b Backend) {
 		if d.InTeam {
 			sum = d.Summary
 		}
-		return teamView(sum, d), nil
+		v := teamView(sum, d)
+		v.Teams = serves(mux, "POST", "/v1/team/join")
+		return v, nil
 	})
 	get(mux, "/v1/projects/{name}/agents", func(r *http.Request) (any, error) {
 		p := r.PathValue("name")
@@ -136,4 +141,15 @@ func teamViewRoutes(mux *http.ServeMux, b Backend) {
 		}
 		writeJSON(w, res, err)
 	})
+}
+
+// serves says whether mux has a route for method and path: a build's
+// Extension adds the team's routes, and an open build has none.
+func serves(mux *http.ServeMux, method, path string) bool {
+	r, err := http.NewRequest(method, path, nil)
+	if err != nil {
+		return false
+	}
+	_, pattern := mux.Handler(r)
+	return pattern != ""
 }

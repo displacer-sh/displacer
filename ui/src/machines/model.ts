@@ -10,6 +10,7 @@
 import type { Status } from "../api/gen/controller";
 import type { AgentInfo, Info, MachineSeries, MachineView, Stats } from "../api/gen/daemon";
 import type { Summary } from "../api/gen/device";
+import type { TeamView } from "../api/gen/daemon";
 import type { Mark } from "../api/gen/marks";
 import type { MachineStats } from "../api/gen/wire";
 import { num } from "../overview/format";
@@ -32,7 +33,7 @@ export interface In {
   /** The team's machine records: tags, addresses. */
   records: MachineView[];
   marks: Marks;
-  team?: Summary;
+  team?: TeamView;
 }
 
 /** Version is a machine's build beside its name, and how it fits with this one's when that isn't plainly. */
@@ -335,6 +336,8 @@ export interface Page {
   two: boolean;
   /** Personal says the team is a team of one. */
   personal: boolean;
+  /** Join says a team of one in a build that joins teams: it offers to join one. */
+  join: boolean;
   next: Next[];
 }
 
@@ -351,7 +354,8 @@ export function page(x: In): Page {
   const solo = cs.length === 1;
   const mine = personal(x.team);
   const next: Next[] = [];
-  if (mine) next.push({ ill: "team", title: "Join a team", button: "Join", href: paths.team });
+  const join = mine && !!x.team?.teams;
+  if (join) next.push({ ill: "team", title: "Join a team", button: "Join", href: paths.team });
   if (!hub) next.push({ ill: "hub", title: "Add a hub", button: "Set up", href: paths.team });
-  return { cards: cs, hub, tiles: tiles(cs), solo, two: !solo && cs.length <= 2, personal: mine, next };
+  return { cards: cs, hub, tiles: tiles(cs), solo, two: !solo && cs.length <= 2, personal: mine, join, next };
 }

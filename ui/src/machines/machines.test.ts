@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServiceStatus, Status } from "../api/gen/controller";
-import type { AgentInfo, Info } from "../api/gen/daemon";
+import type { AgentInfo, Info, TeamView } from "../api/gen/daemon";
 import type { MachineStats } from "../api/gen/wire";
 import { drained, updated } from "./actions";
 import { shortPrint } from "./detail";
@@ -144,6 +144,16 @@ describe("page", () => {
     expect([p.tiles.memUsed, p.tiles.memOf]).toEqual(["12", "48"]);
     expect(p.tiles.segs.map((s) => s.flex)).toEqual([4, 8, 36]);
     expect(p.next.map((n) => n.title)).toEqual(["Add a hub"]);
+  });
+
+  it.each([
+    [true, true, ["Join a team", "Add a hub"]],
+    [false, false, ["Add a hub"]],
+  ])("offers to join a team only in a build that joins them (teams %s)", (teams, join, next) => {
+    const team = { name: "personal", people: 1, teams } as TeamView;
+    const p = page({ ...world([]), team });
+    expect([p.personal, p.join]).toEqual([true, join]);
+    expect(p.next.map((n) => n.title)).toEqual(next);
   });
 });
 

@@ -7,8 +7,7 @@
  * @module
  */
 import type { Status } from "../api/gen/controller";
-import type { Info, Live, Prefs, Problem, Stats, StreamMessage } from "../api/gen/daemon";
-import type { Summary } from "../api/gen/device";
+import type { Info, Live, Prefs, Problem, Stats, StreamMessage, TeamView } from "../api/gen/daemon";
 import { listen } from "../host/host";
 import { Resource } from "./resource.svelte";
 
@@ -28,7 +27,7 @@ class Fleet {
   live = new Resource<Live>("/app/v1/live");
   stats = new Resource<Stats>("/v1/stats?last=1", (m) => m.type === "stats");
   prefs = new Resource<Prefs>("/v1/prefs", () => false);
-  team = new Resource<Summary>("/v1/team", lifecycle);
+  team = new Resource<TeamView>("/v1/team", lifecycle);
 
   /** start reads every resource and keeps them current until the returned function is called. */
   start(): () => void {
