@@ -66,25 +66,41 @@ enum CLI {
         guard let bin = Locator.binary else {
             throw Failure(message: "displacer not found (looked in the app, next to it, ~/.local/bin and PATH)")
         }
-        return try await withCheckedThrowingContinuation { cont in
-            let p = Process()
-            p.executableURL = bin
-            p.arguments = args
-            p.environment = Locator.childEnvironment
-            let out = Pipe()
-            p.standardOutput = out
-            p.standardError = out
-            p.standardInput = FileHandle.nullDevice
-            p.terminationHandler = { proc in
+        return try await run(bin, args, environment: Locator.childEnvironment)
+    }
+
+    /// Runs `bin args…` to completion, off the main thread, and returns its
+    /// output, stdout and stderr together. The output is read while the
+    /// process runs: a pipe holds only so much, and a process that fills it
+    /// waits for a reader.
+    static func run(_ bin: URL, _ args: [String], environment: [String: String]? = nil) async throws -> String {
+        try await withCheckedThrowingContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let p = Process()
+                p.executableURL = bin
+                p.arguments = args
+                if let environment { p.environment = environment }
+                let out = Pipe()
+                p.standardOutput = out
+                p.standardError = out
+                p.standardInput = FileHandle.nullDevice
+                do { try p.run() } catch {
+                    cont.resume(throwing: error)
+                    return
+                }
+                // Our copy of the write end goes, so the read ends once the
+                // process (and anything it left holding its output) is done.
+                try? out.fileHandleForWriting.close()
                 let data = out.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
                 let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                if proc.terminationStatus == 0 {
+                if p.terminationStatus == 0 {
                     cont.resume(returning: text)
                 } else {
-                    cont.resume(throwing: Failure(message: text.isEmpty ? "displacer \(args.joined(separator: " ")) failed" : text))
+                    let name = ([bin.lastPathComponent] + args).joined(separator: " ")
+                    cont.resume(throwing: Failure(message: text.isEmpty ? "\(name) failed" : text))
                 }
             }
-            do { try p.run() } catch { cont.resume(throwing: error) }
         }
     }
 }
