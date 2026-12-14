@@ -1,0 +1,136 @@
+# displacer. `make help` lists the targets.
+
+# Semver from git (scripts/version.sh): X.Y.Z on a tag vX.Y.Z, else a
+# pre-release like 0.1.1-dev.4+gabc1234. From a `git archive` export with no
+# .git, pass VERSION=... (or let the script read what git archive wrote).
+VERSION    ?= $(shell scripts/version.sh 2>/dev/null || echo 0.0.0-dev)
+COMMIT     ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
+BUILD_DATE ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
+# The release public keys agents trust, built in: the key lines of
+# deploy/release/*.pub, comma separated. Never the private key.
+RELEASE_KEYS ?= $(shell cat deploy/release/*.pub 2>/dev/null | grep -v '^untrusted comment' | paste -sd, -)
+PKG        := displacer.sh/displacer/internal/version
+RELPKG     := displacer.sh/displacer/internal/release
+LDVARS     := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildDate=$(BUILD_DATE) -X $(RELPKG).builtinKeys=$(RELEASE_KEYS)
+LDFLAGS    := -ldflags "$(LDVARS)"
+
+# What `make release` builds, and where.
+RELEASE_PLATFORMS := darwin-amd64 darwin-arm64 linux-amd64 linux-arm64
+DIST              := dist/$(VERSION)
+MINISIGN          := go run aead.dev/minisign/cmd/minisign
+
+.DEFAULT_GOAL := help
+.PHONY: help build install build-linux release app ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version
+
+help: ## list the targets
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+build: ## build displacer for this machine into bin/
+	go build $(LDFLAGS) -o bin/displacer ./cmd/displacer
+
+install: build ## build, then put displacer in ~/.local/bin (coding agents' .mcp.json and hook run it from PATH)
+	install -d $(HOME)/.local/bin
+	install -m755 bin/displacer $(HOME)/.local/bin/displacer
+	@case ":$$PATH:" in *":$(HOME)/.local/bin:"*) ;; *) echo "add $(HOME)/.local/bin to PATH";; esac
+
+build-linux: ## the same for Linux servers (arm64 and amd64), static
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build $(LDFLAGS) -o bin/displacer-linux-arm64 ./cmd/displacer
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build $(LDFLAGS) -o bin/displacer-linux-amd64 ./cmd/displacer
+
+# The release key stays offline: this target only reads it, and minisign
+# asks for its password. It never makes a key.
+release: ## every platform's binary, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path)
+	@test -n "$(RELEASE_KEY)" || { echo "set RELEASE_KEY to the minisign secret key's path"; exit 1; }
+	@test -n "$(RELEASE_KEYS)" || { echo "no public key in deploy/release/*.pub: agents built now could verify nothing"; exit 1; }
+	@case "$(VERSION)" in *dirty*) echo "$(VERSION): commit first"; exit 1;; esac
+	@go run ./cmd/release check-version $(if $(PRERELEASE),-allow-prerelease) $(VERSION)
+	rm -rf $(DIST) && mkdir -p $(DIST)
+	@for p in $(RELEASE_PLATFORMS); do \
+		echo "building displacer-$(VERSION)-$$p"; \
+		GOOS=$${p%-*} GOARCH=$${p#*-} CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDVARS)" \
+			-o $(DIST)/displacer-$(VERSION)-$$p ./cmd/displacer || exit 1; \
+	done
+	go run ./cmd/release manifest -version $(VERSION) -out $(DIST)/manifest.json \
+		$(foreach p,$(RELEASE_PLATFORMS),$(p)=$(DIST)/displacer-$(VERSION)-$(p))
+	$(MINISIGN) -S -s "$(RELEASE_KEY)" -t "displacer $(VERSION)" -x $(DIST)/manifest.json.minisig -m $(DIST)/manifest.json
+	go run ./cmd/release verify -keys "$(RELEASE_KEYS)" $(DIST)/manifest.json
+
+app: ui build ## the macOS menu bar app, bin/Displacer.app, with the UI (Swift; needs the Xcode command-line tools and Node)
+	macos/build.sh $(VERSION)
+
+run: ## run the daemon from source in the foreground
+	go run $(LDFLAGS) ./cmd/displacer daemon
+
+# -count=1 always: the instance tests drive real git repositories, which the
+# test cache can't see change.
+test: ## every test, uncached
+	go test -count=1 ./...
+
+test-short: ## the tests that need no git
+	go test -short -count=1 ./...
+
+test-race: ## every test under the race detector
+	go test -race -count=1 ./...
+
+coverage: ## coverage per package, then the total
+	go test -count=1 -coverprofile=coverage.out ./... | grep -v "no test files"
+	go tool cover -func=coverage.out | tail -1
+
+lint: ## golangci-lint with the linters in .golangci.yml
+	golangci-lint run ./...
+
+fmt: ## fail if any file is not gofmt'd and goimports'd
+	@out="$$(gofmt -l . ; goimports -l -local displacer.sh/displacer .)"; test -z "$$out" || { echo "needs formatting:"; echo "$$out" | sort -u; exit 1; }
+
+vet: ## go vet
+	go vet ./...
+
+tidy: ## go mod tidy, and fail if it changed anything
+	go mod tidy
+	git diff --exit-code go.mod go.sum
+
+# The app's UI (ui/): a Svelte app built into ui/dist, which build.sh puts
+# in the app's bundle. Only `make app` needs it, so `make build` needs no Node.
+TYGO := go run github.com/gzuidhof/tygo@v0.2.21
+
+ui/node_modules/.package-lock.json: ui/package.json ui/package-lock.json
+	cd ui && npm ci --no-audit --no-fund
+
+ui: ui/node_modules/.package-lock.json ## build the app's UI into ui/dist (needs Node, ui/.nvmrc)
+	cd ui && npm run build
+
+ui-dev: ui/node_modules/.package-lock.json ## the UI with hot reload, over `displacer ui-demo --app ui/dist` on 127.0.0.1:7599 (DISPLACER_SOCKET: a daemon's instead)
+	cd ui && npm run dev
+
+ui-types: ## generate the UI's TypeScript types from the API's Go types
+	$(TYGO) generate --config ui/tygo.yaml
+
+ui-icons: ## generate the UI's icon module from internal/icons
+	go run ./internal/icons/gen/uiicons -out ui/src/icons
+
+ui-check: ui/node_modules/.package-lock.json ## type-check, format-check and unit-test the UI, and fail if its generated types are stale
+	@$(TYGO) generate --config ui/tygo.yaml && git diff --exit-code -- ui/src/api/gen || { echo "ui/src/api/gen is stale: run make ui-types"; exit 1; }
+	@go run ./internal/icons/gen/uiicons -out ui/src/icons && git diff --exit-code -- ui/src/icons/gen.ts ui/src/icons/brands.ts || { echo "ui/src/icons is stale: run make ui-icons"; exit 1; }
+	cd ui && npm run check && npm run format:check && npm test
+
+e2e: ui build ## the UI's end-to-end tests: Playwright (WebKit, Chromium) against ui-demo (once: cd ui && npx playwright install webkit chromium)
+	cd ui && npm run e2e
+
+check: fmt vet lint test ui-check ## everything CI would run
+
+# The Mac app's unit tests use Swift Testing. With only the Command Line
+# Tools selected, swift test can't find its macros without this plugin path.
+CLT_TESTING      := /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+SWIFT_TEST_FLAGS := $(if $(and $(wildcard $(CLT_TESTING)),$(findstring CommandLineTools,$(shell xcode-select -p 2>/dev/null))),-Xswiftc -plugin-path -Xswiftc $(CLT_TESTING))
+
+macos-test: ## the Mac app's unit tests (Swift 6, from Xcode or the Command Line Tools)
+	cd macos && swift test $(SWIFT_TEST_FLAGS)
+
+clean: ## remove build output
+	rm -rf bin dist coverage.out macos/.build ui/dist/assets ui/dist/index.html ui/test-results ui/playwright-report
+
+version: ## print what build would stamp
+	@echo "$(VERSION) ($(COMMIT), $(BUILD_DATE))"
+
+# The monorepo adds its cloud/ targets here. The export leaves cloud/ out.
+-include cloud/cloud.mk

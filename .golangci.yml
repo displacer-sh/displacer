@@ -1,0 +1,10 @@
+# Opt-in linters only. errcheck is relaxed in tests, where an ignored Close on
+# a fixture is noise, not a defect.
+version: "2"
+linters:
+  default: none
+  enable: [errcheck, govet, staticcheck, unused]
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck]

@@ -1,0 +1,11 @@
+bin/
+/dist/
+.displacer/
+.env
+coverage.out
+/deploy/kubernetes/displacer
+/ui/node_modules/
+/ui/dist/*
+!/ui/dist/.keep
+/ui/test-results/
+/ui/playwright-report/
