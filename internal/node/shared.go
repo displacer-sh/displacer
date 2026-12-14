@@ -95,9 +95,11 @@ func (r *Runtime) UseShared(ctx context.Context, owner string, p wire.SharedPara
 		return wire.SharedServer{}, fmt.Errorf("team %s's %s: %w", t, k.Service, err)
 	}
 	if _, _, err := r.ensureNetwork(ctx, scoped); err != nil {
+		r.unbindShared(ctx, scoped, k.Service)
 		return wire.SharedServer{}, err
 	}
 	if err := r.Engine.Join(ctx, r.netName(scoped), r.sharedContainer(k), k.Service); err != nil {
+		r.unbindShared(ctx, scoped, k.Service)
 		return wire.SharedServer{}, fmt.Errorf("attach team %s's %s: %w", t, k.Service, err)
 	}
 	r.opts.Log.Info("shared server in use", "team", t, "project", k.Project, "service", k.Service, "owner", owner)

@@ -2,10 +2,13 @@ package node
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	"displacer.sh/displacer/internal/engine"
 	"displacer.sh/displacer/internal/team"
 	"displacer.sh/displacer/internal/wire"
 )
@@ -132,5 +135,32 @@ func TestDBServer_NoTeam_NoTeamServer(t *testing.T) {
 	_, _, err := r.dbServer("aaaaaaaaaaaa", wire.DBStream{Project: "demo", Service: "db", Database: "app__aaaaaaaaaaaa", Shared: true})
 	if err == nil || !strings.Contains(err.Error(), "no team server") {
 		t.Errorf("err = %v, want no team server", err)
+	}
+}
+
+// joinFails is an engine whose Join always fails.
+type joinFails struct{ engine.Engine }
+
+func (joinFails) Join(context.Context, string, string, ...string) error {
+	return errors.New("join refused")
+}
+
+// TestUseShared_AttachFails_NotBound gets as far as attaching the team's
+// server to the member's network, which fails. The member must not stay
+// bound to a server it can't reach.
+func TestUseShared_AttachFails_NotBound(t *testing.T) {
+	_, eng := newFakeDocker(t)
+	st, err := team.Open(t.TempDir(), func() string { return "acme" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := New(joinFails{eng}, "box", nil, Options{Owned: true, Teams: st, ReadyTimeout: time.Second})
+	_, err = r.UseShared(t.Context(), "bbbbbbbbbbbb", wire.SharedParams{Engine: "postgres", Database: "app", User: "postgres",
+		Spec: wire.ServiceSpec{Project: "demo", Service: "db", Image: "postgres:18", Pull: true}})
+	if err == nil || !strings.Contains(err.Error(), "join refused") {
+		t.Fatalf("UseShared = %v, want the attach's error", err)
+	}
+	if b, ok := st.Bound("bbbbbbbbbbbb.demo", "db"); ok {
+		t.Fatalf("still bound after a failed attach: %+v", b)
 	}
 }
