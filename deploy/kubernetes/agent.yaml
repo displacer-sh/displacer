@@ -1,0 +1,246 @@
+# The displacer agent in a Kubernetes cluster: one agent is one displacer node, and
+# each project instance placed on it gets a namespace of its own.
+#
+#   kubectl apply -f deploy/kubernetes/agent.yaml
+#   kubectl -n displacer-system logs deploy/displacer-agent   # the join code and words
+#
+# Laptops reach the agent on the NodePort below (or put a LoadBalancer in
+# front). To reach it only through a hub, set DISPLACER_AGENT_LISTEN to none and
+# DISPLACER_HUB and DISPLACER_HUB_TOKEN, and drop the Service.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: displacer-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: displacer-agent
+  namespace: displacer-system
+---
+# Self-service: the agent makes and deletes the namespaces it runs
+# instances in (labelled displacer.io/managed=true), so it needs cluster-wide
+# rights on these few kinds. Each of those namespaces enforces Pod Security's
+# baseline, so nothing the agent runs there may be privileged or mount the
+# host. This namespace stays unlabelled: the BuildKit sidecar needs seccomp
+# and AppArmor relaxed.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: displacer-agent
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, services]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # Pull secrets for private images: written, never read, so the agent
+  # can't read anyone else's secrets.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create, update]
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims]
+    verbs: [get, list, watch, create, patch, delete] # patch: growing one
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get] # whether a claim can grow
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, create, delete] # volume helpers
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [get, create]
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # One per instance's namespace: only the namespace's own pods and this
+  # agent's namespace may connect to its pods.
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, create, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: displacer-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: displacer-agent
+subjects:
+  - kind: ServiceAccount
+    name: displacer-agent
+    namespace: displacer-system
+---
+# The agent's key, certificate and team: losing them means joining again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: displacer-agent-state
+  namespace: displacer-system
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: displacer-agent
+  namespace: displacer-system
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: displacer-agent}
+  template:
+    metadata:
+      labels: {app: displacer-agent}
+    spec:
+      serviceAccountName: displacer-agent
+      containers:
+        - name: agent
+          image: displacer-agent:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: DISPLACER_AGENT_ENGINE, value: kubernetes}
+            - {name: DISPLACER_AGENT_NAME, value: cluster}
+            - {name: DISPLACER_AGENT_LISTEN, value: ":7443"}
+            - {name: DISPLACER_AGENT_STATE, value: /state}
+            - name: DISPLACER_K8S_POD_IP
+              valueFrom:
+                fieldRef: {fieldPath: status.podIP}
+            # Each instance's NetworkPolicy lets in this namespace.
+            - name: DISPLACER_K8S_NAMESPACE
+              valueFrom:
+                fieldRef: {fieldPath: metadata.namespace}
+            # Builds: the sidecar below, pushing to the registry below over
+            # its Service, and nodes pulling from its NodePort on localhost.
+            - {name: DISPLACER_K8S_BUILDKIT, value: "tcp://127.0.0.1:1234"}
+            - {name: DISPLACER_K8S_PUSH_REGISTRY, value: "displacer-registry.displacer-system.svc.cluster.local:5000"}
+            - {name: DISPLACER_K8S_PULL_REGISTRY, value: "localhost:30500"}
+            - {name: DISPLACER_K8S_INSECURE_REGISTRY, value: "true"}
+            - {name: DISPLACER_K8S_REGISTRY, value: displacer-registry} # the agent writes its login
+          ports:
+            - {name: tunnel, containerPort: 7443}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+        # Builds services' images for the cluster's own platform. Rootless,
+        # so it needs no privilege, only seccomp and AppArmor relaxed.
+        - name: buildkitd
+          image: moby/buildkit:rootless
+          args: ["--addr", "tcp://127.0.0.1:1234", "--oci-worker-no-process-sandbox"]
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: {type: Unconfined}
+            appArmorProfile: {type: Unconfined}
+          volumeMounts:
+            - {name: buildkit, mountPath: /home/user/.local/share/buildkit}
+      volumes:
+        - name: state
+          persistentVolumeClaim: {claimName: displacer-agent-state}
+        - name: buildkit # the build cache: losing it only makes builds slower
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: displacer-agent
+  namespace: displacer-system
+spec:
+  type: NodePort
+  selector: {app: displacer-agent}
+  ports:
+    - {name: tunnel, port: 7443, targetPort: 7443, nodePort: 30443}
+---
+# Where built images go, unless the team has a registry login added with
+# --push. Nodes pull from it on localhost:30500, which container runtimes
+# reach over plain HTTP without configuration. The agent prunes it every
+# hour: builds no workload runs are deleted and the collector frees their
+# layers, so it allows deletes and keeps no blob cache. It takes a login
+# the agent makes (DISPLACER_K8S_REGISTRY), so other pods can't push over
+# a build. To use a registry of your own, set DISPLACER_K8S_PUSH_REGISTRY
+# (and the cluster's pull access to it), unset DISPLACER_K8S_REGISTRY and
+# drop these.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: displacer-registry
+  namespace: displacer-system
+data:
+  config.yml: |
+    version: 0.1
+    log:
+      fields: {service: registry}
+    storage:
+      filesystem: {rootdirectory: /var/lib/registry}
+      delete: {enabled: true}
+    http:
+      addr: :5000
+    auth:
+      htpasswd: {realm: displacer, path: /auth/htpasswd}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: displacer-registry
+  namespace: displacer-system
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: displacer-registry
+  namespace: displacer-system
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: displacer-registry}
+  template:
+    metadata:
+      labels: {app: displacer-registry, displacer.io/role: registry}
+    spec:
+      containers:
+        - name: registry
+          image: registry:2
+          ports:
+            - {name: registry, containerPort: 5000}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/registry}
+            - {name: config, mountPath: /etc/docker/registry}
+            - {name: login, mountPath: /auth, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: displacer-registry}
+        - name: config
+          configMap: {name: displacer-registry}
+        - name: login # written by the agent, which waits here until it starts
+          secret: {secretName: displacer-registry-login}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: displacer-registry
+  namespace: displacer-system
+spec:
+  type: NodePort
+  selector: {app: displacer-registry}
+  ports:
+    - {name: registry, port: 5000, targetPort: 5000, nodePort: 30500}
