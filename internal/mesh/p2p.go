@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pion/ice/v4"
@@ -42,12 +43,42 @@ const p2pTimeout = 20 * time.Second
 type p2p struct {
 	loopback bool
 	net      *bufferedNet
+
+	mu sync.Mutex
+	// answering counts each node's offers being answered: ICE agents
+	// gathering or waiting for that node's connectivity checks.
+	answering map[string]int
+}
+
+// maxAnswering bounds the offers one node may have answered at once. Each
+// holds an ICE agent and its sockets for up to twice p2pTimeout, so a node
+// that keeps sending offers would otherwise hold any number of them.
+const maxAnswering = 2
+
+// reserve takes one of node's answering slots, or reports there is none.
+func (pp *p2p) reserve(node string) bool {
+	pp.mu.Lock()
+	defer pp.mu.Unlock()
+	if pp.answering[node] >= maxAnswering {
+		return false
+	}
+	pp.answering[node]++
+	return true
+}
+
+// release gives back a slot reserve took.
+func (pp *p2p) release(node string) {
+	pp.mu.Lock()
+	defer pp.mu.Unlock()
+	if pp.answering[node]--; pp.answering[node] <= 0 {
+		delete(pp.answering, node)
+	}
 }
 
 // newP2P sets up hole punching for m. Loopback lets ICE use loopback
 // candidates, for tests.
 func newP2P(loopback bool, m *Mesh) *p2p {
-	return &p2p{loopback: loopback, net: newBufferedNet(m.cfg.Log)}
+	return &p2p{loopback: loopback, net: newBufferedNet(m.cfg.Log), answering: map[string]int{}}
 }
 
 // stunURLs are the STUN servers of the hubs this node is connected to.
@@ -227,17 +258,25 @@ func (m *Mesh) answer(p *tunnel.Peer, params json.RawMessage) (*wire.P2PParams, 
 	if err := json.Unmarshal(params, &theirs); err != nil {
 		return nil, err
 	}
+	if !m.p2p.reserve(p.Name) {
+		return nil, fmt.Errorf("already answering %d offers from %s", maxAnswering, p.Name)
+	}
 	ctx, cancel := context.WithTimeout(m.ctx, p2pTimeout)
 	defer cancel()
 	a, ours, err := m.offer(ctx)
 	if err != nil {
+		m.p2p.release(p.Name)
 		return nil, err
 	}
 	if err := addRemote(a, theirs.Candidates); err != nil {
 		_ = a.Close()
+		m.p2p.release(p.Name)
 		return nil, err
 	}
-	m.goTracked(func() { m.acceptP2P(p.Name, a, theirs) })
+	m.goTracked(func() {
+		defer m.p2p.release(p.Name)
+		m.acceptP2P(p.Name, a, theirs)
+	})
 	return &ours, nil
 }
 
