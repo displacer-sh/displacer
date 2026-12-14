@@ -18,6 +18,7 @@ type lay struct {
 func Layout(in Input, opt Options) Result {
 	o := opt.withDefaults()
 	in, problems := normalize(in)
+	in.Previous = relaid(in.Previous, in)
 	s := &lay{o: o, byID: map[string]*host{}, trunks: map[string]*trunk{}, problems: problems}
 
 	slot := assignSlots(in.Containers, in.Previous)
@@ -51,7 +52,7 @@ func Layout(in Input, opt Options) Result {
 
 	res := Result{
 		Units:     Units{TileRadius: o.TileRadius, TileLift: o.TileLift, HubRadius: o.HubRadius, HubLift: o.HubLift, BandWidth: o.BandWidth},
-		Placement: Placement{Hosts: map[string]HostPlace{}, Slots: map[string]SlotRef{}},
+		Placement: Placement{Hosts: map[string]HostPlace{}, Slots: map[string]SlotRef{}, Relayed: relayedOf(in)},
 	}
 	cs := map[string]*ContainerShape{}
 	for _, c := range in.Containers {

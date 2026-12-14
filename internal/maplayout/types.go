@@ -76,6 +76,9 @@ type Placement struct {
 	Hosts map[string]HostPlace `json:"hosts"`
 	Hub   *HostPlace           `json:"hub,omitempty"`
 	Slots map[string]SlotRef   `json:"slots"`
+	// Relayed names the links that were relayed ("A|B"): when they
+	// change, hosts and the hub are placed afresh (see relaid).
+	Relayed []string `json:"relayed,omitempty"`
 }
 
 // HostPlace is where a host stands, and its size: given as Previous, a

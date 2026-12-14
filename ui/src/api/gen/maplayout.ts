@@ -359,6 +359,11 @@ export interface Placement {
   hosts: { [key: string]: HostPlace};
   hub?: HostPlace;
   slots: { [key: string]: SlotRef};
+  /**
+   * Relayed names the links that were relayed ("A|B"): when they
+   * change, hosts and the hub are placed afresh (see relaid).
+   */
+  relayed?: string[];
 }
 /**
  * HostPlace is where a host stands, and its size: given as Previous, a
