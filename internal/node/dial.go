@@ -21,10 +21,14 @@ func (r *Runtime) Dial(ctx context.Context, project, service string, port int) (
 	r.mu.Lock()
 	px := r.proxies[project+"/"+service]
 	r.mu.Unlock()
-	if px == nil || px.target == r.Name {
+	if px == nil {
 		return nil, err
 	}
-	return r.peerDial(ctx, px.target, project, service, port)
+	target, _, _ := px.dest()
+	if target == r.Name {
+		return nil, err
+	}
+	return r.peerDial(ctx, target, project, service, port)
 }
 
 // DialService connects to a real service container on this node via its
