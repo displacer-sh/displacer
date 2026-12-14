@@ -21,7 +21,15 @@ type activity struct {
 type sleepBook struct {
 	mu    sync.Mutex
 	acts  map[string]*activity
-	locks map[string]chan struct{}
+	locks map[string]*sleepLock
+}
+
+// sleepLock is one container's lock: a channel of one, full while it's
+// held. users counts those taking or holding it, so forget never drops
+// a lock in use and a later taker never gets a second one.
+type sleepLock struct {
+	ch    chan struct{}
+	users int
 }
 
 // act is name's activity, made as of now if the book has none. b.mu is
@@ -38,49 +46,60 @@ func (b *sleepBook) act(name string, now time.Time) *activity {
 	return a
 }
 
-// lockOf is name's lock: a channel of one, full while it's held.
-func (b *sleepBook) lockOf(name string) chan struct{} {
+// use is name's lock, counted as in use until done.
+func (b *sleepBook) use(name string) *sleepLock {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.locks == nil {
-		b.locks = map[string]chan struct{}{}
+		b.locks = map[string]*sleepLock{}
 	}
 	l := b.locks[name]
 	if l == nil {
-		l = make(chan struct{}, 1)
+		l = &sleepLock{ch: make(chan struct{}, 1)}
 		b.locks[name] = l
 	}
+	l.users++
 	return l
+}
+
+// done stops counting a use of l.
+func (b *sleepBook) done(l *sleepLock) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	l.users--
 }
 
 // lock takes name's lock, or gives up when ctx ends.
 func (b *sleepBook) lock(ctx context.Context, name string) error {
-	l := b.lockOf(name)
+	l := b.use(name)
 	select {
-	case l <- struct{}{}:
+	case l.ch <- struct{}{}:
 		return nil
 	case <-ctx.Done():
+		b.done(l)
 		return ctx.Err()
 	}
 }
 
 // tryLock takes name's lock if it is free.
 func (b *sleepBook) tryLock(name string) bool {
-	l := b.lockOf(name)
+	l := b.use(name)
 	select {
-	case l <- struct{}{}:
+	case l.ch <- struct{}{}:
 		return true
 	default:
+		b.done(l)
 		return false
 	}
 }
 
-// unlock releases name's lock.
+// unlock releases name's lock. The holder's use keeps it in the book.
 func (b *sleepBook) unlock(name string) {
 	b.mu.Lock()
 	l := b.locks[name]
 	b.mu.Unlock()
-	<-l
+	<-l.ch
+	b.done(l)
 }
 
 // touch marks name used now.
@@ -139,7 +158,7 @@ func (b *sleepBook) forget(keep map[string]bool) {
 		}
 	}
 	for n, l := range b.locks {
-		if !keep[n] && len(l) == 0 {
+		if !keep[n] && l.users == 0 {
 			delete(b.locks, n)
 		}
 	}
