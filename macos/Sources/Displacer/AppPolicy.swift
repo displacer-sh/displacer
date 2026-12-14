@@ -31,8 +31,22 @@ enum AppPolicy {
     }
 
     /// A window was opened or brought back: into the Dock, and forward.
+    /// The window is raised and made key on the next turn of the main
+    /// queue, once the switch to .regular has taken and the menu bar panel
+    /// has gone, so an open window comes to the front too.
     static func windowOpened() {
         set(.regular)
+        NSApp.activate()
+        DispatchQueue.main.async { MainActor.assumeIsolated { raise() } }
+    }
+
+    /// Brings the app's window to the front as the key window, out of the
+    /// Dock if it was minimised, and the app with it.
+    private static func raise() {
+        guard let w = NSApp.windows.first(where: { isAppWindow($0) && ($0.isVisible || $0.isMiniaturized) }) else { return }
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        w.makeKeyAndOrderFront(nil)
+        w.orderFrontRegardless()
         NSApp.activate()
     }
 
