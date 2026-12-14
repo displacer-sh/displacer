@@ -25,11 +25,11 @@ func NewRemoteNode(name string, peers func(string) (*tunnel.Peer, error)) *Remot
 	return &RemoteNode{name: name, peers: peers}
 }
 
-// get is the agent's current session, or ErrNotConnected.
+// get is the agent's current session, or ErrNotConnected wrapping why.
 func (r *RemoteNode) get() (*tunnel.Peer, error) {
 	p, err := r.peers(r.name)
 	if err != nil {
-		return nil, fmt.Errorf("node %s: %w", r.name, ErrNotConnected)
+		return nil, fmt.Errorf("node %s: %w (%w)", r.name, ErrNotConnected, err)
 	}
 	return p, nil
 }
