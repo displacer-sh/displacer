@@ -186,6 +186,21 @@ func (d *Device) Close() {
 	}
 }
 
+// errClosed is work refused because the device is closing.
+var errClosed = errors.New("device: closed")
+
+// goTrackedLocked runs f on a goroutine that Close waits for, and reports
+// whether it did: once Close has begun it runs nothing. d.mu is held.
+// Close cancels d.ctx before it takes d.mu and waits, so every Add here
+// happens before that Wait.
+func (d *Device) goTrackedLocked(f func()) bool {
+	if d.ctx.Err() != nil {
+		return false
+	}
+	d.wg.Go(f)
+	return true
+}
+
 func (d *Device) path(name string) string { return filepath.Join(d.o.Dir, name) }
 
 // TLS returns the fingerprint of this daemon's TLS certificate.
@@ -270,7 +285,7 @@ func (d *Device) caller(ctx context.Context) (control.Client, error) {
 // nil, else over the mesh through Options.Remote.
 func (d *Device) callerFor(ctx context.Context, ref ControlRef, e *embedded) (control.Client, error) {
 	if e != nil {
-		return control.Client{C: e.srv.Local(d.TLS(), d.o.Name)}, nil
+		return e.caller(d.TLS(), d.o.Name), nil
 	}
 	if d.o.Remote == nil {
 		return control.Client{}, errors.New("device: no way to reach a control plane")

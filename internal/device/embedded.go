@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"displacer.sh/displacer/internal/control"
 	"displacer.sh/displacer/internal/controlstore"
@@ -17,6 +18,11 @@ type embedded struct {
 	key   trust.Key
 	store *controlstore.Store
 	srv   *control.Server
+
+	// mu is held for reading by each call in flight, and for writing by
+	// close, which waits for those calls and then refuses the rest.
+	mu     sync.RWMutex
+	closed bool
 }
 
 // openEmbedded opens the control plane kept in dir (control/: its key and
@@ -47,8 +53,35 @@ func openEmbedded(ctx context.Context, dir string, o Options) (*embedded, error)
 	return &embedded{key: key, store: store, srv: srv}, nil
 }
 
-// close stops the control plane and closes its database.
+// caller calls the control plane in process as the device with TLS
+// fingerprint fp named name. Once it is closed, calls get [ErrNoTeam].
+func (e *embedded) caller(fp, name string) control.Client {
+	return control.Client{C: embeddedCaller{e: e, c: e.srv.Local(fp, name)}}
+}
+
+// embeddedCaller is the Caller [embedded.caller] returns.
+type embeddedCaller struct {
+	e *embedded
+	c control.Caller
+}
+
+// Call runs the call unless the control plane is closed, which waits
+// for it.
+func (c embeddedCaller) Call(ctx context.Context, method string, params, result any) error {
+	c.e.mu.RLock()
+	defer c.e.mu.RUnlock()
+	if c.e.closed {
+		return ErrNoTeam
+	}
+	return c.c.Call(ctx, method, params, result)
+}
+
+// close waits for calls in flight, then stops the control plane and
+// closes its database.
 func (e *embedded) close() {
+	e.mu.Lock()
+	e.closed = true
+	e.mu.Unlock()
 	e.srv.Close()
 	_ = e.store.Close()
 }

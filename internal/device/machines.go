@@ -155,11 +155,12 @@ func (d *Device) OfferMachine(ctx context.Context, name, addr, code string) (wir
 		_ = p.Close()
 		return wire.EnrollOffer{}, err
 	}
-	if !viaHub {
-		d.wg.Go(func() { p.Serve(d.offerHandler) })
-	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.ctx.Err() != nil || (!viaHub && !d.goTrackedLocked(func() { p.Serve(d.offerHandler) })) {
+		_ = p.Close()
+		return wire.EnrollOffer{}, errClosed
+	}
 	if old := d.offers[name]; old != nil {
 		_ = old.peer.Close()
 	}

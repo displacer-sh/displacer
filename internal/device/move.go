@@ -96,7 +96,7 @@ func (d *Device) handOver(ctx context.Context, k trust.Key, ref ControlRef) erro
 	if err := pushLog(ctx, remote, l, info.Serves, devSeq); err != nil {
 		return err
 	}
-	local := control.Client{C: e.srv.Local(d.TLS(), d.o.Name)}
+	local := e.caller(d.TLS(), d.o.Name)
 	if !l.State().IsControlKey(info.KeyID) {
 		body := trust.ControlKeyBody{Key: info.Key}
 		if _, err := recordWith(ctx, local, l, k, trust.KindControlKey, body, appendSend, d.o.Now); err != nil {

@@ -107,12 +107,16 @@ func (d *Device) StartJoin(ctx context.Context, code string, ref ControlRef) (Jo
 }
 
 // beginJoin makes req the join in progress and waits for it.
+// A device that is closing keeps req in join.json for its next Open.
 func (d *Device) beginJoin(req JoinRequest) {
 	j := &joining{req: req, done: make(chan struct{})}
 	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.joining = j
-	d.mu.Unlock()
-	d.wg.Go(func() { d.runJoin(j) })
+	if !d.goTrackedLocked(func() { d.runJoin(j) }) {
+		j.err = errClosed
+		close(j.done)
+	}
 }
 
 // WaitJoin waits for the pending join's outcome: the team it joined, or

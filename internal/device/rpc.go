@@ -116,19 +116,24 @@ func (d *Device) serveRecords(_ context.Context, p *tunnel.Peer, params json.Raw
 		return nil, errors.New("records come from this team's control plane only")
 	}
 	_, err := l.Add(in.Records)
-	if errors.Is(err, teamlog.ErrGap) && d.ctx.Err() == nil {
-		d.wg.Go(func() {
-			c, err := d.caller(d.ctx)
-			if err == nil {
-				err = catchUp(d.ctx, c, l)
-			}
-			if err != nil {
-				d.o.Log.Info("catch up with the control plane", "err", err)
-			}
-		})
-		return nil, nil
+	if !errors.Is(err, teamlog.ErrGap) {
+		return nil, err
 	}
-	return nil, err
+	d.mu.Lock()
+	started := d.goTrackedLocked(func() {
+		c, err := d.caller(d.ctx)
+		if err == nil {
+			err = catchUp(d.ctx, c, l)
+		}
+		if err != nil {
+			d.o.Log.Info("catch up with the control plane", "err", err)
+		}
+	})
+	d.mu.Unlock()
+	if !started {
+		return nil, errClosed
+	}
+	return nil, nil
 }
 
 // strict decodes b into v: unknown fields and trailing data are errors.

@@ -117,8 +117,10 @@ func (d *Device) Leave() error {
 	d.joinMu.Lock()
 	defer d.joinMu.Unlock()
 	d.mu.Lock()
-	d.joining = nil
+	// Forget the team before closing its control plane, so nothing
+	// reaches a closed one through d.ctl meanwhile.
 	e := d.ctl
+	d.log, d.ctl, d.team, d.joining = nil, nil, TeamFile{}, nil
 	for name, of := range d.offers {
 		_ = of.peer.Close()
 		delete(d.offers, name)
