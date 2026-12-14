@@ -1,0 +1,25 @@
+# The Lima VM that runs Docker and the displacer agent on a Mac server.
+#
+#   limactl create --name displacer deploy/macos/lima.yaml
+#   limactl start displacer
+#
+# Then install the agent inside it with deploy/linux/displacer-agent.service;
+# deploy/update.sh installs later builds. Lima's docker-rootful template
+# provides Docker; this adds the port laptops and other agents connect to,
+# and a read-only mount the update script drops new binaries into.
+base: template:docker-rootful
+
+vmType: vz
+cpus: 6
+memory: 16GiB
+disk: 100GiB
+
+mounts:
+  - location: ~/.local/share/displacer
+    writable: false
+
+portForwards:
+  - guestPort: 7443 # the agent; drop this for an agent that only joins a hub
+    hostIP: 0.0.0.0
+  - guestPortRange: [1, 65535] # nothing else reaches the LAN
+    ignore: true

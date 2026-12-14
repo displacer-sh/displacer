@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Starts the displacer Lima VM at boot, with no one logged in, and restarts it
+  if it exits. The VM runs Docker and the displacer agent (a systemd service
+  inside the VM), and Lima forwards the agent's port 7443 to the LAN.
+
+  Runs as the user who owns the VM (Lima VMs live in that user's ~/.lima).
+  With FileVault on, it starts once the disk is unlocked after a reboot.
+
+  "alice" below stands for the user who owns the VM. Replace it with yours
+  as you install, and check limactl's path matches (`command -v limactl`):
+    sed "s/alice/$USER/g" io.displacer.lima.plist |
+      sudo tee /Library/LaunchDaemons/io.displacer.lima.plist >/dev/null
+    sudo chown root:wheel /Library/LaunchDaemons/io.displacer.lima.plist
+    sudo chmod 644 /Library/LaunchDaemons/io.displacer.lima.plist
+    limactl stop displacer          # hand the running VM over to launchd
+    sudo launchctl bootstrap system /Library/LaunchDaemons/io.displacer.lima.plist
+
+  Logs: the owner's ~/.lima/displacer/ha.stderr.log and /tmp/io.displacer.lima.log
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>io.displacer.lima</string>
+  <key>UserName</key>
+  <string>alice</string>
+  <key>GroupName</key>
+  <string>staff</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/alice/.local/bin/limactl</string>
+    <string>start</string>
+    <string>--foreground</string>
+    <string>--tty=false</string>
+    <string>displacer</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/Users/alice</string>
+    <key>PATH</key>
+    <string>/Users/alice/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>/tmp/io.displacer.lima.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/io.displacer.lima.log</string>
+</dict>
+</plist>

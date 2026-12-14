@@ -1,0 +1,51 @@
+# The displacer agent on a Linux server, or inside the Lima VM on a Mac.
+#
+#   sudo install -m755 displacer /usr/local/bin/displacer
+#   sudo install -d -m700 /etc/displacer
+#   sudo install -m600 /dev/null /etc/displacer/agent.env   # then edit it, below
+#   sudo cp displacer-agent.service /etc/systemd/system/
+#   sudo systemctl enable --now displacer-agent
+#   sudo journalctl -u displacer-agent    # prints its join code for `displacer machine add`
+#
+# Its settings live in /etc/displacer/agent.env (mode 600: it holds the hub's
+# token, which every user's `ps` and `systemctl show` would see on the
+# command line):
+#
+#   DISPLACER_AGENT_NAME=devbox     # this server's node name; without it, the
+#                                   # hostname (lima-displacer inside the VM).
+#                                   # Keep it once added: the team knows it by it.
+#   DISPLACER_HUB=hub.example.com:7443
+#   DISPLACER_HUB_TOKEN=TOKEN       # with the hub, laptops reach this server
+#                                   # away from its LAN too
+#   DISPLACER_AGENT_LISTEN=:7443    # the default; none to listen nowhere (hub only)
+#
+# Without DISPLACER_HUB the agent is reachable only on its own network, and
+# says so in its journal. `displacer doctor` on a laptop checks both ways.
+#
+# To have the agent update itself, name a release channel in agent.env:
+#
+#   DISPLACER_UPDATE_URL=https://example.com/displacer/stable/manifest.json
+#
+# It checks every 6h (DISPLACER_UPDATE_EVERY), verifies the release's
+# signature and sha256, replaces /usr/local/bin/displacer and exits with
+# status 75 for systemd to start the new build. A new build that fails to
+# start three times is rolled back. `sudo displacer agent update --check`
+# says what it would do; `sudo systemctl kill -s USR1 displacer-agent`
+# makes the running agent check now.
+[Unit]
+Description=displacer agent
+After=docker.service network-online.target
+Requires=docker.service
+# Room for an update's trial starts and a rollback without systemd giving up.
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+Environment=DOCKER_HOST=unix:///var/run/docker.sock
+EnvironmentFile=-/etc/displacer/agent.env
+ExecStart=/usr/local/bin/displacer agent --state /var/lib/displacer
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+# A displacer hub on a small Linux VPS. Open TCP 7443 (nodes) and UDP 3478
+# (STUN, for hole punching) in its firewall. It needs no Docker.
+#
+#   sudo install -m755 displacer /usr/local/bin/displacer
+#   sudo cp displacer-hub.service /etc/systemd/system/
+#   sudo systemctl enable --now displacer-hub
+#   sudo journalctl -u displacer-hub      # prints the join command
+#   sudo cat /var/lib/displacer-hub/token # the token it takes (not logged)
+[Unit]
+Description=displacer hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Its own config directory: the default may be an agent's on the same box,
+# which this unit's user can't read.
+Environment=DISPLACER_CONFIG_DIR=/var/lib/displacer-hub
+ExecStart=/usr/local/bin/displacer hub --listen :7443 --stun :3478 --state /var/lib/displacer-hub
+Restart=always
+RestartSec=2
+DynamicUser=yes
+StateDirectory=displacer-hub
+
+[Install]
+WantedBy=multi-user.target
