@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -192,10 +193,16 @@ type table struct {
 	err error
 }
 
-// newTable starts a table on stdout with header as its first row.
-func newTable(header ...any) *table {
-	t := &table{tw: tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)}
-	t.row(header...)
+// newTable starts a table on stdout with header, if any, as its first row.
+func newTable(header ...any) *table { return newTableTo(os.Stdout, header...) }
+
+// newTableTo is newTable printing to w. With no header it starts with
+// the first row.
+func newTableTo(w io.Writer, header ...any) *table {
+	t := &table{tw: tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)}
+	if len(header) > 0 {
+		t.row(header...)
+	}
 	return t
 }
 
