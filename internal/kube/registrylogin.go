@@ -81,7 +81,7 @@ func (e *Engine) EnsureRegistryLogin(ctx context.Context, registry, file string)
 	if _, err := e.cs.AppsV1().Deployments(e.agentNS).Patch(ctx, registry, types.StrategicMergePatchType, patch, metav1.PatchOptions{}); err != nil {
 		return fmt.Errorf("the build registry %s: %w", registry, err)
 	}
-	e.build.auth = registryAuth(registryUser, pass)
+	e.build.setAuth(registryAuth(registryUser, pass))
 	return nil
 }
 

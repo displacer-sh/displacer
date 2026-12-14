@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	bk "github.com/moby/buildkit/client"
@@ -35,13 +36,43 @@ type buildOptions struct {
 	push     string // registry host as BuildKit and the agent reach it
 	pull     string // the same registry as nodes reach it
 	insecure bool   // plain HTTP to push
-	auth     string // the own registry's login, X-Registry-Auth; "" is none (EnsureRegistryLogin)
+	// login is the own registry's login, set by EnsureRegistryLogin while
+	// builds may read it. Copies of buildOptions share it.
+	login *ownLogin
+}
+
+// ownLogin is the own registry's login, X-Registry-Auth; "" is none.
+type ownLogin struct {
+	mu   sync.RWMutex
+	auth string
+}
+
+// auth is the own registry's login, or "" for none.
+func (b buildOptions) auth() string {
+	if b.login == nil {
+		return ""
+	}
+	b.login.mu.RLock()
+	defer b.login.mu.RUnlock()
+	return b.login.auth
+}
+
+// setAuth sets the own registry's login. Make b with buildOptionsOf for
+// this to be safe while builds read it.
+func (b *buildOptions) setAuth(auth string) {
+	if b.login == nil {
+		b.login = &ownLogin{}
+	}
+	b.login.mu.Lock()
+	defer b.login.mu.Unlock()
+	b.login.auth = auth
 }
 
 // buildOptionsOf returns o's build settings. The pull registry defaults to
 // the push registry.
 func buildOptionsOf(o Options) buildOptions {
-	b := buildOptions{buildkit: o.BuildKit, push: o.PushRegistry, pull: o.PullRegistry, insecure: o.InsecureRegistry}
+	b := buildOptions{buildkit: o.BuildKit, push: o.PushRegistry, pull: o.PullRegistry, insecure: o.InsecureRegistry,
+		login: &ownLogin{}}
 	if b.pull == "" {
 		b.pull = b.push
 	}
@@ -66,7 +97,7 @@ func (b buildOptions) targetOf(prefix, auth string) (target, error) {
 	if b.push == "" {
 		return target{}, fmt.Errorf("building images: %w (no registry to push to: add a team login with `displacer registry add --push`, or set DISPLACER_K8S_PUSH_REGISTRY)", engine.ErrUnsupported)
 	}
-	return target{push: b.push, pull: b.pull, insecure: b.insecure, auth: b.auth, own: true}, nil
+	return target{push: b.push, pull: b.pull, insecure: b.insecure, auth: b.auth(), own: true}, nil
 }
 
 // builtRepo returns where tag goes in the registry, under displacer/. Tags

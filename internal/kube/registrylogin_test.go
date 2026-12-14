@@ -75,7 +75,7 @@ func TestEngine_EnsureRegistryLogin_NoRegistry_LeavesItOpen(t *testing.T) {
 	if err := e.EnsureRegistryLogin(context.Background(), "", filepath.Join(t.TempDir(), "x")); err != nil {
 		t.Fatal(err)
 	}
-	if e.build.auth != "" {
+	if e.build.auth() != "" {
 		t.Error("a login was set with no registry named")
 	}
 	if l, _ := cs.CoreV1().Secrets("displacer-system").List(context.Background(), metav1.ListOptions{}); len(l.Items) != 0 {
@@ -91,7 +91,7 @@ func TestEngine_Create_BuiltWithRegistryLogin_GetsPullSecret(t *testing.T) {
 	e, cs := newTest()
 	e.build = buildOptionsOf(Options{BuildKit: "tcp://127.0.0.1:1234", PushRegistry: strings.TrimPrefix(srv.URL, "http://"),
 		PullRegistry: "localhost:30500", InsecureRegistry: true})
-	e.build.auth = registryAuth(registryUser, "s3cret")
+	e.build.setAuth(registryAuth(registryUser, "s3cret"))
 	tag := "abc123/displacer-demo-api:dev"
 	img, _ := random.Image(64, 1)
 	own, _ := e.build.targetOf("", "")
