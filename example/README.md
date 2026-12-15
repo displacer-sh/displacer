@@ -1,6 +1,6 @@
 # The demo project
 
-A small Compose project to try displacer with. It has three services:
+A small Compose project to try Displacer with. It has three services:
 
 - `db`: Postgres, published on `localhost:15432`.
 - `other`: a tiny HTTP service that says who it is.
@@ -42,7 +42,7 @@ curl localhost:18080/
 displacer ps
 ```
 
-The URL didn't change. displacer keeps every service's name and published
+The URL didn't change. Displacer keeps every service's name and published
 ports the same wherever it runs. `displacer shift other local` brings
 `other` back to this machine the same way.
 

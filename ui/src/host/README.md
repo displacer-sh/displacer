@@ -50,6 +50,6 @@ lists them: `get` (answers `startAtLogin`, `daemonAtLogin`, `ops`, the app's
 it), `startAtLogin {on}`, `daemonAtLogin {on}`, `restartDaemon`,
 `stopDaemon`, `reveal {path}`, `installUpdate {appcast}` (download and
 unpack the update the daemon offered, from its https feed) and
-`restartToUpdate` (quit, install, reopen). The two update ops are listed
-only in an app that can install, a release build with Sparkle's key. A control whose op isn't in `ops` stays hidden, so an older
-app shows what it has. The app's preferences are not daemon routes.
+`restartToUpdate` (quit, install, reopen). Only a release build with
+Sparkle's key can install, so only it lists the two update ops. A control
+whose op isn't in `ops` stays hidden, so an older app shows what it has. The app's preferences are not daemon routes.

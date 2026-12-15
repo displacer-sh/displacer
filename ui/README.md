@@ -1,7 +1,7 @@
 # The app's UI
 
-This is the UI the Mac app shows in its window: a static Svelte 5 app, built
-with Vite and written in TypeScript. It calls the daemon's API on its own
+This is the UI the Mac app shows in its window. It's a static Svelte 5 app
+written in TypeScript and built with Vite. It calls the daemon's API on its own
 origin, and its host (the Mac app today) carries those calls to the daemon's
 socket. [`src/host/README.md`](src/host/README.md) is the contract between the
 page and its host.
@@ -9,8 +9,8 @@ page and its host.
 ## Setup
 
 You need Node at the version in [`.nvmrc`](.nvmrc), and Go for the targets
-that build `displacer`. The Makefile installs the packages from the lock file
-on first use (`npm ci`), so run everything from the repository root.
+that build `displacer`. Run everything from the repository root. The Makefile
+installs the packages from the lock file on first use (`npm ci`).
 
 ## Build and check
 
@@ -20,7 +20,8 @@ make ui-check    # type-check, format-check and unit tests
 make e2e         # Playwright tests in WebKit and Chromium
 ```
 
-`make ui-check` also fails if the generated files are stale:
+Format your changes with `npm run format` in `ui/`. `make ui-check` also
+fails if the generated files are stale:
 
 - `src/api/gen/` holds TypeScript types generated from the API's Go types.
   Run `make ui-types` after you change one of them.
@@ -35,8 +36,8 @@ cd ui && npx playwright install webkit chromium
 
 The end-to-end tests build `displacer` and the UI, then run the UI against
 `displacer ui-demo`. That command serves the built UI over a made-up demo
-world, read only, so the tests need no daemon, containers or settings.
-Format your changes with `npm run format` in `ui/`.
+world that nothing can change. The tests need no daemon, containers or
+settings.
 
 ## Work on it in a browser
 

@@ -23,8 +23,8 @@ any mix of them. Shift a running service to another machine and its name and
   with its data. `displacer offline` brings everything home before a flight.
 - **Servers only connect out.** One `displacer` binary is the laptop's daemon,
   a server's agent and an optional hub. Your laptop listens on nothing. A
-  server behind NAT can listen nowhere and join a hub instead. Links go
-  direct, hole-punched or relayed, with TLS end to end.
+  server behind NAT can listen nowhere and join a hub instead. A link goes
+  direct, hole-punched or through a relay, and carries TLS end to end.
 - **Worktrees and coding agents.** Each git worktree gets its own copy of the
   services it changed and shares the rest. An MCP server tells coding agents
   what's running and where.
@@ -59,9 +59,9 @@ Put `~/.local/bin` on your `PATH` if `make install` says it isn't. For a Linux
 server, `make build-linux` builds `bin/displacer-linux-amd64` and
 `bin/displacer-linux-arm64`.
 
-A build from source is the open core: everything one person needs, with a
-team of one. Joining a team of two or more people (`invite`, `join`,
-`people`) comes with the release builds.
+A build from source is the open core. It has everything one person needs.
+Joining a team of two or more people (`invite`, `join`, `people`) comes with
+the release builds.
 
 ## Quick start
 
@@ -123,9 +123,9 @@ The user docs are at [displacer.sh/docs](https://displacer.sh/docs/):
 
 ## Status
 
-Early: 0.1 is the first release, and it changes fast. Your laptop and your servers can
-run different releases: each machine shows its version, and anything a
-server's version can't do yet is turned off for it.
+Early. 0.1 is the first release, and it changes fast. Your laptop and your
+servers can run different releases. Each machine shows its version, and
+Displacer turns off anything a server's version can't do yet.
 
 ## Contributing
 

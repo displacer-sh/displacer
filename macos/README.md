@@ -24,8 +24,8 @@ open bin/Displacer.app
 `make app` runs `macos/build.sh`, which builds the package in release mode,
 copies in the icon, the fonts and `ui/dist`, stamps the version into
 `Info.plist` and signs the bundle ad hoc. To sign it for other Macs, see
-[Signing and notarizing](#signing-and-notarizing). `macos/build.sh --bundle-cli` also
-copies `bin/displacer` into the app. Without it, the app uses the
+[Signing and notarizing](#signing-and-notarizing). `macos/build.sh
+--bundle-cli` also copies `bin/displacer` into the app. Without it, the app uses the
 `displacer` next to it (`bin/displacer`), then `~/.local/bin`, then your
 `PATH`.
 
@@ -62,14 +62,14 @@ DISPLACER_CONFIG_DIR=/tmp/dx-cli bin/Displacer.app/Contents/MacOS/Displacer
 ```
 
 Set `DISPLACER_UI_DIR` to a built `ui/dist` and the window serves the UI from
-there rather than from the bundle, so a `make ui` shows up without
-rebuilding the app.
+there instead of the bundle. A `make ui` then shows up without rebuilding
+the app.
 
 ## Signing and notarizing
 
-An app built on your Mac runs there signed ad hoc. To hand it to anyone
-else, it needs a Developer ID signature and Apple's notarization, or
-Gatekeeper won't open it. The macOS `displacer` binaries in a release need
+An app built on your Mac runs there signed ad hoc. Gatekeeper won't open it
+on anyone else's Mac until it has a Developer ID signature and Apple's
+notarization. The macOS `displacer` binaries in a release need
 the same.
 
 You need, once:
@@ -93,13 +93,14 @@ Then:
 ```bash
 export SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
 export NOTARY_PROFILE=displacer-notary
-make app-dist      # bin/Displacer.app for Apple silicon and Intel, RELEASE_SRC's displacer inside, notarized, stapled, zipped as bin/Displacer.zip
-make release ...   # also signs and notarizes the darwin binaries and writes the app's Sparkle feed
+make app-dist      # bin/Displacer.zip: the app for both architectures, notarized and stapled
+make release ...   # also the signed, notarized darwin binaries and the app's Sparkle feed
 ```
 
-`make app` builds for this Mac's architecture alone, and `app-dist` for
-both (`UNIVERSAL=1` to `build.sh`, and `make app-cli` for the CLI inside).
-The app needs macOS 15, so Intel Macs still run it.
+`make app` builds for this Mac's architecture alone. `app-dist` builds for
+Apple silicon and Intel (`UNIVERSAL=1` to `build.sh`) and puts in the
+`displacer` that `make app-cli` builds from `RELEASE_SRC`. macOS 15 still
+runs on some Intel Macs, so the app ships for both.
 
 `SIGN_IDENTITY` takes the certificate's name or its SHA-1. With it set,
 `make app` signs with it too, without notarizing. `sign.sh` signs with the
