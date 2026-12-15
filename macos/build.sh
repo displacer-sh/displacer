@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the macOS app into bin/Displacer.app, signed ad hoc, with the
-# Swift Package Manager alone (no Xcode project).
+# Builds the macOS app into bin/Displacer.app with the Swift Package Manager
+# alone (no Xcode project). It's signed ad hoc, or with SIGN_IDENTITY's
+# Developer ID when that's set (see macos/sign.sh).
 #
 #   macos/build.sh [--bundle-cli] [version]
 #
@@ -46,7 +47,7 @@ if [ "$bundle_cli" = 1 ]; then
 	[ -x "$root/bin/displacer" ] || { echo "bin/displacer not built (make build)" >&2; exit 1; }
 	mkdir -p "$app/Contents/Helpers"
 	cp "$root/bin/displacer" "$app/Contents/Helpers/displacer"
-	codesign --force --sign - "$app/Contents/Helpers/displacer"
+	"$here/sign.sh" "$app/Contents/Helpers/displacer"
 fi
-codesign --force --sign - "$app"
+"$here/sign.sh" "$app"
 echo "built $app"

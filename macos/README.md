@@ -23,7 +23,8 @@ open bin/Displacer.app
 
 `make app` runs `macos/build.sh`, which builds the package in release mode,
 copies in the icon, the fonts and `ui/dist`, stamps the version into
-`Info.plist` and signs the bundle ad hoc. `macos/build.sh --bundle-cli` also
+`Info.plist` and signs the bundle ad hoc. To sign it for other Macs, see
+[Signing and notarizing](#signing-and-notarizing). `macos/build.sh --bundle-cli` also
 copies `bin/displacer` into the app. Without it, the app uses the
 `displacer` next to it (`bin/displacer`), then `~/.local/bin`, then your
 `PATH`.
@@ -63,6 +64,46 @@ DISPLACER_CONFIG_DIR=/tmp/dx-cli bin/Displacer.app/Contents/MacOS/Displacer
 Set `DISPLACER_UI_DIR` to a built `ui/dist` and the window serves the UI from
 there rather than from the bundle, so a `make ui` shows up without
 rebuilding the app.
+
+## Signing and notarizing
+
+An app built on your Mac runs there signed ad hoc. To hand it to anyone
+else, it needs a Developer ID signature and Apple's notarization, or
+Gatekeeper won't open it. The macOS `displacer` binaries in a release need
+the same.
+
+You need, once:
+
+- A **Developer ID Application** certificate and its private key in your
+  login keychain, from an Apple Developer Program account. Make it in Xcode
+  (Settings, Accounts, Manage Certificates) or upload a request from
+  Keychain Access at developer.apple.com. Apple's Developer ID G2
+  intermediate certificate must be there too.
+  `security find-identity -v -p codesigning` should list it.
+- Notary credentials in your keychain, from an App Store Connect API key
+  with the Developer role:
+
+  ```bash
+  xcrun notarytool store-credentials displacer-notary \
+    --key AuthKey_KEYID.p8 --key-id KEYID --issuer ISSUER-UUID
+  ```
+
+Then:
+
+```bash
+export SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
+export NOTARY_PROFILE=displacer-notary
+make app-dist      # bin/Displacer.app with displacer inside, notarized, stapled, zipped as bin/Displacer.zip
+make release ...   # signs and notarizes the darwin binaries before the manifest
+```
+
+`SIGN_IDENTITY` takes the certificate's name or its SHA-1. With it set,
+`make app` signs with it too, without notarizing. `sign.sh` signs with the
+hardened runtime and a secure timestamp, which notarization requires.
+`notarize.sh` sends each path to the notary service, waits, and prints
+Apple's log if it's rejected. An app gets its ticket stapled. A bare
+binary can't hold one, so Gatekeeper checks it online the first time it
+runs.
 
 ## Where things are
 
