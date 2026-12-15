@@ -67,3 +67,30 @@ test("a worktree's map shows that worktree", async ({ page }) => {
   await expect(page.locator(".mcard.wcard")).toContainText("2 own · 13 from main");
   expect(seen).toEqual([]);
 });
+
+test("a container dropped on another machine holds its slot there until it lands", async ({ page }) => {
+  const seen = errors(page);
+  // the demo refuses a move: answer as a daemon does
+  await page.route("**/v1/projects/*/place", (r) => r.fulfill({ json: { service: "api", to: "elsewhere" } }));
+  await page.goto("/p/shop/map");
+  const map = page.getByTestId("map");
+  const api = map.getByRole("button", { name: /^api, / }).first();
+  await expect(api).toBeVisible();
+  const from = (await api.boundingBox())!;
+  const home = (await api.getAttribute("aria-label"))!.split(", ")[1]!;
+  const other = map.locator(".tl").filter({ hasNotText: home }).filter({ hasNotText: "unreachable" }).first();
+  const to = (await other.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  // a territory's name sits on its top edge: its slots are below it
+  const [tx, ty] = [to.x + to.width / 2, to.y + 90];
+  for (let i = 1; i <= 12; i++)
+    await page.mouse.move(from.x + ((tx - from.x) * i) / 12, from.y + ((ty - from.y) * i) / 12);
+  await expect(map.locator(".hx.resv")).toHaveCount(1);
+  await page.mouse.up();
+  // the dropped copy settles into the slot and stays there, faint, while the container crosses
+  await page.waitForTimeout(400);
+  await expect(map.locator(".hx.resv")).toHaveCount(1);
+  await expect(map.locator(".hx.moving")).toHaveCount(1);
+  expect(seen).toEqual([]);
+});
