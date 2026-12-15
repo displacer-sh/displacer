@@ -17,12 +17,23 @@ import (
 type RemoteNode struct {
 	name  string
 	peers func(name string) (*tunnel.Peer, error)
+	// dial, if set, opens a service's stream over a session in place of
+	// the session's own Dial (WithDial).
+	dial func(ctx context.Context, p *tunnel.Peer, project, service string, port int) (net.Conn, error)
 }
 
 // NewRemoteNode is the agent called name, reached through the session
 // peers gives for it at each call.
 func NewRemoteNode(name string, peers func(string) (*tunnel.Peer, error)) *RemoteNode {
 	return &RemoteNode{name: name, peers: peers}
+}
+
+// WithDial makes Dial open streams with dial, given the session the node
+// is reached over. The daemon passes its mesh's, which moves a dial off a
+// hole-punched path that goes quiet. It returns r.
+func (r *RemoteNode) WithDial(dial func(ctx context.Context, p *tunnel.Peer, project, service string, port int) (net.Conn, error)) *RemoteNode {
+	r.dial = dial
+	return r
 }
 
 // get is the agent's current session, or ErrNotConnected wrapping why.
@@ -268,6 +279,9 @@ func (r *RemoteNode) Dial(ctx context.Context, project, service string, port int
 	p, err := r.get()
 	if err != nil {
 		return nil, err
+	}
+	if r.dial != nil {
+		return r.dial(ctx, p, project, service, port)
 	}
 	return p.Dial(ctx, "", project, service, port)
 }

@@ -78,15 +78,21 @@ func (p *Peer) Open(h wire.Header) (net.Conn, error) {
 }
 
 // OpenAndWait opens a stream and reads the other side's Response line,
-// leaving the stream ready for raw bytes.
+// leaving the stream ready for raw bytes. It gives up when ctx ends, with
+// ctx's cause.
 func (p *Peer) OpenAndWait(ctx context.Context, h wire.Header) (net.Conn, error) {
 	c, err := p.Open(h)
 	if err != nil {
 		return nil, err
 	}
 	_ = c.SetReadDeadline(deadline(ctx))
+	stop := context.AfterFunc(ctx, func() { _ = c.SetReadDeadline(time.Now()) })
 	var resp wire.Response
-	if err := wire.ReadJSONLine(c, &resp); err != nil {
+	err = wire.ReadJSONLine(c, &resp)
+	if !stop() && err != nil {
+		err = context.Cause(ctx)
+	}
+	if err != nil {
 		_ = c.Close()
 		return nil, err
 	}
@@ -202,6 +208,12 @@ func (p *Peer) Done() <-chan struct{} { return p.sess.done() }
 
 // Streams is the number of open streams.
 func (p *Peer) Streams() int { return p.sess.streams() }
+
+// Quiet is how long the session has received nothing from the other node.
+// Only a hole-punched (QUIC) session can tell; others report 0. Keepalives
+// mean a live QUIC path is never quiet for much more than a second. Quiet
+// is sampled when called, so it is as precise as the caller's polling.
+func (p *Peer) Quiet() time.Duration { return p.sess.quiet() }
 
 // Handler serves a stream opened by a peer. It owns the connection.
 type Handler func(peer *Peer, h wire.Header, c net.Conn)

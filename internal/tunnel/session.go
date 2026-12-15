@@ -21,6 +21,9 @@ type session interface {
 	done() <-chan struct{}
 	streams() int
 	remote() net.Addr
+	// quiet is how long the session has heard nothing from the other
+	// node, or 0 if it can't tell.
+	quiet() time.Duration
 }
 
 // closeWriter is a stream that can half-close.
@@ -76,6 +79,9 @@ func (y yamuxSession) close() error          { return y.s.Close() }
 func (y yamuxSession) done() <-chan struct{} { return y.s.CloseChan() }
 func (y yamuxSession) streams() int          { return y.s.NumStreams() }
 func (y yamuxSession) remote() net.Addr      { return y.s.RemoteAddr() }
+
+// quiet is 0: yamux's own keepalive notices a dead connection.
+func (y yamuxSession) quiet() time.Duration { return 0 }
 
 // yamuxStream adapts a yamux stream so Pipe can half-close it. A yamux
 // stream's Close is itself a half-close: the other side may still send

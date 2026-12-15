@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/quic-go/quic-go"
@@ -25,6 +26,8 @@ const (
 	// link falls back to direct or relayed quickly. Keepalives every
 	// quicKeepAlive keep a live path from idling out: five lost in a row
 	// isn't loss, it's a path gone (a Wi-Fi change, a NAT mapping dropped).
+	// They also bound Peer.Quiet on a live path, which the mesh uses to
+	// move new streams to a standby path well before the idle timeout.
 	quicIdleTimeout = 5 * time.Second
 	quicKeepAlive   = time.Second
 	// quicMaxStreams is how many streams may be open at once. yamux has no
@@ -145,6 +148,12 @@ type quicSession struct {
 	c  *quic.Conn
 	tr *quic.Transport
 	n  counter
+
+	mu sync.Mutex
+	// seen is the count of packets received at the last sample, and at
+	// when that count last changed.
+	seen uint64
+	at   time.Time
 }
 
 func (s *quicSession) open() (net.Conn, error) {
@@ -176,6 +185,18 @@ func (s *quicSession) close() error {
 func (s *quicSession) done() <-chan struct{} { return s.c.Context().Done() }
 func (s *quicSession) streams() int          { return int(s.n.n.Load()) }
 func (s *quicSession) remote() net.Addr      { return s.c.RemoteAddr() }
+
+// quiet samples the count of packets received: it is the time since a
+// sample last saw the count change (or since the first sample).
+func (s *quicSession) quiet() time.Duration {
+	n := s.c.ConnectionStats().PacketsReceived
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.at.IsZero() || n != s.seen {
+		s.seen, s.at = n, time.Now()
+	}
+	return time.Since(s.at)
+}
 
 // quicStream is a QUIC stream as a net.Conn. Close ends both directions
 // (the other side's writes then fail, as on a reset TCP connection);

@@ -35,6 +35,12 @@ type testNode struct {
 // temporary file.
 func newTestNode(t *testing.T, ctx context.Context, name string, role Role, token string) testNode {
 	t.Helper()
+	return newTestNodeWith(t, ctx, name, role, token, nil)
+}
+
+// newTestNodeWith is newTestNode with set, if any, changing its Config.
+func newTestNodeWith(t *testing.T, ctx context.Context, name string, role Role, token string, set func(*Config)) testNode {
+	t.Helper()
 	id, err := tunnel.LoadOrCreateIdentity(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +52,9 @@ func newTestNode(t *testing.T, ctx context.Context, name string, role Role, toke
 	}
 	if role == RoleHub {
 		cfg.Pins = NewFilePins(filepath.Join(t.TempDir(), "pins.json"))
+	}
+	if set != nil {
+		set(&cfg)
 	}
 	return testNode{Mesh: New(ctx, cfg), id: id}
 }

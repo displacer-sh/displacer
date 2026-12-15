@@ -3,12 +3,14 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"net"
 	"slices"
 	"sync"
 
 	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/device"
 	"displacer.sh/displacer/internal/mesh"
+	"displacer.sh/displacer/internal/tunnel"
 	"displacer.sh/displacer/internal/wire"
 )
 
@@ -24,7 +26,10 @@ func (n nodes) Local() controller.Node { return controller.LocalNode{RT: n.d.rt}
 
 // Get is the node called name, reached over its mesh link.
 func (n nodes) Get(name string) controller.Node {
-	return controller.NewRemoteNode(name, n.d.mesh.Peer)
+	return controller.NewRemoteNode(name, n.d.mesh.Peer).WithDial(
+		func(ctx context.Context, p *tunnel.Peer, project, service string, port int) (net.Conn, error) {
+			return n.d.mesh.DialOn(ctx, p, "", project, service, port)
+		})
 }
 
 // Ensure links to a server and waits for it to connect.

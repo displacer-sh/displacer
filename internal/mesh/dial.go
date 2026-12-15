@@ -37,7 +37,7 @@ const (
 func (m *Mesh) maintain(ctx context.Context, name string) {
 	backoff := time.Second
 	for ctx.Err() == nil {
-		spec, best, idle, tryP2P := m.linkState(name)
+		spec, best, idle, tryP2P, standby := m.linkState(name)
 		if best == nil {
 			changed := m.changes()
 			if as, err := m.connect(ctx, spec); err != nil {
@@ -67,6 +67,11 @@ func (m *Mesh) maintain(ctx context.Context, name string) {
 			}
 			continue
 		}
+		if standby {
+			if _, err := m.connectRelayed(ctx, spec, m.clientConfig(spec)); err != nil {
+				m.cfg.Log.Debug("no relayed standby", "node", name, "err", err)
+			}
+		}
 		select {
 		case <-m.changes():
 		case <-time.After(drainCheck):
@@ -77,8 +82,14 @@ func (m *Mesh) maintain(ctx context.Context, name string) {
 
 // linkState is what maintain needs to know about a link, read under the
 // lock: its spec, its best session, the worse sessions with no open
-// streams, and whether it's time to try hole punching again.
-func (m *Mesh) linkState(name string) (spec LinkSpec, best *session, idle []*session, tryP2P bool) {
+// streams, whether it's time to try hole punching again, and whether it
+// needs a relayed standby.
+//
+// A hole-punched link keeps one relayed session as a standby
+// (standbyLocked), so new streams move to it at once when the punched path
+// goes quiet. Every other superseded session closes once its streams
+// finish.
+func (m *Mesh) linkState(name string) (spec LinkSpec, best *session, idle []*session, tryP2P, standby bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	l := m.links[name]
@@ -86,19 +97,21 @@ func (m *Mesh) linkState(name string) (spec LinkSpec, best *session, idle []*ses
 		if l != nil {
 			spec = l.spec
 		}
-		return spec, nil, nil, false
+		return spec, nil, nil, false, false
 	}
 	best = l.sessions[0]
+	keep := l.standbyLocked()
 	for _, s := range l.sessions[1:] {
-		if s.path.rank() > best.path.rank() && s.peer.Streams() == 0 {
+		if s != keep && s.path.rank() > best.path.rank() && s.peer.Streams() == 0 {
 			idle = append(idle, s)
 		}
 	}
-	if best.path == PathRelay && m.p2p != nil && time.Since(l.lastP2P) > p2pRetry {
+	if best.path == PathRelay && !l.hasPath(PathP2P) && m.p2p != nil && time.Since(l.lastP2P) > p2pRetry {
 		l.lastP2P = time.Now()
 		tryP2P = true
 	}
-	return l.spec, best, idle, tryP2P
+	standby = best.path == PathP2P && keep == nil && len(l.spec.Relays) > 0
+	return l.spec, best, idle, tryP2P, standby
 }
 
 // clientConfig is how this node opens a session to spec's node.
@@ -134,6 +147,26 @@ func (m *Mesh) connect(ctx context.Context, spec LinkSpec) ([]Attempt, error) {
 		errs = append(errs, err)
 		as = append(as, Attempt{Addr: addr, Err: err.Error()})
 	}
+	if len(spec.Relays) > 0 {
+		ras, err := m.connectRelayed(ctx, spec, cc)
+		if err == nil {
+			return nil, nil
+		}
+		errs = append(errs, err)
+		as = append(as, ras...)
+	}
+	if len(errs) == 0 {
+		err := errors.New("no address or relay to try")
+		return []Attempt{{Err: err.Error()}}, err
+	}
+	return as, errors.Join(errs...)
+}
+
+// connectRelayed opens a session to a node through the first of its
+// relays that gets one. On failure it returns how each relay failed.
+func (m *Mesh) connectRelayed(ctx context.Context, spec LinkSpec, cc tunnel.ClientConfig) ([]Attempt, error) {
+	var errs []error
+	var as []Attempt
 	for _, r := range spec.Relays {
 		p, err := m.viaRelay(ctx, r, spec.Name, cc)
 		if err == nil {
@@ -144,10 +177,6 @@ func (m *Mesh) connect(ctx context.Context, spec LinkSpec) ([]Attempt, error) {
 		}
 		errs = append(errs, fmt.Errorf("via %s: %w", r, err))
 		as = append(as, Attempt{Via: r, Err: err.Error()})
-	}
-	if len(errs) == 0 {
-		err := errors.New("no address or relay to try")
-		return []Attempt{{Err: err.Error()}}, err
 	}
 	return as, errors.Join(errs...)
 }

@@ -3,7 +3,6 @@ package mesh
 import (
 	"context"
 	"slices"
-	"sort"
 	"time"
 
 	"displacer.sh/displacer/internal/tunnel"
@@ -54,8 +53,11 @@ func (m *Mesh) attach(ctx context.Context, p *tunnel.Peer, path Path, via string
 	s := &session{peer: p, path: path, via: via}
 	l.sessions = append(l.sessions, s)
 	l.last = p
-	sort.SliceStable(l.sessions, func(i, j int) bool { return l.sessions[i].path.rank() < l.sessions[j].path.rank() })
+	l.sortSessions()
 	m.notifyLocked(l)
+	if path == PathP2P {
+		m.goTrackedLocked(func() { m.watchQuiet(p.Name, s) })
+	}
 	m.goTrackedLocked(func() {
 		defer func() {
 			if onEnd != nil {

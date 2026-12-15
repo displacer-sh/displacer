@@ -227,7 +227,11 @@ func (m *Mesh) upgrade(ctx context.Context, spec LinkSpec, relayed *tunnel.Peer)
 	if err != nil {
 		return fmt.Errorf("no direct UDP path: %w", err)
 	}
-	p, err := tunnel.ClientQUIC(ctx, icePacketConn{conn}, conn.RemoteAddr(), m.clientConfig(spec))
+	var pc net.PacketConn = icePacketConn{conn}
+	if m.cfg.punched != nil {
+		pc = m.cfg.punched(pc)
+	}
+	p, err := tunnel.ClientQUIC(ctx, pc, conn.RemoteAddr(), m.clientConfig(spec))
 	if err != nil {
 		return fmt.Errorf("QUIC handshake: %w", err)
 	}

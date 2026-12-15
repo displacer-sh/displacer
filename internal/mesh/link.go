@@ -82,6 +82,19 @@ type session struct {
 	path Path
 	// via is the relay, for PathRelay.
 	via string
+	// quiet says a hole-punched session has heard nothing for quietAfter
+	// (watchQuiet), so it ranks behind a relayed one until it hears again.
+	// Mesh.mu guards it.
+	quiet bool
+}
+
+// rank orders a link's sessions best first: by path, with a quiet session
+// after every session that isn't.
+func (s *session) rank() int {
+	if s.quiet {
+		return s.path.rank() + quietPenalty
+	}
+	return s.path.rank()
 }
 
 // link is everything this node knows about one other node. Its fields are

@@ -63,6 +63,10 @@ type Config struct {
 	// tests.
 	Version *wire.Version
 	Log     *slog.Logger
+
+	// punched, if set, wraps the datagram connection of each hole-punched
+	// session this node opens, so tests can cut the path.
+	punched func(net.PacketConn) net.PacketConn
 }
 
 // Mesh is one node's links to other nodes. Its methods are safe for
@@ -266,6 +270,9 @@ func (m *Mesh) Session(ctx context.Context, name string) (*tunnel.Peer, error) {
 
 // Dial opens a connection to a service on a node, waiting briefly for the
 // node's link. It is a node.PeerDialer.
+//
+// It dials with DialOn, so a dial on a hole-punched path that goes quiet
+// moves to the relay.
 func (m *Mesh) Dial(ctx context.Context, peer, owner, project, service string, port int) (net.Conn, error) {
 	wctx, cancel := context.WithTimeout(ctx, linkWait)
 	defer cancel()
@@ -273,7 +280,7 @@ func (m *Mesh) Dial(ctx context.Context, peer, owner, project, service string, p
 	if err != nil {
 		return nil, err
 	}
-	return p.Dial(ctx, owner, project, service, port)
+	return m.DialOn(ctx, p, owner, project, service, port)
 }
 
 // Links lists every link, sorted by name.
