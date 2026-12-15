@@ -93,9 +93,13 @@ Then:
 ```bash
 export SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
 export NOTARY_PROFILE=displacer-notary
-make app-dist      # bin/Displacer.app with displacer inside, notarized, stapled, zipped as bin/Displacer.zip
+make app-dist      # bin/Displacer.app for Apple silicon and Intel, RELEASE_SRC's displacer inside, notarized, stapled, zipped as bin/Displacer.zip
 make release ...   # also signs and notarizes the darwin binaries and writes the app's Sparkle feed
 ```
+
+`make app` builds for this Mac's architecture alone, and `app-dist` for
+both (`UNIVERSAL=1` to `build.sh`, and `make app-cli` for the CLI inside).
+The app needs macOS 15, so Intel Macs still run it.
 
 `SIGN_IDENTITY` takes the certificate's name or its SHA-1. With it set,
 `make app` signs with it too, without notarizing. `sign.sh` signs with the
@@ -135,6 +139,10 @@ Commit that public key as `macos/sparkle.pub`. `make app-dist` puts it in
 the app, and a build without it never installs updates. Back up the private
 key (`generate_keys -x FILE`) with the certificate: a release signed with a
 different key can't update the apps already out there.
+
+The Homebrew cask installs the same app and links the CLI it carries onto
+PATH. It's marked `auto_updates`, so `brew upgrade` leaves the app to
+Sparkle. The linked CLI moves with it.
 
 ## Where things are
 

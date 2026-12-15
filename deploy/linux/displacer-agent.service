@@ -1,4 +1,5 @@
 # The displacer agent on a Linux server, or inside the Lima VM on a Mac.
+# The apt package installs this unit with the binary at /usr/bin; by hand:
 #
 #   sudo install -m755 displacer /usr/local/bin/displacer
 #   sudo install -d -m700 /etc/displacer

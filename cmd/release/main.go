@@ -1,9 +1,15 @@
-// Command release writes and checks a release's manifest for `make release`.
-// It never signs: the minisign command does, with the owner's key, which
-// stays offline.
+// Command release writes and checks a release's manifest for `make release`,
+// and what the package managers read: the Homebrew tap's formula and cask,
+// and the apt repository's signed indices. The manifest's signature is the
+// minisign command's, with the owner's key, which stays offline. The apt
+// repository's key is an OpenPGP key this command makes and asks the
+// passphrase of, kept offline too.
 //
 //	go run ./cmd/release manifest -version 0.2.0 -out dist/0.2.0/manifest.json linux-amd64=dist/0.2.0/displacer-0.2.0-linux-amd64 ...
 //	go run ./cmd/release verify -keys RWQ...,RWQ... dist/0.2.0/manifest.json
+//	go run ./cmd/release brew -version 0.2.0 -url URL -dist dist/0.2.0 -out dist/0.2.0/homebrew
+//	go run ./cmd/release apt-key -out ~/keys/displacer-apt.asc
+//	go run ./cmd/release apt -repo ~/displacer-apt -key ~/keys/displacer-apt.asc dist/0.2.0/*.deb
 package main
 
 import (
@@ -19,7 +25,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: release manifest|verify|check-version ...")
+		fmt.Fprintln(os.Stderr, "usage: release manifest|verify|check-version|brew|apt-key|apt ...")
 		os.Exit(2)
 	}
 	var err error
@@ -30,8 +36,14 @@ func main() {
 		err = verify(os.Args[2:])
 	case "check-version":
 		err = checkVersion(os.Args[2:])
+	case "brew":
+		err = brew(os.Args[2:])
+	case "apt-key":
+		err = aptKey(os.Args[2:])
+	case "apt":
+		err = aptRepo(os.Args[2:])
 	default:
-		err = fmt.Errorf("unknown command %q: want manifest, verify or check-version", os.Args[1])
+		err = fmt.Errorf("unknown command %q: want manifest, verify, check-version, brew, apt-key or apt", os.Args[1])
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "release:", err)

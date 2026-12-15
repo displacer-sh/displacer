@@ -14,9 +14,13 @@ RELPKG     := displacer.sh/displacer/internal/release
 LDVARS     := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildDate=$(BUILD_DATE) -X $(RELPKG).builtinKeys=$(RELEASE_KEYS)
 LDFLAGS    := -ldflags "$(LDVARS)"
 
-# What `make release` builds, and where.
+# What `make release` builds, and where. RELEASE_SRC is the module whose
+# ./cmd/displacer a release ships and the app carries: this one, unless a
+# build that adds to the open core names its own.
 RELEASE_PLATFORMS := darwin-amd64 darwin-arm64 linux-amd64 linux-arm64
+RELEASE_SRC       ?= .
 DIST              := dist/$(VERSION)
+NFPM              := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
 MINISIGN          := go run aead.dev/minisign/cmd/minisign
 # Sparkle's public EdDSA key, which the app checks updates against
 # (macos/README.md), and its tools, which SwiftPM fetches with the package.
@@ -24,7 +28,7 @@ SPARKLE_PUBLIC_KEY ?= $(shell cat macos/sparkle.pub 2>/dev/null)
 SPARKLE_BIN       := macos/.build/artifacts/sparkle/Sparkle/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help build install build-linux release app app-dist ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version
+.PHONY: help build install build-linux release app app-dist app-cli packages apt-repo ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version
 
 help: ## list the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -53,8 +57,8 @@ release: ## every platform's binary, the Mac app, a manifest and its minisign si
 	rm -rf $(DIST) && mkdir -p $(DIST)
 	@for p in $(RELEASE_PLATFORMS); do \
 		echo "building displacer-$(VERSION)-$$p"; \
-		GOOS=$${p%-*} GOARCH=$${p#*-} CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDVARS)" \
-			-o $(DIST)/displacer-$(VERSION)-$$p ./cmd/displacer || exit 1; \
+		(cd $(RELEASE_SRC) && GOOS=$${p%-*} GOARCH=$${p#*-} CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDVARS)" \
+			-o $(CURDIR)/$(DIST)/displacer-$(VERSION)-$$p ./cmd/displacer) || exit 1; \
 	done
 	SIGN_IDENTITY="$(SIGN_IDENTITY)" macos/sign.sh $(DIST)/displacer-$(VERSION)-darwin-*
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" macos/notarize.sh $(DIST)/displacer-$(VERSION)-darwin-*
@@ -65,14 +69,48 @@ release: ## every platform's binary, the Mac app, a manifest and its minisign si
 		$(foreach p,$(RELEASE_PLATFORMS),$(p)=$(DIST)/displacer-$(VERSION)-$(p))
 	$(MINISIGN) -S -s "$(RELEASE_KEY)" -t "displacer $(VERSION)" -x $(DIST)/manifest.json.minisig -m $(DIST)/manifest.json
 	go run ./cmd/release verify -keys "$(RELEASE_KEYS)" $(DIST)/manifest.json
+	$(MAKE) packages
+	go run ./cmd/release brew -version $(VERSION) -url "$(RELEASE_URL)" -dist $(DIST) -out $(DIST)/homebrew
+
+# Linux packages of the release's binaries: a .deb and an .rpm for each
+# architecture, with the agent's and hub's systemd units (deploy/linux/package).
+packages: ## the .deb and .rpm of dist/VERSION's Linux binaries (make release runs it)
+	@for a in amd64 arm64; do \
+		test -x $(DIST)/displacer-$(VERSION)-linux-$$a || { echo "$(DIST)/displacer-$(VERSION)-linux-$$a: run make release"; exit 1; }; \
+	done
+	mkdir -p $(DIST)/pkg/units
+	for u in deploy/linux/*.service; do sed 's#/usr/local/bin/displacer#/usr/bin/displacer#g' $$u > $(DIST)/pkg/units/$${u##*/}; done
+	@for a in amd64 arm64; do \
+		sed -e 's#@VERSION@#$(VERSION)#' -e "s#@ARCH@#$$a#" -e "s#@BIN@#$(DIST)/displacer-$(VERSION)-linux-$$a#" \
+			-e 's#@UNITS@#$(DIST)/pkg/units#' deploy/linux/package/nfpm.yaml > $(DIST)/pkg/nfpm-$$a.yaml; \
+		for p in deb rpm; do $(NFPM) package -f $(DIST)/pkg/nfpm-$$a.yaml -p $$p -t $(DIST)/ || exit 1; done; \
+	done
+
+# The apt repository is a checkout of its own repo (served at
+# apt.displacer.sh). This adds the release's .debs, rewrites the indices and
+# signs them; pushing the checkout publishes it.
+apt-repo: ## add dist/VERSION's .debs to the apt repository at APT_REPO, signed with APT_KEY
+	@test -n "$(APT_REPO)" -a -n "$(APT_KEY)" || { echo "set APT_REPO (the apt repo's checkout) and APT_KEY (go run ./cmd/release apt-key makes one)"; exit 1; }
+	go run ./cmd/release apt -repo "$(APT_REPO)" -key "$(APT_KEY)" $(wildcard $(DIST)/*.deb)
+
+# The CLI the app carries: RELEASE_SRC's, for both Mac architectures in one file.
+app-cli: ## RELEASE_SRC's displacer for Apple silicon and Intel, as one binary in bin/app/
+	@mkdir -p bin/app/thin
+	@for a in arm64 amd64; do \
+		(cd $(RELEASE_SRC) && GOOS=darwin GOARCH=$$a CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDVARS)" \
+			-o $(CURDIR)/bin/app/thin/displacer-$$a ./cmd/displacer) || exit 1; \
+	done
+	lipo -create -output bin/app/displacer bin/app/thin/displacer-arm64 bin/app/thin/displacer-amd64
 
 app: ui build ## the macOS menu bar app, bin/Displacer.app, with the UI (Swift; needs the Xcode command-line tools and Node)
 	SIGN_IDENTITY="$(SIGN_IDENTITY)" macos/build.sh $(VERSION)
 
-app-dist: ui build ## the app to hand out: displacer inside, signed with SIGN_IDENTITY, notarized with NOTARY_PROFILE, zipped as bin/Displacer.zip
+app-dist: ## the app to hand out, for Apple silicon and Intel: displacer (RELEASE_SRC's) inside, signed with SIGN_IDENTITY, notarized with NOTARY_PROFILE, zipped as bin/Displacer.zip
 	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE (macos/README.md)"; exit 1; }
 	@test -n "$(SPARKLE_PUBLIC_KEY)" || { echo "no macos/sparkle.pub: the app couldn't check its updates (macos/README.md)"; exit 1; }
-	SIGN_IDENTITY="$(SIGN_IDENTITY)" SPARKLE_PUBLIC_KEY="$(SPARKLE_PUBLIC_KEY)" macos/build.sh --bundle-cli $(VERSION)
+	$(MAKE) ui app-cli
+	UNIVERSAL=1 DISPLACER_CLI=bin/app/displacer SIGN_IDENTITY="$(SIGN_IDENTITY)" SPARKLE_PUBLIC_KEY="$(SPARKLE_PUBLIC_KEY)" \
+		macos/build.sh --bundle-cli $(VERSION)
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" macos/notarize.sh bin/Displacer.app
 
 run: ## run the daemon from source in the foreground

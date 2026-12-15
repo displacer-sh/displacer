@@ -5,9 +5,11 @@
 #
 #   macos/build.sh [--bundle-cli] [version]
 #
-# --bundle-cli copies bin/displacer into the app (Contents/Helpers), so the
-# app carries its own daemon. Without it the app uses the displacer next to
-# it (bin/displacer), then ~/.local/bin, then PATH.
+# --bundle-cli copies bin/displacer, or $DISPLACER_CLI when that's set,
+# into the app (Contents/Helpers), so the app carries its own daemon.
+# Without it the app uses the displacer next to it (bin/displacer), then
+# ~/.local/bin, then PATH. UNIVERSAL=1 builds for Apple silicon and Intel
+# both, as a release does; otherwise it's this Mac's architecture alone.
 set -eu
 
 bundle_cli=0
@@ -23,8 +25,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 app="$root/bin/Displacer.app"
 
-swift build --package-path "$here" -c release
-bin_path="$(swift build --package-path "$here" -c release --show-bin-path)"
+arch=""
+if [ "${UNIVERSAL:-}" = 1 ]; then arch="--arch arm64 --arch x86_64"; fi
+# shellcheck disable=SC2086 # arch is two flags or none
+swift build --package-path "$here" -c release $arch
+# shellcheck disable=SC2086
+bin_path="$(swift build --package-path "$here" -c release $arch --show-bin-path)"
 exe="$bin_path/Displacer"
 
 rm -rf "$app"
@@ -61,9 +67,10 @@ if [ -n "${SPARKLE_PUBLIC_KEY:-}" ]; then
 	/usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $SPARKLE_PUBLIC_KEY" "$app/Contents/Info.plist"
 fi
 if [ "$bundle_cli" = 1 ]; then
-	[ -x "$root/bin/displacer" ] || { echo "bin/displacer not built (make build)" >&2; exit 1; }
+	cli="${DISPLACER_CLI:-$root/bin/displacer}"
+	[ -x "$cli" ] || { echo "$cli not built (make build)" >&2; exit 1; }
 	mkdir -p "$app/Contents/Helpers"
-	cp "$root/bin/displacer" "$app/Contents/Helpers/displacer"
+	cp "$cli" "$app/Contents/Helpers/displacer"
 	"$here/sign.sh" "$app/Contents/Helpers/displacer"
 fi
 "$here/sign.sh" "$app"

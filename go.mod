@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	aead.dev/minisign v0.4.0
 	filippo.io/age v1.4.0
+	github.com/ProtonMail/go-crypto v1.4.1
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/charmbracelet/huh v1.0.1
 	github.com/compose-spec/compose-go/v2 v2.17.0
@@ -58,6 +59,7 @@ require (
 	github.com/charmbracelet/x/cellbuf v0.0.13 // indirect
 	github.com/charmbracelet/x/exp/strings v0.0.0-20240722160745-212f7b056ed0 // indirect
 	github.com/charmbracelet/x/term v0.2.1 // indirect
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/containerd/console v1.0.5 // indirect
 	github.com/containerd/containerd/api v1.12.0 // indirect
 	github.com/containerd/containerd/v2 v2.4.2 // indirect
