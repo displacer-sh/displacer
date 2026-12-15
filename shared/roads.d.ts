@@ -29,6 +29,8 @@ export interface RoadNet {
   adj: number[][];
   ports: Record<string, number>;
   noise: number;
+  /** What a gutter costs more, by the wall of an occupied slot it runs beside. */
+  crowd?: number[];
 }
 
 /** RoadsLayout is what the router reads of a maplayout.Result laid out with Options.Roads. */
@@ -37,6 +39,8 @@ export interface RoadsLayout {
   hosts?: { id: string; roads?: RoadNet | null }[] | null;
   bands?: { id: string; a: string; b: string; path: number[][] }[] | null;
   routes?: { from: string; to: string }[] | null;
+  /** Every container: the router asks where each stands, to keep routes clear of them. */
+  containers?: { id: string }[] | null;
 }
 
 /** FNV-1a 64 over the parts, each followed by a zero byte, as a number in [0, 1). */

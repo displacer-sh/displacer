@@ -11,6 +11,7 @@ type lay struct {
 	hubAt    Axial   // where the hub stands
 	hubC     Point
 	trunks   map[string]*trunk
+	occupied map[string][]Axial // each host's occupied slots, for its gutters' crowding
 	problems []string
 }
 

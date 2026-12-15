@@ -2,10 +2,12 @@
  * Routes as the daemon's layout lays them, from its road networks
  * (maplayout.Options.Roads). The app re-derives them when a container stands
  * somewhere new before the daemon's next layout arrives, and the website's
- * hero lays every route of its demo with them. A route between machines goes
- * out of its tile along its host's trunk to the band's port, along the band
- * in its lane, and in at the far end. A route on one machine goes through
- * its gutters. The seeds, costs and tie-breaks match the daemon's, so a route
+ * hero lays every route of its demo with them. A route meets a tile at the
+ * middle of one of its lower walls and keeps clear of other tiles where it
+ * can. A route between machines goes out of its tile along its host's trunk
+ * to the band's port, along the band in its lane, and in at the far end. A
+ * route on one machine goes through its gutters. maplayout.Roads documents
+ * the rules. The seeds, costs and tie-breaks match the daemon's, so a route
  * laid here is the one the daemon's next layout draws. Types are in
  * roads.d.ts.
  *
@@ -42,6 +44,10 @@ const r4 = (v) => {
   const r = (Math.sign(v) * Math.round(Math.abs(v) * 1e4)) / 1e4;
   return r === 0 ? 0 : r;
 };
+/** LOW is how many corners a tile's lower walls have: 0 (right) round to 3 (left). */
+const LOW = 4;
+/** WALL_TIE: one wall's gutter must be this much nearer to win (maplayout wallTie). */
+const WALL_TIE = 1e-3;
 const DX = [2, 1, -1, -2, -1, 1];
 const DY = [0, 1, 1, 0, -1, -1];
 const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
@@ -87,7 +93,7 @@ class Heap {
   }
 }
 
-function shortest(n, src, seed) {
+function shortest(n, src, seed, crowd) {
   const N = n.pts.length;
   const d = new Array(N).fill(Infinity);
   const prev = new Array(N).fill(-1);
@@ -112,7 +118,8 @@ function shortest(n, src, seed) {
       const c =
         d[v] +
         hypot(n.pts[v][0] - n.pts[w][0], n.pts[v][1] - n.pts[w][1]) *
-          (1 + n.noise * h);
+          (1 + n.noise * h) *
+          (1 + (crowd.get(Math.min(v, w) + "," + Math.max(v, w)) ?? 0));
       if (c < d[w] - 1e-12 || (Math.abs(c - d[w]) <= 1e-12 && v < prev[w])) {
         d[w] = c;
         prev[w] = v;
@@ -167,6 +174,7 @@ export function roads(layout, where) {
       idx: new Map(rd.vertices.map((v, i) => [v[0] + "," + v[1], i])),
       pts: rd.vertices.map(([x, y]) => [((x ?? 0) * S3) / 6, (y ?? 0) / 2]),
       cost: new Map(),
+      trunks: new Map(),
     };
   }
   const corners = (n, [q, r]) => {
@@ -184,15 +192,91 @@ export function roads(layout, where) {
       q / 2 + r + tr * Math.sin(a),
     ];
   };
-  const trunks = new Map();
-  const leave = (hid, ax, band) => {
+  const centre = ([q, r]) => [0.8660254037844386 * q, q / 2 + r];
+  // Where a route meets a tile (maplayout's doors.go): the middle of one of
+  // its lower walls, straight out to the gutter beside it.
+  const vpt = ([q, r], c) => [
+    ((3 * q + DX[c]) * S3) / 6,
+    (q + 2 * r + DY[c]) / 2,
+  ];
+  const gutterMid = (ax, w) => {
+    const a = vpt(ax, w);
+    const b = vpt(ax, (w + 1) % 6);
+    return [a[0] + (b[0] - a[0]) * 0.5, a[1] + (b[1] - a[1]) * 0.5];
+  };
+  const wallMid = (ax, w) => {
+    const c = centre(ax);
+    const a = ((30 + 60 * w) * Math.PI) / 180;
+    const r = tr * 0.8660254037844386;
+    return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)];
+  };
+  const far = (p, q) => hypot(p[0] - q[0], p[1] - q[1]);
+  const wallAt = (k, p, ax) => {
+    const lo = Math.max(k - 1, 0);
+    const hi = Math.min(k, 2);
+    if (lo === hi) return lo;
+    return far(gutterMid(ax, hi), p) < far(gutterMid(ax, lo), p) - WALL_TIE
+      ? hi
+      : lo;
+  };
+  const door = (cs, d, next, ax) => {
+    let best = Infinity;
+    let k = -1;
+    for (let c = 0; c < LOW; c++) {
+      const v = cs[c];
+      if (v !== undefined && d[v] < best - 1e-12) {
+        best = d[v];
+        k = c;
+      }
+    }
+    if (k < 0) return null;
+    return { w: wallAt(k, next(cs[k]), ax), k };
+  };
+  // A gutter costs more for each container beside it (Roads.crowd, by the
+  // wall of that container's slot it runs along).
+  const ids = (layout.containers ?? []).map((c) => c.id).sort();
+  const crowdOn = (hid) => {
+    const n = nets[hid];
+    const occ = [];
+    for (const id of ids) {
+      const s = where(id);
+      if (s && s.host === hid) occ.push(s.ax);
+    }
+    const key = occ.map((a) => a.join(",")).join(";");
+    if (n.crowdKey === key) return n.crowdMap;
+    const m = new Map();
+    for (const ax of occ) {
+      const cs = corners(n, ax);
+      for (let w = 0; w < 6; w++) {
+        const u = cs[w];
+        const v = cs[(w + 1) % 6];
+        if (u === undefined || v === undefined) continue;
+        const e = Math.min(u, v) + "," + Math.max(u, v);
+        m.set(e, (m.get(e) ?? 0) + (n.crowd?.[w] ?? 0));
+      }
+    }
+    n.crowdKey = key;
+    n.crowdMap = m;
+    n.trunks = new Map();
+    return m;
+  };
+  const leave = (hid, ax, band, portAt) => {
     const n = nets[hid];
     const port = n?.ports[band];
     if (!n || port === undefined) return null;
+    const crowd = crowdOn(hid);
     const tk = band + "|" + hid;
-    let t = trunks.get(tk);
-    if (!t) trunks.set(tk, (t = shortest(n, [port], "trunk|" + tk)));
+    let t = n.trunks.get(tk);
+    if (!t) n.trunks.set(tk, (t = shortest(n, [port], "trunk|" + tk, crowd)));
     const cs = corners(n, ax);
+    const next = (v) => (t.prev[v] >= 0 ? n.pts[t.prev[v]] : portAt);
+    const dr = door(cs, t.d, next, ax);
+    if (dr)
+      return [
+        wallMid(ax, dr.w),
+        gutterMid(ax, dr.w),
+        ...walk(t.prev, cs[dr.k]).map((v) => n.pts[v]),
+      ];
     let best = Infinity;
     let bc = -1;
     for (let k = 0; k < 6; k++) {
@@ -210,25 +294,32 @@ export function roads(layout, where) {
     if (!n) return null;
     const ca = corners(n, aa);
     const cb = corners(n, ab);
-    const { d, prev } = shortest(n, Object.values(ca), "route|" + id);
-    let best = Infinity;
-    let bk = -1;
-    for (let k = 0; k < 6; k++) {
-      const c = cb[k];
-      if (c !== undefined && d[c] < best - 1e-12) {
-        best = d[c];
-        bk = k;
-      }
-    }
-    if (bk < 0) return null;
-    const vs = walk(prev, cb[bk]).reverse();
-    let ak = 0;
+    let src = [];
+    for (let c = 0; c < LOW; c++) if (ca[c] !== undefined) src.push(ca[c]);
+    if (!src.length) src = Object.values(ca);
+    const { d, prev } = shortest(n, src, "route|" + id, crowdOn(hid));
+    const next = (v) => (prev[v] >= 0 ? n.pts[prev[v]] : centre(aa));
+    const db = door(cb, d, next, ab);
+    if (!db) return null;
+    const vs = walk(prev, cb[db.k]).reverse();
+    let ak = -1;
     for (let k = 0; k < 6; k++)
       if (ca[k] === vs[0]) {
         ak = k;
         break;
       }
-    return [tile(aa, ak), ...vs.map((v) => n.pts[v]), tile(ab, bk)];
+    const to = vs.length > 1 ? n.pts[vs[1]] : gutterMid(ab, db.w);
+    let start;
+    if (ak >= 0 && ak < LOW) {
+      const wa = wallAt(ak, to, aa);
+      start = [wallMid(aa, wa), gutterMid(aa, wa)];
+    } else start = [tile(aa, Math.max(ak, 0))];
+    return [
+      ...start,
+      ...vs.map((v) => n.pts[v]),
+      gutterMid(ab, db.w),
+      wallMid(ab, db.w),
+    ];
   };
   const toPx = (ps) =>
     ps.map(([x, y]) => [+(r4(x) * PXU).toFixed(2), +(r4(y) * PXU).toFixed(2)]);
@@ -264,8 +355,8 @@ export function roads(layout, where) {
       mid.reverse();
       core.reverse();
     }
-    const out = leave(A.host, A.ax, band.id);
-    const inn = leave(B.host, B.ax, band.id);
+    const out = leave(A.host, A.ax, band.id, core[0]);
+    const inn = leave(B.host, B.ax, band.id, core[core.length - 1]);
     if (!out || !inn) return { unrouted: true };
     inn.reverse();
     return {

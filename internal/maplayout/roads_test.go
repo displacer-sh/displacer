@@ -13,50 +13,104 @@ import (
 func relayRoutes(res Result, routes []Route, at map[string]SlotRef) map[string][2][]Point {
 	hosts := hostByID(res)
 	axial := func(ref SlotRef) Axial { return hosts[ref.Host].Slots[ref.Index].At }
-	idx := func(rd *Roads) map[[2]int]int {
-		m := map[[2]int]int{}
+	nets := map[string]*gutters{}
+	net := func(h string) *gutters {
+		if g, ok := nets[h]; ok {
+			return g
+		}
+		rd := hosts[h].Roads
+		g := &gutters{adj: rd.Adj, idx: map[vkey]int{}}
 		for i, v := range rd.Vertices {
-			m[v] = i
-		}
-		return m
-	}
-	vpt := func(v [2]int) Point { return vkey{v[0], v[1]}.point() }
-	corners := func(rd *Roads, a Axial) map[int]int {
-		m, out := idx(rd), map[int]int{}
-		for c := range 6 {
-			k := corner(a, c)
-			if i, ok := m[[2]int{k.X, k.Y}]; ok {
-				out[c] = i
-			}
-		}
-		return out
-	}
-	tile := func(a Axial, k int) Point { return a.Point().Add(polar(res.Units.TileRadius, float64(60*k))) }
-	shortest := func(rd *Roads, src []int, seed string) ([]float64, []int) {
-		g := &gutters{adj: rd.Adj}
-		for _, v := range rd.Vertices {
 			g.keys = append(g.keys, vkey{v[0], v[1]})
+			g.idx[vkey{v[0], v[1]}] = i
 		}
-		s := map[int]float64{}
-		for _, v := range src {
-			s[v] = 0
-		}
-		return g.shortest(s, seed, rd.Noise)
+		nets[h] = g
+		return g
 	}
-	leave := func(ref SlotRef, band string) []Point {
-		rd := hosts[ref.Host].Roads
-		d, prev := shortest(rd, []int{rd.Ports[band]}, "trunk|"+band+"|"+ref.Host)
-		cs, best, bc := corners(rd, axial(ref)), math.Inf(1), -1
-		for k := range 6 {
-			if v, ok := cs[k]; ok && d[v] < best-1e-12 {
-				best, bc = d[v], k
+	ids := make([]string, 0, len(at))
+	for id := range at {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	crowd := func(h string) map[edgeKey]float64 {
+		var occ []Axial
+		for _, id := range ids {
+			if at[id].Host == h {
+				occ = append(occ, axial(at[id]))
 			}
 		}
-		out := []Point{tile(axial(ref), bc)}
-		for _, v := range walk(prev, cs[bc]) {
-			out = append(out, vpt(rd.Vertices[v]))
+		return net(h).crowdEdges(occ, hosts[h].Roads.Crowd)
+	}
+	r := res.Units.TileRadius
+	tileCorner := func(a Axial, k int) Point { return a.Point().Add(polar(r, float64(60*k))) }
+	leave := func(ref SlotRef, band Band) []Point {
+		rd, g, a := hosts[ref.Host].Roads, net(ref.Host), axial(ref)
+		d, prev := g.shortest(map[int]float64{rd.Ports[band.ID]: 0}, "trunk|"+band.ID+"|"+ref.Host, rd.Noise, crowd(ref.Host))
+		port := band.Path[0]
+		if band.A != ref.Host {
+			port = band.Path[len(band.Path)-1]
+		}
+		next := func(v int) Point {
+			if prev[v] >= 0 {
+				return g.point(prev[v])
+			}
+			return port
+		}
+		cs := g.tileCorners(a)
+		w, k, ok := door(cs, d, next, a)
+		var out []Point
+		if ok {
+			out = []Point{wallMid(a.Point(), r, w), gutterMid(a, w)}
+		} else {
+			best := math.Inf(1)
+			for c := range 6 {
+				if v, in := cs[c]; in && d[v] < best-1e-12 {
+					best, k = d[v], c
+				}
+			}
+			out = []Point{tileCorner(a, k)}
+		}
+		for _, v := range walk(prev, cs[k]) {
+			out = append(out, g.point(v))
 		}
 		return out
+	}
+	local := func(ra, rb SlotRef, seed string) []Point {
+		rd, g, a, b := hosts[ra.Host].Roads, net(ra.Host), axial(ra), axial(rb)
+		ca, cb := g.tileCorners(a), g.tileCorners(b)
+		src := map[int]float64{}
+		for c := range lowCorners {
+			if v, ok := ca[c]; ok {
+				src[v] = 0
+			}
+		}
+		d, prev := g.shortest(src, "route|"+seed, rd.Noise, crowd(ra.Host))
+		next := func(v int) Point {
+			if prev[v] >= 0 {
+				return g.point(prev[v])
+			}
+			return a.Point()
+		}
+		wb, kb, _ := door(cb, d, next, b)
+		vs := walk(prev, cb[kb])
+		slices.Reverse(vs)
+		ak := 0
+		for c := range 6 {
+			if v, ok := ca[c]; ok && v == vs[0] {
+				ak = c
+				break
+			}
+		}
+		far := gutterMid(b, wb)
+		if len(vs) > 1 {
+			far = g.point(vs[1])
+		}
+		wa := wallAt(ak, far, a)
+		p := []Point{wallMid(a.Point(), r, wa), gutterMid(a, wa)}
+		for _, v := range vs {
+			p = append(p, g.point(v))
+		}
+		return append(p, gutterMid(b, wb), wallMid(b.Point(), r, wb))
 	}
 	bands := map[string]Band{}
 	for _, b := range res.Bands {
@@ -78,33 +132,7 @@ func relayRoutes(res Result, routes []Route, at map[string]SlotRef) map[string][
 	for _, r := range rs {
 		a, b := at[r.From], at[r.To]
 		if a.Host == b.Host {
-			rd := hosts[a.Host].Roads
-			ca, cb := corners(rd, axial(a)), corners(rd, axial(b))
-			var src []int
-			for _, v := range ca {
-				src = append(src, v)
-			}
-			d, prev := shortest(rd, src, "route|"+routeID(r))
-			best, bk := math.Inf(1), -1
-			for k := range 6 {
-				if v, ok := cb[k]; ok && d[v] < best-1e-12 {
-					best, bk = d[v], k
-				}
-			}
-			vs := walk(prev, cb[bk])
-			slices.Reverse(vs)
-			ak := 0
-			for k := range 6 {
-				if v, ok := ca[k]; ok && v == vs[0] {
-					ak = k
-					break
-				}
-			}
-			p := []Point{tile(axial(a), ak)}
-			for _, v := range vs {
-				p = append(p, vpt(rd.Vertices[v]))
-			}
-			out[routeID(r)] = [2][]Point{append(p, tile(axial(b), bk))}
+			out[routeID(r)] = [2][]Point{local(a, b, routeID(r))}
 			continue
 		}
 		band, ok := bands[pairID(a.Host, b.Host)]
@@ -121,7 +149,7 @@ func relayRoutes(res Result, routes []Route, at map[string]SlotRef) map[string][
 			slices.Reverse(mid)
 			slices.Reverse(core)
 		}
-		from, in := leave(a, band.ID), leave(b, band.ID)
+		from, in := leave(a, band), leave(b, band)
 		slices.Reverse(in)
 		path := append(append(slices.Clone(from), mid...), in...)
 		out[routeID(r)] = [2][]Point{path, append(append(from, core...), in...)}

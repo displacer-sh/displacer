@@ -30,7 +30,7 @@
 <path d="M-2.243 -4.500L-2.421 -4.193L-2.776 -4.193L-2.953 -4.500L-2.776 -4.807L-2.421 -4.807Z" fill="none" stroke="#707271" stroke-width="0.012" stroke-dasharray="0.03 0.03"/>
 <path d="M-1.377 -5.000L-1.555 -4.693L-1.910 -4.693L-2.087 -5.000L-1.910 -5.307L-1.555 -5.307Z" fill="none" stroke="#707271" stroke-width="0.012" stroke-dasharray="0.03 0.03"/>
 <path d="M-0.511 -5.500L-0.689 -5.193L-1.043 -5.193L-1.221 -5.500L-1.044 -5.807L-0.689 -5.807Z" fill="none" stroke="#707271" stroke-width="0.012" stroke-dasharray="0.03 0.03"/>
-<path d="M0.355 0.000L0.577 0.000L1.155 0.000L1.443 -0.500L2.021 -0.500L2.309 -1.000L2.887 -1.000L3.175 -0.500L3.753 -0.500L4.042 -1.000L4.619 -1.000L4.841 -1.000" fill="none" stroke="hsl(274, 65%, 65%)" stroke-width="0.022" stroke-linejoin="round" opacity="0.9"/>
+<path d="M0.266 0.154L0.433 0.250L0.577 0.000L1.155 0.000L1.443 -0.500L2.021 -0.500L2.309 -1.000L2.887 -1.000L3.175 -0.500L3.753 -0.500L4.042 -1.000L4.619 -1.000L4.763 -0.750L4.930 -0.846" fill="none" stroke="hsl(274, 65%, 65%)" stroke-width="0.022" stroke-linejoin="round" opacity="0.9"/>
 <path d="M0.355 0.000L0.177 0.307L-0.177 0.307L-0.355 0.000L-0.355 -0.145L-0.177 -0.452L0.177 -0.452L0.355 -0.145Z" fill="#0c0d0d" stroke="#868887" stroke-width="0.012"/>
 <path d="M0.355 -0.145L0.178 0.162L-0.177 0.162L-0.355 -0.145L-0.178 -0.452L0.177 -0.452Z" fill="#373938" stroke="hsl(274, 65%, 65%)" stroke-width="0.02"/>
 <text x="0.000" y="-0.145" font-size="0.12" fill="#edefee" text-anchor="middle" dominant-baseline="middle">svc000</text>

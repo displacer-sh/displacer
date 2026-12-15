@@ -40,12 +40,28 @@ func (s *lay) trunkOf(h *host, b *Band, end int) *trunk {
 		return t
 	}
 	g := s.gutterOf(h)
-	port := b.Ports[end].At
-	pv := g.portVertex(port, s.solid(h))
-	d, p := g.shortest(map[int]float64{pv: 0}, "trunk|"+k, 0.6*s.o.Wiggle)
-	t := &trunk{port: port, pv: pv, dist: d, prev: p}
+	port := b.Ports[end]
+	pv := g.portVertex(port.At, port.Normal, s.solid(h), s.solidPadded(h))
+	d, p := g.shortest(map[int]float64{pv: 0}, "trunk|"+k, 0.6*s.o.Wiggle, s.crowdOn(h))
+	t := &trunk{port: port.At, pv: pv, dist: d, prev: p}
 	s.trunks[k] = t
 	return t
+}
+
+// crowdOn is the extra cost of each of h's gutters for the containers
+// beside it.
+func (s *lay) crowdOn(h *host) map[edgeKey]float64 {
+	return s.gutterOf(h).crowdEdges(s.occupied[h.ID], crowdOf(s.o))
+}
+
+// solidPadded is every slot's silhouette on a host grown by a margin: a
+// port's straight run keeps that far from tiles where it can.
+func (s *lay) solidPadded(h *host) [][]Point {
+	var out [][]Point
+	for _, a := range spiral(slotCount(h.rings)) {
+		out = append(out, silhouette(h.at.Add(a).Point(), s.o.TileRadius+portPad, s.o.TileLift))
+	}
+	return out
 }
 
 // tileCorner is corner k of a container's tile.
@@ -53,13 +69,33 @@ func (s *lay) tileCorner(c *ContainerShape, k int) Point {
 	return c.Centre.Add(polar(s.o.TileRadius, float64(60*k)))
 }
 
-// leave is a container's road to its host's trunk: from the tile corner
-// nearest the trunk (by road), out to the gutter and along the tree to the
-// port's vertex.
+// leave is a container's road to its host's trunk: from the middle of the
+// lower wall that faces the trunk, straight out to the gutter, and along
+// the tree to the port's vertex.
 func (s *lay) leave(c *ContainerShape, h *host, t *trunk) []Point {
 	g := s.gutterOf(h)
-	best, bc := math.Inf(1), -1
 	cs := g.tileCorners(c.At)
+	next := func(v int) Point {
+		if t.prev[v] >= 0 {
+			return g.point(t.prev[v])
+		}
+		return t.port
+	}
+	w, k, ok := door(cs, t.dist, next, c.At)
+	if !ok {
+		return s.leaveByCorner(c, g, cs, t)
+	}
+	out := []Point{wallMid(c.Centre, s.o.TileRadius, w), gutterMid(c.At, w)}
+	for _, v := range walk(t.prev, cs[k]) {
+		out = append(out, g.point(v))
+	}
+	return out
+}
+
+// leaveByCorner is leave for a tile none of whose lower corners is on the
+// network: from its corner nearest the trunk.
+func (s *lay) leaveByCorner(c *ContainerShape, g *gutters, cs map[int]int, t *trunk) []Point {
+	best, bc := math.Inf(1), -1
 	for k := range 6 {
 		if v, ok := cs[k]; ok && t.dist[v] < best-1e-12 {
 			best, bc = t.dist[v], k
@@ -79,6 +115,7 @@ func (s *lay) leave(c *ContainerShape, h *host, t *trunk) []Point {
 // between two, out to the band's port, along the band in the route's
 // lane, and in from the far port.
 func (s *lay) layRoutes(routes []Route, cs map[string]*ContainerShape, bands map[string]*Band) []RoutePath {
+	s.occupied = occupiedOf(cs)
 	lanes := map[string][]string{}
 	for _, r := range routes {
 		a, b := cs[r.From], cs[r.To]
@@ -131,36 +168,70 @@ func (s *lay) layRoutes(routes []Route, cs map[string]*ContainerShape, bands map
 }
 
 // localRoute runs from tile a to tile b on one host through its gutters,
-// meandering by the route's own seed.
+// meandering by the route's own seed, from the middle of a lower wall of
+// one to the middle of a lower wall of the other.
 func (s *lay) localRoute(a, b *ContainerShape, h *host, seed string) []Point {
 	g := s.gutterOf(h)
-	src := map[int]float64{}
 	ca, cb := g.tileCorners(a.At), g.tileCorners(b.At)
-	for _, v := range ca {
-		src[v] = 0
-	}
-	d, prev := g.shortest(src, "route|"+seed, 0.6*s.o.Wiggle)
-	best, bk := math.Inf(1), -1
-	for k := range 6 {
-		if v, ok := cb[k]; ok && d[v] < best-1e-12 {
-			best, bk = d[v], k
+	src := map[int]float64{}
+	for c := range lowCorners {
+		if v, ok := ca[c]; ok {
+			src[v] = 0
 		}
 	}
-	if bk < 0 {
+	if len(src) == 0 {
+		for _, v := range ca {
+			src[v] = 0
+		}
+	}
+	d, prev := g.shortest(src, "route|"+seed, 0.6*s.o.Wiggle, s.crowdOn(h))
+	next := func(v int) Point {
+		if prev[v] >= 0 {
+			return g.point(prev[v])
+		}
+		return a.Centre
+	}
+	wb, kb, ok := door(cb, d, next, b.At)
+	if !ok {
 		return []Point{a.Centre, b.Centre}
 	}
-	vs := walk(prev, cb[bk])
+	vs := walk(prev, cb[kb])
 	slices.Reverse(vs)
-	ak := 0
-	for k := range 6 {
-		if v, ok := ca[k]; ok && v == vs[0] {
-			ak = k
+	ak := -1
+	for c := range 6 {
+		if v, ok := ca[c]; ok && v == vs[0] {
+			ak = c
 			break
 		}
 	}
-	out := []Point{s.tileCorner(a, ak)}
+	far := gutterMid(b.At, wb)
+	if len(vs) > 1 {
+		far = g.point(vs[1])
+	}
+	var out []Point
+	if ak >= 0 && ak < lowCorners {
+		wa := wallAt(ak, far, a.At)
+		out = []Point{wallMid(a.Centre, s.o.TileRadius, wa), gutterMid(a.At, wa)}
+	} else {
+		out = []Point{s.tileCorner(a, max(ak, 0))}
+	}
 	for _, v := range vs {
 		out = append(out, g.point(v))
 	}
-	return append(out, s.tileCorner(b, bk))
+	return append(out, gutterMid(b.At, wb), wallMid(b.Centre, s.o.TileRadius, wb))
+}
+
+// occupiedOf is each host's occupied slots, in a fixed order.
+func occupiedOf(cs map[string]*ContainerShape) map[string][]Axial {
+	ids := make([]string, 0, len(cs))
+	for id := range cs {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	out := map[string][]Axial{}
+	for _, id := range ids {
+		c := cs[id]
+		out[c.Host] = append(out[c.Host], c.At)
+	}
+	return out
 }
