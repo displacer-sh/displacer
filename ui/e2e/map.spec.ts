@@ -19,7 +19,13 @@ test("a project's map draws its machines and containers", async ({ page }) => {
   await expect(map.locator(".tl.down", { hasText: "hetzner-2" })).toContainText("unreachable");
   expect(await map.locator(".hx").count()).toBeGreaterThan(10);
   await expect(map.locator(".hub")).toBeVisible();
-  expect(await map.locator(".bands .band.k-p2p .hr").count()).toBeGreaterThan(0);
+  // the bands are roads of dots, spaced by their kind
+  const gap = (k: string) =>
+    map
+      .locator(`.bands .band.k-${k} .lk`)
+      .first()
+      .evaluate((e) => getComputedStyle(e).strokeDasharray);
+  expect(await gap("p2p")).not.toEqual(await gap("direct"));
   expect((await map.locator("path.grid").getAttribute("d"))?.length).toBeGreaterThan(1000);
   await expect(map.locator(".mcard.wcard")).toContainText("15 services");
 

@@ -1,5 +1,5 @@
 /* The Map: the worktree column beside a pannable canvas. Territories are the content's
-   tone a step up with a >= 3:1 edge; containers are prisms; bands are hairlines at rest and conduits when open;
+   tone a step up with a >= 3:1 edge; containers are prisms; bands are roads of dots, two rows when open;
    routes take their worktree's colour (--c). Floating cards are the popover surface. Grid dots and prism
    side faces are decorative. Tangerine (--displacer) is the move only: the trail, the traveller, drop targets. */
 :root {
@@ -266,33 +266,33 @@ html.sb-off .map.wt-c:not(.wt-pop) .whead { margin-top: var(--chrome-h); }
 .map.hubdown .hub .sd { stroke: var(--bad); }
 .map.hubdown .hub .hin .hub-cm { color: var(--bad); }
 
-/* ---- bands: a hairline in its kind at rest (solid direct, hole-punched p2p, dashed relayed); open, a conduit -- */
+/* ---- bands: a road of the ground's dots, closer together for a closer link: tight for direct, spaced for p2p,
+   sparse for relayed (the hub covers its middle). Open, two rows of them with the conduit's floor between. ------ */
 .bands path { fill: none; stroke-linejoin: miter; stroke-linecap: butt; }
-.bands .band { transition: opacity .15s ease-out; }
-.bands .lk { stroke: var(--m-band-edge); stroke-width: calc(1.25px * var(--ls, 1)); transition: stroke .15s ease-out, stroke-width .15s ease-out; }
+.bands .band { --step: calc(4px * var(--ls, 1)); transition: opacity .15s ease-out; }
+.bands .k-p2p { --step: calc(9px * var(--ls, 1)); }
+.bands .k-relayed { --step: calc(14px * var(--ls, 1)); }
+.bands .lk { stroke: var(--m-band-edge); stroke-width: calc(3px * var(--ls, 1)); stroke-linecap: round;
+  stroke-dasharray: 0 var(--step); stroke-dashoffset: calc(var(--step) / -2); transition: stroke .15s ease-out; }
 .bands .bf { display: none; stroke: var(--m-band-open); }
-.bands .relay .lk { stroke-dasharray: calc(5px * var(--ls, 1)) calc(4px * var(--ls, 1)); }
-.bands .hr { stroke: var(--m-band-edge); stroke-width: calc(5px * var(--ls, 1)); stroke-linecap: round; stroke-dasharray: 0 calc(26px * var(--ls, 1)); stroke-dashoffset: calc(-13px * var(--ls, 1)); }
-.bands .ho { stroke: var(--page); stroke-width: calc(2.5px * var(--ls, 1)); stroke-linecap: round; stroke-dasharray: 0 calc(26px * var(--ls, 1)); stroke-dashoffset: calc(-13px * var(--ls, 1)); }
-/* open (its machine, a container of it, the band or the hub in focus): two bright hairlines with the lanes inside.
-   Zoomed out it keeps at least 11 px on screen and 3 px edges, so it reads against the resting hairlines. */
-.bands .band.open { --bw: max(20px, calc(11px * var(--ls, 1))); }
-.bands .band.open .lk { stroke-width: var(--bw); stroke: var(--m-band-open-edge); }
+/* open (its machine, a container of it, the band or the hub in focus): the road's dots along both edges with the
+   lanes inside. Each dot is a short dash across the full width; the floor covers all but its two ends. Zoomed out
+   it keeps at least 11 px on screen and 3 px rows, so it reads against the roads at rest. */
+.bands .band.open { --bw: max(20px, calc(11px * var(--ls, 1))); --dot: calc(2.5px * var(--ls, 1)); }
+.bands .band.open .lk { stroke-width: var(--bw); stroke: var(--m-band-open-edge); stroke-linecap: butt;
+  stroke-dasharray: var(--dot) calc(var(--step) - var(--dot)); stroke-dashoffset: 0; }
 .bands .band.open .bf { display: inline; stroke-width: calc(var(--bw) - 6px * var(--ls, 1)); }
-/* open and relayed: the conduit's edges solid and quieter, not dashed (thick dashes read as a zigzag); its chip
-   and the resting hairline say relayed */
-.bands .band.open.relay .lk { stroke-opacity: .6; }
-.bands .band.open .hr { stroke: var(--m-band-open-edge); stroke-width: calc(5.5px * var(--ls, 1)); }
-.bands .band.open .ho { stroke: var(--m-band-open); stroke-width: calc(3.5px * var(--ls, 1)); }
 .bands .band.on .lk { stroke: var(--text); }
 .map.focusing .bands .band:not(.open) { opacity: .3; }
-.bands .band.broken .lk { stroke-dasharray: calc(4px * var(--ls, 1)) calc(4px * var(--ls, 1)); }
+/* broken: the road goes quiet and the alert cuts it near the down end */
+.bands .band.broken .lk { stroke-opacity: .5; }
 .bands .band.broken.open .lk { stroke: var(--m-band-edge); }
 .mlinks path.hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
 .lkchip { position: absolute; z-index: 2; transform: translate(-50%, -50%); height: 17px; padding: 0 6px; display: flex; align-items: center; white-space: nowrap;
   background: var(--page); border: 1px solid var(--chip-edge); border-radius: 9px; font: 11px var(--mono); color: var(--text-secondary); pointer-events: none; }
 .lkchip[hidden], .lkbrk[hidden] { display: none; }
-.lkbrk { position: absolute; z-index: 2; transform: translate(-50%, -50%) scale(var(--ls, 1)); display: flex; color: var(--bad); pointer-events: none; }
+.lkbrk { position: absolute; z-index: 2; transform: translate(-50%, -50%) scale(var(--ls, 1)); display: flex; padding: 3px; border-radius: 50%;
+  background: var(--page); color: var(--bad); pointer-events: none; }
 .lkbrk .i { width: 14px; height: 14px; }
 
 /* ---- routes: the worktree's colour; quiet until something is in focus; the pulse brightens a run ------------ */

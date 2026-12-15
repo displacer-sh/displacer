@@ -170,10 +170,10 @@ export function drawHub(S: Scene): void {
 const KW: Record<string, string> = { direct: "direct", p2p: "p2p", relayed: "relayed" };
 
 /**
- * drawBands draws a band for each pair of linked machines: a hairline in its
- * kind at rest (solid for direct, a ring every 26 px for p2p, dashed for
- * relayed) and a conduit with the routes in their lanes when open. A broken
- * band's break marker sits on the down end's half.
+ * drawBands draws a band for each pair of linked machines: a road of dots at
+ * rest, spaced by its kind in the CSS (tight for direct, wider for p2p,
+ * sparse for relayed), and a conduit edged in dots with the routes in their
+ * lanes when open. A broken band's break marker sits on the down end's half.
  */
 export function drawBands(S: Scene): void {
   const d = S.D!;
@@ -188,10 +188,6 @@ export function drawBands(S: Scene): void {
     const g = svgEl(e.bands, "g", { class: "band" + (relay ? " relay" : "") + " k-" + b.kind });
     svgEl(g, "path", { d: dd, class: "lk" });
     svgEl(g, "path", { d: dd, class: "bf" });
-    if (b.kind === "p2p") {
-      svgEl(g, "path", { d: dd, class: "hr" });
-      svgEl(g, "path", { d: dd, class: "ho" });
-    }
     const broken = S.hostDown(b.a) || S.hostDown(b.b) || (relay && !!d.hub && !d.hub.up);
     g.classList.toggle("broken", broken);
     const lat = b.latencyMs ?? 0;
