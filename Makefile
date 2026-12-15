@@ -17,7 +17,14 @@ LDFLAGS    := -ldflags "$(LDVARS)"
 # What `make release` builds, and where. RELEASE_SRC is the module whose
 # ./cmd/displacer a release ships and the app carries: this one, unless a
 # build that adds to the open core names its own.
+# MAC=0 releases Linux alone: no Mac binaries, app, appcast or Homebrew
+# formula, so nothing waits on Apple's notary service.
+MAC               ?= 1
+ifeq ($(MAC),0)
+RELEASE_PLATFORMS := linux-amd64 linux-arm64
+else
 RELEASE_PLATFORMS := darwin-amd64 darwin-arm64 linux-amd64 linux-arm64
+endif
 RELEASE_SRC       ?= .
 DIST              := dist/$(VERSION)
 NFPM              := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
@@ -51,9 +58,11 @@ build-linux: ## the same for Linux servers (arm64 and amd64), static
 
 # The release key stays offline: this target only reads it, and minisign
 # asks for its password. It never makes a key.
-release: ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published (default: its GitHub release), SIGN_IDENTITY and NOTARY_PROFILE for the Mac)
+release: ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published (default: its GitHub release), SIGN_IDENTITY and NOTARY_PROFILE for the Mac, MAC=0 for Linux alone)
 	@test -n "$(RELEASE_KEY)" || { echo "set RELEASE_KEY to the minisign secret key's path"; exit 1; }
+ifneq ($(MAC),0)
 	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE: the Mac binaries are signed and notarized (macos/README.md)"; exit 1; }
+endif
 	@test -n "$(RELEASE_URL)" || { echo "set RELEASE_URL to where dist/VERSION is published (the app's feed names its download there)"; exit 1; }
 	@test -n "$(RELEASE_KEYS)" || { echo "no public key in deploy/release/*.pub: agents built now could verify nothing"; exit 1; }
 	@case "$(VERSION)" in *dirty*) echo "$(VERSION): commit first"; exit 1;; esac
@@ -64,17 +73,21 @@ release: ## every platform's binary, the Mac app, a manifest and its minisign si
 		(cd $(RELEASE_SRC) && GOOS=$${p%-*} GOARCH=$${p#*-} CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDVARS)" \
 			-o $(CURDIR)/$(DIST)/displacer-$(VERSION)-$$p ./cmd/displacer) || exit 1; \
 	done
+ifneq ($(MAC),0)
 	SIGN_IDENTITY="$(SIGN_IDENTITY)" macos/sign.sh $(DIST)/displacer-$(VERSION)-darwin-*
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" macos/notarize.sh $(DIST)/displacer-$(VERSION)-darwin-*
 	$(MAKE) app-dist
 	cp bin/Displacer.zip $(DIST)/Displacer-$(VERSION).zip
 	$(SPARKLE_BIN)/generate_appcast --download-url-prefix "$(RELEASE_URL)/" $(DIST)
-	go run ./cmd/release manifest -version $(VERSION) -out $(DIST)/manifest.json -notes releases -appcast appcast.xml \
+endif
+	go run ./cmd/release manifest -version $(VERSION) -out $(DIST)/manifest.json -notes releases $(if $(filter 0,$(MAC)),,-appcast appcast.xml) \
 		$(foreach p,$(RELEASE_PLATFORMS),$(p)=$(DIST)/displacer-$(VERSION)-$(p))
 	$(MINISIGN) -S -s "$(RELEASE_KEY)" -t "displacer $(VERSION)" -x $(DIST)/manifest.json.minisig -m $(DIST)/manifest.json
 	go run ./cmd/release verify -keys "$(RELEASE_KEYS)" $(DIST)/manifest.json
 	$(MAKE) packages
+ifneq ($(MAC),0)
 	go run ./cmd/release brew -version $(VERSION) -url "$(RELEASE_URL)" -dist $(DIST) -out $(DIST)/homebrew
+endif
 
 # Linux packages of the release's binaries: a .deb and an .rpm for each
 # architecture, with the agent's and hub's systemd units (deploy/linux/package).

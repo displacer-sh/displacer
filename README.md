@@ -1,8 +1,11 @@
-<h1 align="center">Displacer</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-header-dark.png">
+  <img alt="displacer: any machine behind localhost" src=".github/assets/readme-header-light.png">
+</picture>
 
-<p align="center">Shift your Docker Compose services between machines. Their addresses stay put.</p>
+# displacer
 
----
+Shift your Docker Compose services between machines. Their addresses stay put.
 
 Displacer runs your Compose project on your laptop, on servers you share or on
 any mix of them. Shift a running service to another machine and its name and
@@ -32,7 +35,18 @@ It's for development environments, not production.
 
 ## Install
 
-Build from source. You need Go 1.27 or newer, `git`, `make` and Docker.
+On Linux, laptops and servers alike:
+
+```bash
+curl -fsSL https://displacer.sh/install.sh | sh
+```
+
+It downloads the latest [release](https://github.com/displacer-sh/displacer/releases)
+for your machine, checks it against the release's signed manifest and puts
+`displacer` in `~/.local/bin` (`/usr/local/bin` as root). The release builds
+for macOS, the Mac app, a Homebrew tap and an apt repository are coming.
+
+To build from source, you need Go 1.27 or newer, `git`, `make` and Docker:
 
 ```bash
 git clone https://github.com/displacer-sh/displacer
@@ -47,8 +61,7 @@ server, `make build-linux` builds `bin/displacer-linux-amd64` and
 
 A build from source is the open core: everything one person needs, with a
 team of one. Joining a team of two or more people (`invite`, `join`,
-`people`) comes with the release builds. Signed releases, a Homebrew tap and
-an apt repository are coming.
+`people`) comes with the release builds.
 
 ## Quick start
 
@@ -86,8 +99,8 @@ displacer ps --all
 The URL didn't change. Clean up with `displacer down` and `displacer daemon
 stop`, then stop the agent with Ctrl-C.
 
-With a real server, copy the Linux binary over, run `displacer agent` there
-and add it from your laptop:
+With a real server, install displacer there, run `displacer agent` and add it
+from your laptop:
 
 ```bash
 displacer machine add devbox devbox.local:7443 <code>   # check the six words match
@@ -110,7 +123,7 @@ The user docs are at [displacer.sh/docs](https://displacer.sh/docs/):
 
 ## Status
 
-Early. It builds from source and changes fast. Your laptop and your servers can
+Early: 0.1 is the first release, and it changes fast. Your laptop and your servers can
 run different releases: each machine shows its version, and anything a
 server's version can't do yet is turned off for it.
 
