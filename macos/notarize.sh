@@ -7,6 +7,8 @@
 # NOTARY_PROFILE names credentials saved in the keychain once with
 # `xcrun notarytool store-credentials` (see macos/README.md). Each PATH must
 # be signed with a Developer ID (macos/sign.sh with SIGN_IDENTITY).
+# NOTARY_TIMEOUT is how long to wait for each answer (default 30m): a new
+# team's first submissions can take hours.
 #
 # An app gets its ticket stapled, so it opens without a network check, and
 # is zipped next to itself as Displacer.zip for the cask. A bare binary
@@ -28,7 +30,7 @@ for p in "$@"; do
 	zip="$work/$name.zip"
 	ditto -c -k --keepParent "$p" "$zip"
 	echo "notarizing $name"
-	xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait --timeout 30m >"$work/out" 2>&1 || {
+	xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait --timeout "${NOTARY_TIMEOUT:-30m}" >"$work/out" 2>&1 || {
 		cat "$work/out" >&2
 		exit 1
 	}
