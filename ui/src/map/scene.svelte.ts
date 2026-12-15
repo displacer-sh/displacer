@@ -12,7 +12,7 @@ import type { HostShape } from "../api/gen/maplayout";
 import type { Field, Spark } from "./field";
 import type { Glide, XY } from "./geom";
 import { inPoly } from "./geom";
-import type { Laid } from "./roads";
+import type { Laid } from "../../../shared/roads.js";
 
 /** Slot is a place on a machine a container can stand, in axial cells and map px. */
 export interface Slot {

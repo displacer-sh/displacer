@@ -3,7 +3,7 @@ import type { MapView, MapWorktree } from "../api/gen/daemon";
 import { FLASH_MS, dot, fieldOf, fnv, ground, landing, sparkAt } from "./field";
 import { base, count, downFor, elsewhere, landings, movingTo, placed, second, shown, synced } from "./format";
 import { PXU, W, along, cxy, dpath, glide, hexpts, inPoly, pairOf, px, type XY } from "./geom";
-import { hash01, offsetPath } from "./roads";
+import { hash01, offsetPath } from "../../../shared/roads.js";
 
 const wt = (over: Partial<MapWorktree>): MapWorktree => ({
   key: "feat-x",

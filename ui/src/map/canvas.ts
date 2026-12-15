@@ -18,7 +18,7 @@ import { px } from "./geom";
 import { drawLines, pulse, tickSwaps } from "./lines";
 import { drawTrail, externalMoves, saw, startMove, tick, type MoveOpts } from "./move";
 import { listen } from "./pointer";
-import { roads } from "./roads";
+import { roads } from "../../../shared/roads.js";
 import { Scene, slotKey, type Els } from "./scene.svelte";
 import { fitView, measure, refit, zoomAt, zoomBy } from "./view";
 
