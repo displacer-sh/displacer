@@ -21,6 +21,10 @@ RELEASE_PLATFORMS := darwin-amd64 darwin-arm64 linux-amd64 linux-arm64
 RELEASE_SRC       ?= .
 DIST              := dist/$(VERSION)
 NFPM              := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+# Where a release's files are published: its GitHub release, tagged vVERSION.
+# Agents follow releases/latest/download/manifest.json, which GitHub sends
+# to the newest one.
+RELEASE_URL       ?= https://github.com/displacer-sh/displacer/releases/download/v$(VERSION)
 MINISIGN          := go run aead.dev/minisign/cmd/minisign
 # Sparkle's public EdDSA key, which the app checks updates against
 # (macos/README.md), and its tools, which SwiftPM fetches with the package.
@@ -47,7 +51,7 @@ build-linux: ## the same for Linux servers (arm64 and amd64), static
 
 # The release key stays offline: this target only reads it, and minisign
 # asks for its password. It never makes a key.
-release: ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published, SIGN_IDENTITY and NOTARY_PROFILE for the Mac)
+release: ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published (default: its GitHub release), SIGN_IDENTITY and NOTARY_PROFILE for the Mac)
 	@test -n "$(RELEASE_KEY)" || { echo "set RELEASE_KEY to the minisign secret key's path"; exit 1; }
 	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE: the Mac binaries are signed and notarized (macos/README.md)"; exit 1; }
 	@test -n "$(RELEASE_URL)" || { echo "set RELEASE_URL to where dist/VERSION is published (the app's feed names its download there)"; exit 1; }
