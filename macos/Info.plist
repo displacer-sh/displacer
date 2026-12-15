@@ -9,7 +9,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>Displacer</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.displacer.menu</string>
+	<string>io.displacer.app</string>
 	<key>CFBundleExecutable</key>
 	<string>Displacer</string>
 	<key>CFBundlePackageType</key>
