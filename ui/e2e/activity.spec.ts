@@ -20,6 +20,15 @@ test("every project's activity groups sessions and opens the failed one", async 
   await expect(list.locator(".pj", { hasText: "atlas" }).first()).toBeVisible();
   expect(Object.keys((await looked).postDataJSON().looked)).toEqual([""]);
 
+  // sessions that changed nothing wait behind a line that shows them
+  const shown = await list.getByTestId("session").count();
+  const quiet = page.getByTestId("quiet");
+  await expect(quiet).toContainText("changed nothing");
+  await quiet.getByRole("button", { name: "Show them" }).click();
+  await expect.poll(() => list.getByTestId("session").count()).toBeGreaterThan(shown);
+  await quiet.getByRole("button", { name: "Hide them" }).click();
+  await expect(list.getByTestId("session")).toHaveCount(shown);
+
   // the newest failure opens beside the list, with its calls
   const failed = list.locator('[data-testid="session"][aria-selected="true"]');
   await expect(failed).toContainText("feat/billing");

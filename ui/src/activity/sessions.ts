@@ -182,6 +182,15 @@ function idOf(inst: string, t: number, seen: Map<string, number>): string {
   return n === 1 ? id : `${id}#${n}`;
 }
 
+/**
+ * quiet says a session did nothing to show: it's over, changed no service,
+ * made no calls and didn't fail. An agent that connected and left is one,
+ * and so is a project starting again when the daemon restarts.
+ */
+export function quiet(s: Session): boolean {
+  return !s.open && !s.changes.length && !s.calls.length && !s.fail && s.outcome !== "failed";
+}
+
 /** attachNow gives the instance's newest session the agent attached to it now, if the events lost its connect. */
 function attachNow(ss: Session[], inst: string, agents: CodingAgent[]): void {
   const last = ss[ss.length - 1];

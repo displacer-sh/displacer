@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "../api/gen/controller";
 import type { CodingAgent, ProjectInfo } from "../api/gen/daemon";
-import { sessionsOf } from "./sessions";
+import { quiet, sessionsOf } from "./sessions";
 import { callsOf, isFold } from "./view";
 
 const t0 = Date.parse("2026-12-12T13:00:00Z");
@@ -174,6 +174,20 @@ describe("sessionsOf", () => {
     const ss = sessionsOf([connect(0, "a"), connect(0, "b"), connect(0, "c")], [], projects, ms(5));
     expect(ss).toHaveLength(3);
     expect(new Set(ss.map((s) => s.id)).size).toBe(3);
+  });
+
+  it("calls a session quiet when it's over and did nothing", () => {
+    const left = sessionsOf([connect(0), disconnect(2)], [], projects, ms(60));
+    const open = sessionsOf([connect(0)], [], projects, ms(5));
+    const built = sessionsOf(
+      [connect(0), at(1, "shop.feat", { kind: "build", outcome: "started", service: "api" }), disconnect(2)],
+      [],
+      projects,
+      ms(60),
+    );
+    expect(left.map(quiet)).toEqual([true]);
+    expect(open.map(quiet)).toEqual([false]);
+    expect(built.map(quiet)).toEqual([false]);
   });
 
   it("puts an agent's calls in its session, in any order given", () => {

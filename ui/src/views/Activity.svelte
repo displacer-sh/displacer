@@ -34,7 +34,7 @@
   import { agentHTML, emptyAgents } from "../activity/marks";
   import { itemOf, type Fleet } from "../activity/model";
   import Panel from "../activity/Panel.svelte";
-  import { sessionsOf } from "../activity/sessions";
+  import { quiet, sessionsOf } from "../activity/sessions";
   import { dayShort, hm, MIN } from "../activity/view";
   import { icon } from "../icons/icons";
   import type { Place } from "../shell/views";
@@ -81,10 +81,15 @@
     ),
   );
   const items = $derived(sessions.map((s) => itemOf(s, view, now)));
-  const filtered = $derived(items.filter((it) => matchTokens(it, tokens) && matchText(it, text)));
+  let showQuiet = $state(false);
+  const matched = $derived(items.filter((it) => matchTokens(it, tokens) && matchText(it, text)));
+  const filtered = $derived(showQuiet ? matched : matched.filter((it) => !quiet(it.s)));
   const start = $derived(rangeStart(preset, now, hist.look));
   const range = $derived<[number, number]>(brush ?? [start, now]);
   const visible = $derived(filtered.filter((it) => inRange(it, range[0], range[1])));
+  const quietN = $derived(
+    showQuiet ? 0 : matched.filter((it) => quiet(it.s) && inRange(it, range[0], range[1])).length,
+  );
   const selected = $derived(items.find((it) => it.id === sel));
   const lookOffered = $derived(!!hist.look && hist.look > now - 180 * MIN);
   const day = (t: number) => (new Date(t).toDateString() === new Date(now).toDateString() ? "" : dayShort(t) + " ");
@@ -116,7 +121,9 @@
       const first = items[0];
       if (first && first.s.t1 < now - presets["24h"].back) preset = "7d";
       const want = decodeURIComponent(location.hash.slice(1));
-      if (want && items.some((it) => it.id === want)) sel = want;
+      const wanted = items.find((it) => it.id === want);
+      if (wanted && quiet(wanted.s)) showQuiet = true;
+      if (wanted) sel = want;
       else if (side) sel = items.find((it) => it.out === "failed" && it.s.t0 >= start)?.id ?? null;
     });
   });
@@ -299,7 +306,22 @@
         loading={hist.loading}
         onolder={() => hist.older()}
       />
-      {#if !visible.length && items.length}
+      {#if quietN || showQuiet}
+        <div class="av-quiet" data-testid="quiet">
+          {#if showQuiet}
+            <span class="secondary">Showing sessions that changed nothing.</span>
+          {:else}
+            <span class="secondary">
+              {quietN}
+              {quietN === 1 ? "session" : "sessions"} changed nothing: an agent connecting or a project starting again.
+            </span>
+          {/if}
+          <button class="btn sm" type="button" onclick={() => (showQuiet = !showQuiet)}>
+            {showQuiet ? "Hide them" : "Show them"}
+          </button>
+        </div>
+      {/if}
+      {#if !visible.length && !quietN && items.length}
         <div class="av-none on">
           <b>No sessions</b><button class="btn sm" type="button" onclick={clear}>Clear filters</button>
         </div>
