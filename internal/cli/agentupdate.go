@@ -69,8 +69,8 @@ itself after installing.
 	return cmd
 }
 
-// runAgentUpdate checks the channel at url and, unless check is set or the
-// agent runs in Kubernetes, installs the newer release in place of this
+// runAgentUpdate checks the channel at url and, unless check is set or
+// something else updates this agent (holdReason), installs the newer release in place of this
 // binary. When the channel's release was verified and then refused, it
 // prints why and fails with errSilent.
 func runAgentUpdate(ctx context.Context, e *env, stateDir, url string, check bool) error {
@@ -93,12 +93,12 @@ func runAgentUpdate(ctx context.Context, e *env, stateDir, url string, check boo
 		}
 		return err
 	}
-	kube := e.cfg.Agent.Engine == "kubernetes"
-	if check || kube {
+	hold := holdReason(e)
+	if check || hold != "" {
 		fmt.Printf("This is %s. The channel offers %s (protocol %d, issued %s), signed by a trusted key.\n",
 			version.Version, p.Manifest.Version, p.Manifest.Proto, p.Manifest.Issued.Format(time.DateOnly))
-		if kube {
-			fmt.Println("This agent runs in Kubernetes, so it doesn't replace itself: update its image.")
+		if hold != "" {
+			fmt.Printf("This agent doesn't replace itself: %s.\n", hold)
 			return nil
 		}
 		fmt.Printf("It would download %s, check its sha256 %s, and replace this binary.\n", p.URL, p.Artifact.SHA256)
@@ -109,6 +109,19 @@ func runAgentUpdate(ctx context.Context, e *env, stateDir, url string, check boo
 	}
 	fmt.Printf("Installed %s. Restart the agent to run it: sudo systemctl restart displacer-agent\n", p.Manifest.Version)
 	return nil
+}
+
+// holdReason is why this agent leaves its updates to something else, or
+// empty when it replaces itself: in Kubernetes its image is what gets
+// deployed, and a binary a package manager installed is that manager's.
+func holdReason(e *env) string {
+	if e.cfg.Agent.Engine == "kubernetes" {
+		return "it runs in Kubernetes, where its image is what gets deployed, so update its image"
+	}
+	if m := selfupdate.ManagedBy(""); m != "" {
+		return m + " installed it, so update it with " + selfupdate.UpgradeHint(m)
+	}
+	return ""
 }
 
 // agentUpdater is the agent's Updater for the channel at url.
@@ -133,8 +146,9 @@ func startAgentUpdates(ctx context.Context, e *env, stateDir string, wg *sync.Wa
 	if e.cfg.Update.URL == "" {
 		return nil
 	}
-	install := e.cfg.Agent.Engine != "kubernetes"
-	up := &agentUpdates{install: install, restart: restart, log: e.log}
+	hold := holdReason(e)
+	install := hold == ""
+	up := &agentUpdates{hold: hold, restart: restart, log: e.log}
 	u, err := agentUpdater(e, stateDir, e.cfg.Update.URL)
 	if err != nil {
 		e.log.Error("update: off", "err", err)
@@ -143,7 +157,7 @@ func startAgentUpdates(ctx context.Context, e *env, stateDir string, wg *sync.Wa
 	}
 	up.u = u
 	if !install {
-		e.log.Info("update: this agent runs in Kubernetes, where its image is the unit; it reports new releases and never replaces itself")
+		e.log.Info("update: this agent reports new releases and never replaces itself", "why", hold)
 	}
 	now := make(chan struct{}, 1)
 	sig := make(chan os.Signal, 1)

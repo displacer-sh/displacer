@@ -17,7 +17,7 @@ import (
 type agentUpdates struct {
 	u       *selfupdate.Updater // nil when broken
 	broken  error               // why a channel that is set can't work
-	install bool                // false in Kubernetes, where the image is the unit
+	hold    string              // why something else updates this agent (holdReason); empty when it replaces itself
 	restart func()
 	log     *slog.Logger
 }
@@ -44,15 +44,15 @@ func (a *agentUpdates) now(ctx context.Context, p wire.UpdateParams, minBuild st
 	}
 	a.log.Info("update: asked for", "version", p.Version, "allow_downgrade", p.AllowDowngrade, "check", p.Check, "min_build", minBuild)
 	ask := release.Ask{Version: p.Version, AllowDowngrade: p.AllowDowngrade, MinBuild: minBuild}
-	plan, err := a.u.Now(ctx, ask, p.Check || !a.install)
+	plan, err := a.u.Now(ctx, ask, p.Check || a.hold != "")
 	res, err := updateResult(plan, err)
 	switch {
 	case err != nil:
 		a.log.Warn("update: asked for, and failed", "err", err)
 		return res, nil, err
-	case res.Outcome == wire.UpdateAvailable && !a.install && !p.Check:
+	case res.Outcome == wire.UpdateAvailable && a.hold != "" && !p.Check:
 		res.Outcome = wire.UpdateRefused
-		res.Reason = "this agent runs in Kubernetes, where its image is what gets deployed: update its image to " + res.Offered
+		res.Reason = "this agent doesn't replace itself: " + a.hold + " (to " + res.Offered + ")"
 	case res.Outcome == wire.UpdateAvailable && !p.Check:
 		res.Outcome = wire.UpdateInstalling
 		to := res.Offered

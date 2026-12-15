@@ -52,7 +52,7 @@ func (u *Updater) Once(ctx context.Context, install bool) (string, bool) {
 	case err != nil:
 		u.log.Warn("update: not updating", "err", err)
 	case !install:
-		u.log.Info("update: a newer release is available; this agent doesn't replace itself (update its image)",
+		u.log.Info("update: a newer release is available; this agent doesn't replace itself",
 			"version", u.o.Version, "available", p.Manifest.Version)
 	default:
 		if err := u.Apply(ctx, p); err != nil {
