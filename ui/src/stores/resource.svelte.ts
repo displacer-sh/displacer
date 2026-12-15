@@ -34,14 +34,24 @@ export class Resource<T> {
     private readonly when: (m: StreamMessage) => boolean = onChange,
   ) {}
 
-  /** start reads now and on the messages it cares about, until the answer is called. */
+  /**
+   * start reads now, on the messages it cares about, and when the page comes
+   * back into sight (the Mac app loads it before its window opens, and keeps
+   * it while the window is closed, with no messages), until the answer is
+   * called.
+   */
   start(): () => void {
     void this.read();
     const stop = listen((m) => {
       if (this.when(m)) this.soon();
     });
+    const shown = () => {
+      if (document.visibilityState === "visible") this.soon();
+    };
+    document.addEventListener("visibilitychange", shown);
     return () => {
       stop();
+      document.removeEventListener("visibilitychange", shown);
       clearTimeout(this.due);
     };
   }

@@ -231,3 +231,18 @@ svg.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .toast ul { margin: 4px 0 0 16px; color: var(--text-secondary); }
 .ag .agmark { display: contents; }
 .ag .agmark svg { width: 13px; height: 13px; }
+
+/* A skeleton: where content will be before the daemon answers. Quiet bars in the track's tone, and a slow
+   breath once the wait passes a moment, so a page that fills at once never flickers. */
+.sk { display: block; height: 10px; border-radius: 3px; background: var(--track); }
+.skel .tile { gap: 8px; padding-top: 15px; }
+.skel .tile .sk-l { width: 46%; }
+.skel .tile .sk-n { width: 30%; height: 22px; border-radius: 4px; }
+.skel .tile .sk-c { width: 58%; height: 8px; }
+.skel .sk-row { --cols: minmax(0, 1fr); pointer-events: none; }
+.skel .sk-row .sk { width: 62%; }
+.skel .sk-row:nth-child(2n) .sk { width: 44%; }
+@media (prefers-reduced-motion: no-preference) {
+  .skel .sk { animation: sk-breathe 1.6s ease-in-out .4s infinite; }
+}
+@keyframes sk-breathe { 50% { opacity: .55; } }

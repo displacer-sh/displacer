@@ -16,8 +16,9 @@ import WebKit
 /// ``TrafficLights`` centres the window buttons in it. The page draws under
 /// the bar, and the row's empty part drags the window (``DragWebView``).
 ///
-/// At launch only the menu bar item shows. `open Displacer.app --args
-/// --open-window` shows the window too.
+/// At launch only the menu bar item shows, and the UI loads out of sight
+/// (``WebController/preload()``) so the window opens on a drawn page.
+/// `open Displacer.app --args --open-window` shows the window too.
 ///
 /// Debug builds check for the shot harness (``Shots``) and the panel check
 /// (``PanelCycle``) before the model starts, so neither touches a daemon.
@@ -44,6 +45,7 @@ struct DisplacerApp: App {
         if PanelCycle.asked { PanelCycle.run(model: model, reach: reach, panel: panel); return }
         #endif
         model.start()
+        web.preload()
     }
 
     var body: some Scene {

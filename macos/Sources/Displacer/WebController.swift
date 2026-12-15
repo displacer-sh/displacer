@@ -13,6 +13,12 @@ import WebKit
 /// through the "displacerApp" bridge. The web view draws no background, so
 /// there's no white flash in dark mode. The UI routes inside the page, which
 /// fires no `didFinish`, so the page's title is followed as it changes.
+///
+/// The page loads at launch (``preload()``), with the window still closed,
+/// so opening the window shows a page already drawn rather than waiting for
+/// WebKit to start and the UI to load. If WebKit ends the page's process
+/// while the window is closed, the page loads again at once, so it's ready
+/// the next time too. DISPLACER_APP_DEBUG=1 logs how long each load takes.
 @MainActor @Observable
 final class WebController: NSObject {
     /// Nothing of the page's is written to disk.
@@ -31,6 +37,9 @@ final class WebController: NSObject {
 
     @ObservationIgnored private let events: AppEvents
     @ObservationIgnored private var titleWatch: NSKeyValueObservation?
+    /// When the load now under way started, for the debug log.
+    @ObservationIgnored private var loadStarted: Date?
+    private static let debug = ProcessInfo.processInfo.environment["DISPLACER_APP_DEBUG"] == "1"
 
     /// The window is in full screen. The page then drops the gap it keeps
     /// for the window buttons, which full screen hides (the `fullscreen`
@@ -100,7 +109,25 @@ final class WebController: NSObject {
         let path = path ?? (webView.url == nil ? "/" : currentPath)
         problem = nil
         events.start(webView)
-        if let u = URL(string: path, relativeTo: AppScheme.root) { webView.load(URLRequest(url: u)) }
+        load(path)
+    }
+
+    /// Loads the UI with the window closed, so it's drawn by the time the
+    /// window opens. It hands the page no events until the window opens.
+    func preload() {
+        if webView.url == nil { load("/") }
+    }
+
+    private func load(_ path: String) {
+        guard let u = URL(string: path, relativeTo: AppScheme.root) else { return }
+        loadStarted = Date()
+        log("loading \(path)")
+        webView.load(URLRequest(url: u))
+    }
+
+    private func log(_ s: String) {
+        guard Self.debug else { return }
+        FileHandle.standardError.write(Data("displacer app: \(s)\n".utf8))
     }
 
     /// The window opened again: shows the UI if it never loaded, else picks
@@ -156,7 +183,19 @@ extension WebController: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if let t = loadStarted {
+            log("page loaded in \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+            loadStarted = nil
+        }
         if let u = webView.url, isInternal(u) { model.webReady() }
+    }
+
+    /// WebKit ended the page's process, as it may for a page out of sight:
+    /// the page loads again now, where it was, rather than when the window
+    /// next opens.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        log("web content process ended; loading again")
+        load(webView.url.map { _ in currentPath } ?? "/")
     }
 
     /// Shows why the UI didn't load. A cancelled load, or WebKit's 102

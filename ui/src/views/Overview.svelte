@@ -12,6 +12,7 @@
   import { cells } from "../overview/format";
   import Hex from "../overview/Hex.svelte";
   import NoProject from "../overview/NoProject.svelte";
+  import Skeleton from "../overview/Skeleton.svelte";
   import { overview } from "../overview/overview";
   import Tile from "../overview/Tile.svelte";
   import { pins } from "../shell/pins.svelte";
@@ -41,7 +42,7 @@
 
 <header class="band"><h1>Overview</h1></header>
 {#if !d}
-  {#if error}<p class="card-empty" data-testid="error">{error}</p>{/if}
+  {#if error}<p class="card-empty" data-testid="error">{error}</p>{:else}<Skeleton />{/if}
 {:else if d.none}
   <NoProject />
 {:else}

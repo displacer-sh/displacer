@@ -101,3 +101,22 @@ test("no project: the empty state", async ({ page }) => {
   await expect(page.getByText("Run displacer up in a folder with a compose file.")).toBeVisible();
   expect(seen).toEqual([]);
 });
+
+test("before the daemon answers: the page's shape, then its content", async ({ page }) => {
+  const seen = errors(page);
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route("**/app/v1/statuses", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(world("default"));
+  const skeleton = page.getByTestId("overview-skeleton");
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton.locator(".tile")).toHaveCount(4);
+  await expect(skeleton.locator(".ov-work h2")).toHaveText("Working now");
+  answer();
+  await expect(page.getByTestId("tiles").locator(".tile")).toHaveCount(4);
+  await expect(skeleton).toHaveCount(0);
+  expect(seen).toEqual([]);
+});
