@@ -48,7 +48,7 @@ export interface Failure {
 
 /** Session is one stretch of work in one instance. */
 export interface Session {
-  /** ID is stable: the instance and its first event's time. */
+  /** ID is stable and unique: the instance and its first event's time. */
   id: string;
   /** The instance ID, like shop or shop.feat-billing. */
   inst: string;
@@ -126,9 +126,10 @@ function cut(inst: string, es: Event[]): Session[] {
   const out: Session[] = [];
   let cur: Session | null = null;
   let held = false;
+  const ids = new Map<string, number>();
   const start = (e: Event): Session => {
     const s: Session = {
-      id: `${inst}@${new Date(at(e)).toISOString()}`,
+      id: idOf(inst, at(e), ids),
       inst,
       project: "",
       branch: "",
@@ -167,6 +168,18 @@ function cut(inst: string, es: Event[]): Session[] {
   }
   if (cur && held) cur.open = true;
   return out;
+}
+
+/**
+ * idOf is a session's ID: its instance and its first event's time. Agents
+ * that connect in the same millisecond, as they all do when the daemon
+ * restarts, start sessions at one time, so a later one takes "#2", "#3".
+ */
+function idOf(inst: string, t: number, seen: Map<string, number>): string {
+  const id = `${inst}@${new Date(t).toISOString()}`;
+  const n = (seen.get(id) ?? 0) + 1;
+  seen.set(id, n);
+  return n === 1 ? id : `${id}#${n}`;
 }
 
 /** attachNow gives the instance's newest session the agent attached to it now, if the events lost its connect. */

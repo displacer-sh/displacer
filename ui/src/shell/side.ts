@@ -35,7 +35,7 @@ export interface SideProject {
   live: boolean;
   bad: boolean;
   pinned: boolean;
-  /** It shows its Activity and Map rows. */
+  /** It shows its Activity and Map rows: one of its pages is open. */
   open: boolean;
   activityOn: boolean;
   mapOn: boolean;
@@ -162,7 +162,8 @@ export function side(x: SideInput): Side {
   const placeProject = place.project ? projectOf(place.project) : "";
   for (const [name, ids] of groups) {
     d.all++;
-    const open = placeProject === name && (place.view === "activity" || place.view === "map");
+    const open =
+      placeProject === name && (place.view === "project" || place.view === "activity" || place.view === "map");
     const p: SideProject = {
       name,
       id: ids[0] ?? name,

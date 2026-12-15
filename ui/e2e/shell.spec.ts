@@ -70,6 +70,7 @@ test("the keyboard goes places, and back and forward follow", async ({ page }) =
 
 test("a project opens with its Activity and Map, and ⌘⇧M goes to its map", async ({ page }) => {
   await page.goto("/p/shop");
+  await expect(sidebar(page).getByRole("link", { name: /Map/ })).toBeVisible();
   await page.keyboard.press(`Meta+Shift+M`);
   await expect(page).toHaveURL(/\/p\/shop\/map$/);
   await expect(sidebar(page).getByRole("link", { name: /Map/ })).toHaveAttribute("aria-current", "page");

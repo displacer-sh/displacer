@@ -170,6 +170,12 @@ describe("sessionsOf", () => {
     expect(ss[0]!.changes.map((c) => [c.from, c.to])).toEqual([["devbox", "pg"]]);
   });
 
+  it("gives agents that connect in the same millisecond sessions of their own IDs", () => {
+    const ss = sessionsOf([connect(0, "a"), connect(0, "b"), connect(0, "c")], [], projects, ms(5));
+    expect(ss).toHaveLength(3);
+    expect(new Set(ss.map((s) => s.id)).size).toBe(3);
+  });
+
   it("puts an agent's calls in its session, in any order given", () => {
     const call = (min: number, tool: string, error = "") =>
       at(min, "shop.feat", { kind: "call", agent: "claude-code", call: { agent: "claude-code", tool, ms: 10, error } });

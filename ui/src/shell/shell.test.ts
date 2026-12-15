@@ -76,6 +76,11 @@ describe("side", () => {
     expect(d.all).toBe(3);
   });
 
+  it("opens a project's Activity and Map on its own page", () => {
+    const on = side({ place: place("/p/api"), info, pins: ["api"] });
+    expect(on.pinned[0]).toMatchObject({ name: "api", open: true, activityOn: false, mapOn: false });
+  });
+
   it("calls a team of one Personal", () => {
     const one = side({ place: place("/"), info, team: { name: "personal", people: 1 } as never });
     expect(one.team.personal).toBe(true);
