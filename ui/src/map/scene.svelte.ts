@@ -126,6 +126,8 @@ export interface Move {
   trav: HTMLElement;
   failAt?: number;
   xf?: number;
+  /** aiAt is how far along the glide the last afterimage was left. */
+  aiAt?: number;
 }
 
 /** Drag is a container being dragged: its lifted copy and the slot it would land in. */

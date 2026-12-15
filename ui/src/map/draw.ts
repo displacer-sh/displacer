@@ -96,7 +96,7 @@ export function drawTiles(S: Scene): void {
     el.setAttribute("role", "button");
     el.setAttribute("aria-label", `${c.service}${c.port ? " " + c.port : ""}, ${S.hostName(c.host)}`);
     el.innerHTML =
-      prism(S.HR, S.LIFT, 24) +
+      prism(S.HR, S.LIFT, 24, "top", true) +
       (c.ok ? "" : `<span class="x">${ALERT}</span>`) +
       `<div class="in">${svcmark(c.mark)}<b>${esc(c.service)}</b>${c.port ? `<s>${esc(c.port)}</s>` : ""}</div>`;
     place(S, c);

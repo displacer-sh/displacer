@@ -12,7 +12,7 @@
 import { toast } from "../shell/toast.svelte";
 import { place as placeOn } from "./actions";
 import { draw } from "./canvas";
-import { put, svgEl } from "./dom";
+import { afterimage, put, svgEl } from "./dom";
 import { drawSlots, place } from "./draw";
 import { land } from "./flash";
 import { movingTo } from "./format";
@@ -297,10 +297,35 @@ export function tick(S: Scene, dt: number): void {
   const p = along(mv.g, mv.s);
   const p0 = mv.g.P[0]!;
   mv.trav.style.transform = `translate(${(p[0] - p0[0]).toFixed(2)}px,${(p[1] - p0[1]).toFixed(2)}px)`;
+  trailGhosts(S, mv, p);
   for (const e of S.trail) {
     if (e.te === null && mv.s >= e.se) e.te = S.clock;
     if (e.tl === null && mv.s >= e.sl && !(mv.step === "hold" && mv.s < e.sl + W)) e.tl = S.clock + (e.n2 - 0.5) * 0.35;
   }
+}
+
+/**
+ * trailGhosts pulls the traveller's afterimage back along its way, further the
+ * faster it goes, and leaves one behind every 1.2 tile radii it travels. Each
+ * one fades out on its own (.aig in map.css) and is removed after.
+ */
+function trailGhosts(S: Scene, mv: Move, p: XY): void {
+  const q = along(mv.g, Math.max(0, mv.s - S.HR * 0.5));
+  const dx = p[0] - q[0];
+  const dy = p[1] - q[1];
+  const L = Math.hypot(dx, dy) || 1;
+  const pull = Math.min(1, L / (S.HR * 0.5)) * S.HR * 0.25;
+  mv.trav.style.setProperty("--aix", ((-dx / L) * pull).toFixed(2) + "px");
+  mv.trav.style.setProperty("--aiy", ((-dy / L) * pull).toFixed(2) + "px");
+  mv.aiAt ??= 0;
+  if (mv.s - mv.aiAt < S.HR * 1.2) return;
+  mv.aiAt = mv.s;
+  const gh = svgEl(S.els.trail, "path", {
+    d: afterimage(S.HR, S.LIFT),
+    class: "aig",
+    transform: `translate(${(p[0] + (-dx / L) * pull).toFixed(2)} ${(p[1] + (-dy / L) * pull).toFixed(2)})`,
+  });
+  setTimeout(() => gh.remove(), 1200);
 }
 
 /** drawTrail sets each trail dot's brightness for the frame. A lit dot swells from the grid's dot as it brightens, as the glow's do. */

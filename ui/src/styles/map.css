@@ -13,6 +13,7 @@
   --m-band-open: #1b1c1b; --m-band-open-edge: #bcbdbc;
   --m-trail: rgba(255, 166, 99, .62); --m-trail-c: #ffc7a0;
   --m-shadow: rgba(0, 0, 0, .55);
+  --m-ai: #464847;
 }
 :root[data-theme="light"] {
   --wt-main: #5a5a5a; --wt-off: #767676;
@@ -25,6 +26,7 @@
   --m-band-open: #e6e6e6; --m-band-open-edge: #6b6b6b;
   --m-trail: rgba(185, 94, 0, .6); --m-trail-c: #9e4b00;
   --m-shadow: rgba(0, 0, 0, .18);
+  --m-ai: #bdbdbd;
 }
 .hue-wt-main { --c: var(--wt-main); } .hue-wt-off { --c: var(--wt-off); }
 .hue-wt1 { --c: var(--wt1); } .hue-wt2 { --c: var(--wt2); } .hue-wt3 { --c: var(--wt3); }
@@ -173,6 +175,16 @@ html.sb-off .map.wt-c:not(.wt-pop) .whead { margin-top: var(--chrome-h); }
 .hx { position: absolute; cursor: pointer; touch-action: none; outline: none; color: var(--text); }
 .hb { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .hx .hi { display: none; }
+/* the afterimage: the tile printed again a little to its left in the mark's dots, like the wordmark's. It takes the
+   state's colour: red for a crash, tangerine while it moves. A moving tile's afterimage trails behind it (--aix, --aiy
+   from map/move.ts), and the move leaves a row of them that fade (.aig). */
+.ai { fill: var(--m-ai); pointer-events: none; }
+.hx.crash:not(.out) .ai { fill: var(--bad); }
+.hx.busy .ai, .hx.moving .ai { fill: var(--displacer); }
+.hx.moving .ai { transform: translate(var(--aix, 0px), var(--aiy, 0px)); }
+.hx:is(.out, .strand, .resv, .drag) .ai { display: none; }
+.trail .aig { fill: var(--displacer); pointer-events: none; animation: aig 1.1s ease-out forwards; }
+@keyframes aig { from { opacity: .55; } to { opacity: 0; } }
 .hf { fill: var(--m-tile); stroke: var(--m-tile-edge); stroke-width: 1; stroke-linejoin: miter; }
 .sd { stroke: var(--m-side-edge); stroke-width: .75; stroke-linejoin: miter; }
 .sd-l { fill: var(--m-side-l); } .sd-f { fill: var(--m-side-f); } .sd-r { fill: var(--m-side-r); }
