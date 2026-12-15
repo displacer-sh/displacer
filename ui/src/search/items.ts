@@ -376,7 +376,7 @@ const gotoItems: GotoItem[] = [
     href: paths.projects,
     icon: "all-projects",
     iso: true,
-    keys: "",
+    keys: "⌘3",
   },
   {
     kind: "goto",

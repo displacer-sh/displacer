@@ -98,6 +98,7 @@ describe("command", () => {
   it.each([
     [k("1"), "", { go: "/" }],
     [k("2"), "", { go: "/machines" }],
+    [k("3"), "", { go: "/projects" }],
     [k("k"), "", { do: "search" }],
     [k(","), "", { go: "/settings" }],
     [k("["), "", { do: "back" }],

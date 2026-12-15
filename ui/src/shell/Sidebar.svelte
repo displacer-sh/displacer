@@ -172,7 +172,7 @@
     aria-current={current(here.view === "projects")}
   >
     {@html icon("all-projects", "", true)}<span class="sb-l">All projects</span><span class="sb-end">
-      <span class="sb-c">{d.all}</span>
+      <span class="sb-c">{d.all}</span><kbd>⌘3</kbd>
     </span>
   </a>
 </div>

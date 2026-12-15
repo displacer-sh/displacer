@@ -4,8 +4,8 @@ import SwiftUI
 /// Keeps the window's traffic lights centred in the UI's 40 pt chrome
 /// row (`--chrome-h` in ui/src/styles/frame.css), 13 pt from the left. The
 /// empty compact toolbar makes the title bar about 38 pt, which leaves them
-/// 1.25 pt high. AppKit lays the buttons out again on resize, full screen
-/// and key changes, so they're put back each time their frame changes.
+/// 1.25 pt high. AppKit lays the buttons out again on resize, full screen,
+/// key and title changes, so they're put back each time.
 struct TrafficLights: NSViewRepresentable {
     /// The height of the UI's chrome row.
     static let band: CGFloat = 40
@@ -28,7 +28,9 @@ struct TrafficLights: NSViewRepresentable {
     @MainActor final class Coordinator {
         private weak var window: NSWindow?
         private var observers: [NSObjectProtocol] = []
+        private var title: NSKeyValueObservation?
         private var placing = false
+        private var again = false
 
         func attach(_ w: NSWindow) {
             guard w !== window else { return }
@@ -49,6 +51,12 @@ struct TrafficLights: NSViewRepresentable {
                     MainActor.assumeIsolated { self?.place() }
                 })
             }
+            // The page's title is the window's. A new one lays the title
+            // bar out again, which puts the zoom button back where AppKit
+            // keeps it, after the change has been seen.
+            title = w.observe(\.title) { [weak self] _, _ in
+                Task { @MainActor [weak self] in self?.place() }
+            }
             place()
         }
 
@@ -65,9 +73,15 @@ struct TrafficLights: NSViewRepresentable {
         /// the corner its superview counts from, which depends on whether
         /// the superview is flipped.
         func place() {
-            guard !placing, let w = window, !w.styleMask.contains(.fullScreen) else { return }
+            guard let w = window, !w.styleMask.contains(.fullScreen) else { return }
+            // A move AppKit makes while the buttons are being placed is
+            // placed again once this pass is over, rather than lost.
+            if placing { again = true; return }
             placing = true
-            defer { placing = false }
+            defer {
+                placing = false
+                if again { again = false; DispatchQueue.main.async { MainActor.assumeIsolated { self.place() } } }
+            }
             let bs = buttons(w)
             guard let first = bs.first, let sup = first.superview else { return }
             let dx = TrafficLights.left - first.frame.minX

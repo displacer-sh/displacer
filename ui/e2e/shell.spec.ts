@@ -64,6 +64,8 @@ test("the keyboard goes places, and back and forward follow", async ({ page }) =
   await page.getByRole("button", { name: "Forward" }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("button", { name: "Forward" })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press(`Meta+3`);
+  await expect(page).toHaveURL(/\/projects$/);
 });
 
 test("a project opens with its Activity and Map, and ⌘⇧M goes to its map", async ({ page }) => {

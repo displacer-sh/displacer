@@ -1,7 +1,7 @@
 /**
  * Keyboard shortcuts, the same everywhere:
  *
- * - ⌘1 Overview, ⌘2 Machines, ⌘K Search, ⌘, Settings
+ * - ⌘1 Overview, ⌘2 Machines, ⌘3 Projects, ⌘K Search, ⌘, Settings
  * - ⌘⇧A the open project's Activity, or all activity with none open
  * - ⌘⇧M the open project's Map
  * - ⌃⌘S the sidebar, ⌘[ back, ⌘] forward
@@ -37,6 +37,8 @@ export function command(ev: KeyLike, project: string): Command | undefined {
       return { go: paths.overview };
     case "2":
       return { go: paths.machines };
+    case "3":
+      return { go: paths.projects };
     case "k":
       return { do: "search" };
     case ",":
