@@ -33,13 +33,21 @@ NFPM              := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
 # to the newest one.
 RELEASE_URL       ?= https://github.com/displacer-sh/displacer/releases/download/v$(VERSION)
 MINISIGN          := go run aead.dev/minisign/cmd/minisign
+# How shipped binaries are built: no local paths (-trimpath), no symbol table
+# or DWARF (-s -w), and no git details of the tree they came from
+# (-buildvcs=false). The build stamp in LDVARS still says the version and commit.
+RELEASE_GOFLAGS   := -trimpath -buildvcs=false
+RELEASE_LDFLAGS   := -s -w $(LDVARS)
+# The Mac binaries' notary submission IDs, which make notary-status checks.
+# Outside DIST, so it's never uploaded with the release.
+NOTARY_LOG        := dist/notary-$(VERSION).txt
 # Sparkle's public EdDSA key, which the app checks updates against
 # (macos/README.md), and its tools, which SwiftPM fetches with the package.
 SPARKLE_PUBLIC_KEY ?= $(shell cat macos/sparkle.pub 2>/dev/null)
 SPARKLE_BIN       := macos/.build/artifacts/sparkle/Sparkle/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help build install build-linux release app app-dist app-cli packages apt-repo ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version
+.PHONY: help build install build-linux release app app-dist app-cli notary-status packages apt-repo ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version
 
 help: ## list the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -73,12 +81,13 @@ endif
 	rm -rf $(DIST) && mkdir -p $(DIST)
 	@for p in $(RELEASE_PLATFORMS); do \
 		echo "building displacer-$(VERSION)-$$p"; \
-		(cd $(RELEASE_SRC) && GOOS=$${p%-*} GOARCH=$${p#*-} CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDVARS)" \
+		(cd $(RELEASE_SRC) && GOOS=$${p%-*} GOARCH=$${p#*-} CGO_ENABLED=0 go build $(RELEASE_GOFLAGS) -ldflags "$(RELEASE_LDFLAGS)" \
 			-o $(CURDIR)/$(DIST)/displacer-$(VERSION)-$$p ./cmd/displacer) || exit 1; \
 	done
 ifneq ($(MAC),0)
 	SIGN_IDENTITY="$(SIGN_IDENTITY)" macos/sign.sh $(DIST)/displacer-$(VERSION)-darwin-*
-	NOTARY_PROFILE="$(NOTARY_PROFILE)" macos/notarize.sh $(DIST)/displacer-$(VERSION)-darwin-*
+	: >$(NOTARY_LOG)
+	NOTARY_PROFILE="$(NOTARY_PROFILE)" NOTARY_LOG=$(NOTARY_LOG) macos/notarize.sh $(DIST)/displacer-$(VERSION)-darwin-*
 	$(MAKE) app-dist
 	cp bin/Displacer.zip $(DIST)/Displacer-$(VERSION).zip
 	$(SPARKLE_BIN)/generate_appcast --download-url-prefix "$(RELEASE_URL)/" $(DIST)
@@ -91,6 +100,13 @@ endif
 ifneq ($(MAC),0)
 	go run ./cmd/release brew -version $(VERSION) -url "$(RELEASE_URL)" -dist $(DIST) -out $(DIST)/homebrew
 endif
+
+# Apple checks the Mac binaries after make release has moved on. Until it
+# accepts them, a copy downloaded with a browser won't open (curl and
+# Homebrew installs aren't affected).
+notary-status: ## Apple's answer for dist/VERSION's Mac binaries (NOTARY_PROFILE); exits 2 while one is In Progress
+	@test -n "$(NOTARY_PROFILE)" || { echo "set NOTARY_PROFILE (macos/README.md)"; exit 1; }
+	NOTARY_PROFILE="$(NOTARY_PROFILE)" macos/notary-status.sh $(NOTARY_LOG)
 
 # Linux packages of the release's binaries: a .deb and an .rpm for each
 # architecture, with the agent's and hub's systemd units (deploy/linux/package).
@@ -117,7 +133,7 @@ apt-repo: ## add dist/VERSION's .debs to the apt repository at APT_REPO, signed 
 app-cli: ## RELEASE_SRC's displacer for Apple silicon and Intel, as one binary in bin/app/
 	@mkdir -p bin/app/thin
 	@for a in arm64 amd64; do \
-		(cd $(RELEASE_SRC) && GOOS=darwin GOARCH=$$a CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDVARS)" \
+		(cd $(RELEASE_SRC) && GOOS=darwin GOARCH=$$a CGO_ENABLED=0 go build $(RELEASE_GOFLAGS) -ldflags "$(RELEASE_LDFLAGS)" \
 			-o $(CURDIR)/bin/app/thin/displacer-$$a ./cmd/displacer) || exit 1; \
 	done
 	lipo -create -output bin/app/displacer bin/app/thin/displacer-arm64 bin/app/thin/displacer-amd64

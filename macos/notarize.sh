@@ -1,6 +1,5 @@
 #!/bin/sh
-# Sends signed Mac binaries or an app to Apple's notary service and waits
-# for its answer.
+# Sends signed Mac binaries or an app to Apple's notary service.
 #
 #   NOTARY_PROFILE=displacer-notary macos/notarize.sh PATH...
 #
@@ -10,9 +9,13 @@
 # NOTARY_TIMEOUT is how long to wait for each answer (default 30m): a new
 # team's first submissions can take hours.
 #
-# An app gets its ticket stapled, so it opens without a network check, and
-# is zipped next to itself as Displacer.zip for the cask. A bare binary
-# can't hold a ticket: Gatekeeper looks it up online the first time it runs.
+# An app waits for Apple's answer, gets its ticket stapled, so it opens
+# without a network check, and is zipped next to itself as Displacer.zip for
+# the cask. A bare binary can't hold a ticket: Gatekeeper looks it up online
+# the first time a downloaded copy runs. So a binary is only submitted, and
+# the release goes on while Apple checks it. Each binary's submission ID is
+# added to NOTARY_LOG (if set) as "NAME ID"; macos/notary-status.sh reads it.
+# NOTARY_WAIT=1 waits for binaries too.
 set -eu
 
 [ "$#" -gt 0 ] || { echo "usage: macos/notarize.sh PATH..." >&2; exit 2; }
@@ -29,6 +32,23 @@ for p in "$@"; do
 	fi
 	zip="$work/$name.zip"
 	ditto -c -k --keepParent "$p" "$zip"
+	case "$p" in
+	*.app) ;;
+	*)
+		if [ "${NOTARY_WAIT:-0}" != 1 ]; then
+			echo "submitting $name"
+			xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" >"$work/out" 2>&1 || {
+				cat "$work/out" >&2
+				exit 1
+			}
+			id=$(sed -n 's/^ *id: //p' "$work/out" | head -1)
+			[ -n "$id" ] || { cat "$work/out" >&2; echo "no submission ID for $name" >&2; exit 1; }
+			echo "submitted $name: $id"
+			[ -z "${NOTARY_LOG:-}" ] || echo "$name $id" >>"$NOTARY_LOG"
+			continue
+		fi
+		;;
+	esac
 	echo "notarizing $name"
 	xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait --timeout "${NOTARY_TIMEOUT:-30m}" >"$work/out" 2>&1 || {
 		cat "$work/out" >&2

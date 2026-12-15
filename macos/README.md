@@ -94,7 +94,8 @@ Then:
 export SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
 export NOTARY_PROFILE=displacer-notary
 make app-dist      # bin/Displacer.zip: the app for both architectures, notarized and stapled
-make release ...   # also the signed, notarized darwin binaries and the app's Sparkle feed
+make release ...   # also the signed darwin binaries, sent to Apple, and the app's Sparkle feed
+make notary-status # Apple's answer for those binaries
 ```
 
 `make app` builds for this Mac's architecture alone. `app-dist` builds for
@@ -105,10 +106,16 @@ runs on some Intel Macs, so the app ships for both.
 `SIGN_IDENTITY` takes the certificate's name or its SHA-1. With it set,
 `make app` signs with it too, without notarizing. `sign.sh` signs with the
 hardened runtime and a secure timestamp, which notarization requires.
-`notarize.sh` sends each path to the notary service, waits, and prints
-Apple's log if it's rejected. An app gets its ticket stapled. A bare
-binary can't hold one, so Gatekeeper checks it online the first time it
-runs.
+`notarize.sh` sends each path to the notary service. For an app it waits,
+prints Apple's log if it's rejected, and staples the ticket. A bare binary
+can't hold a ticket, so Gatekeeper looks it up online the first time a
+downloaded copy runs. `notarize.sh` only submits binaries, and `make release`
+goes on without waiting (`NOTARY_WAIT=1` waits). Until Apple accepts a
+binary, a copy downloaded with a browser won't open. Installs with curl or
+Homebrew don't get the quarantine mark, so Gatekeeper doesn't check them.
+`make notary-status` reports Apple's answer: run it before announcing a
+release. If Apple rejects a binary, it prints the log, and the fix is a new
+release.
 
 ## Updates
 
