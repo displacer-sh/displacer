@@ -44,8 +44,6 @@ const r4 = (v) => {
   const r = (Math.sign(v) * Math.round(Math.abs(v) * 1e4)) / 1e4;
   return r === 0 ? 0 : r;
 };
-/** LOW is how many corners a tile's lower walls have: 0 (right) round to 3 (left). */
-const LOW = 4;
 /** WALL_TIE: one wall's gutter must be this much nearer to win (maplayout wallTie). */
 const WALL_TIE = 1e-3;
 const DX = [2, 1, -1, -2, -1, 1];
@@ -175,6 +173,7 @@ export function roads(layout, where) {
       pts: rd.vertices.map(([x, y]) => [((x ?? 0) * S3) / 6, (y ?? 0) / 2]),
       cost: new Map(),
       trunks: new Map(),
+      rimSet: new Set(rd.rim ?? []),
     };
   }
   const corners = (n, [q, r]) => {
@@ -219,26 +218,40 @@ export function roads(layout, where) {
     );
     return far(p, [a[0] + e[0] * u, a[1] + e[1] * u]) <= eps;
   };
-  const wallAt = (k, p, ax) => {
-    const lo = Math.max(k - 1, 0);
-    const hi = Math.min(k, 2);
-    if (lo === hi) return lo;
+  // The walls a route may meet a tile at: its lower walls, and any on the
+  // territory's outline (both corners on the rim).
+  const opensOf = (n, cs) => {
+    const o = [true, true, true, false, false, false];
+    for (let w = 3; w < 6; w++) {
+      const u = cs[w];
+      const v = cs[(w + 1) % 6];
+      o[w] = u !== undefined && v !== undefined && n.rimSet.has(u) && n.rimSet.has(v);
+    }
+    return o;
+  };
+  const openAt = (o, k) => o[(k + 5) % 6] || o[k];
+  const wallAt = (k, o, p, ax) => {
+    const lo = (k + 5) % 6;
+    const hi = k;
+    if (!o[lo]) return hi;
+    if (!o[hi]) return lo;
     return far(gutterMid(ax, hi), p) < far(gutterMid(ax, lo), p) - WALL_TIE
       ? hi
       : lo;
   };
-  const door = (cs, d, next, ax) => {
+  const door = (n, cs, d, next, ax) => {
+    const o = opensOf(n, cs);
     let best = Infinity;
     let k = -1;
-    for (let c = 0; c < LOW; c++) {
+    for (let c = 0; c < 6; c++) {
       const v = cs[c];
-      if (v !== undefined && d[v] < best - 1e-12) {
+      if (v !== undefined && openAt(o, c) && d[v] < best - 1e-12) {
         best = d[v];
         k = c;
       }
     }
     if (k < 0) return null;
-    return { w: wallAt(k, next(cs[k]), ax), k };
+    return { w: wallAt(k, o, next(cs[k]), ax), k };
   };
   // A gutter costs more for each container beside it (Roads.crowd, by the
   // wall of that container's slot it runs along).
@@ -254,7 +267,7 @@ export function roads(layout, where) {
     if (n.crowdKey === key) return n.crowdMap;
     // A gutter along the outline (both ends on the rim) costs rimCost more.
     const m = new Map();
-    const rim = new Set(n.rim ?? []);
+    const rim = n.rimSet;
     n.adj.forEach((vs, u) => {
       for (const v of vs ?? [])
         if (u < v && rim.has(u) && rim.has(v)) m.set(u + "," + v, n.rimCost ?? 0);
@@ -284,7 +297,7 @@ export function roads(layout, where) {
     if (!t) n.trunks.set(tk, (t = shortest(n, port, "trunk|" + tk, crowd)));
     const cs = corners(n, ax);
     const next = (v) => (t.prev[v] >= 0 ? n.pts[t.prev[v]] : portAt);
-    const dr = door(cs, t.d, next, ax);
+    const dr = door(n, cs, t.d, next, ax);
     // A port on the gutter at the door is met straight from the wall.
     if (dr && onSeg(portAt, vpt(ax, dr.w), vpt(ax, (dr.w + 1) % 6), WALL_TIE))
       return [wallMid(ax, dr.w), gutterMid(ax, dr.w)];
@@ -311,12 +324,13 @@ export function roads(layout, where) {
     if (!n) return null;
     const ca = corners(n, aa);
     const cb = corners(n, ab);
+    const oa = opensOf(n, ca);
     let src = [];
-    for (let c = 0; c < LOW; c++) if (ca[c] !== undefined) src.push(ca[c]);
+    for (let c = 0; c < 6; c++) if (ca[c] !== undefined && openAt(oa, c)) src.push(ca[c]);
     if (!src.length) src = Object.values(ca);
     const { d, prev } = shortest(n, src, "route|" + id, crowdOn(hid));
     const next = (v) => (prev[v] >= 0 ? n.pts[prev[v]] : centre(aa));
-    const db = door(cb, d, next, ab);
+    const db = door(n, cb, d, next, ab);
     if (!db) return null;
     const vs = walk(prev, cb[db.k]).reverse();
     let ak = -1;
@@ -327,8 +341,8 @@ export function roads(layout, where) {
       }
     const to = vs.length > 1 ? n.pts[vs[1]] : gutterMid(ab, db.w);
     let start;
-    if (ak >= 0 && ak < LOW) {
-      const wa = wallAt(ak, to, aa);
+    if (ak >= 0 && openAt(oa, ak)) {
+      const wa = wallAt(ak, oa, to, aa);
       start = [wallMid(aa, wa), gutterMid(aa, wa)];
     } else start = [tile(aa, Math.max(ak, 0))];
     return [

@@ -22,7 +22,7 @@ type gutters struct {
 // rimCost more: routes take it only to reach a band's port.
 const (
 	rimBand = 0.1
-	rimCost = 4.0
+	rimCost = 8.0
 )
 
 // buildGutters builds a host's gutter network: the vertices at the
@@ -86,8 +86,14 @@ func onOutline(poly []Point, p Point) bool {
 }
 
 // portSources are the vertices a band's port at p roots its trunk at: the
-// two ends of the gutter it lies on, or else the one portVertex picks.
+// vertex it is on, the two ends of the gutter it lies on, or else the one
+// portVertex picks.
 func (g *gutters) portSources(p, normal Point, solid, padded [][]Point) []int {
+	for v := range g.keys {
+		if dist(g.point(v), p) <= 1e-6 {
+			return []int{v}
+		}
+	}
 	for u, vs := range g.adj {
 		for _, v := range vs {
 			if u < v && onSegment(p, g.point(u), g.point(v), 1e-6) {

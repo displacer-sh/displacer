@@ -74,7 +74,7 @@ func (s *lay) tileCorner(c *ContainerShape, k int) Point {
 }
 
 // leave is a container's road to its host's trunk: from the middle of the
-// lower wall that faces the trunk, straight out to the gutter, and along
+// open wall that faces the trunk, straight out to the gutter, and along
 // the tree to the port's vertex.
 func (s *lay) leave(c *ContainerShape, h *host, t *trunk) []Point {
 	g := s.gutterOf(h)
@@ -85,7 +85,7 @@ func (s *lay) leave(c *ContainerShape, h *host, t *trunk) []Point {
 		}
 		return t.port
 	}
-	w, k, ok := door(cs, t.dist, next, c.At)
+	w, k, ok := door(cs, g.opensOf(cs), t.dist, next, c.At)
 	if !ok {
 		return s.leaveByCorner(c, g, cs, t)
 	}
@@ -175,14 +175,15 @@ func (s *lay) layRoutes(routes []Route, cs map[string]*ContainerShape, bands map
 }
 
 // localRoute runs from tile a to tile b on one host through its gutters,
-// meandering by the route's own seed, from the middle of a lower wall of
-// one to the middle of a lower wall of the other.
+// meandering by the route's own seed, from the middle of an open wall of
+// one to the middle of an open wall of the other.
 func (s *lay) localRoute(a, b *ContainerShape, h *host, seed string) []Point {
 	g := s.gutterOf(h)
 	ca, cb := g.tileCorners(a.At), g.tileCorners(b.At)
+	oa := g.opensOf(ca)
 	src := map[int]float64{}
-	for c := range lowCorners {
-		if v, ok := ca[c]; ok {
+	for c, v := range ca {
+		if oa.at(c) {
 			src[v] = 0
 		}
 	}
@@ -198,7 +199,7 @@ func (s *lay) localRoute(a, b *ContainerShape, h *host, seed string) []Point {
 		}
 		return a.Centre
 	}
-	wb, kb, ok := door(cb, d, next, b.At)
+	wb, kb, ok := door(cb, g.opensOf(cb), d, next, b.At)
 	if !ok {
 		return []Point{a.Centre, b.Centre}
 	}
@@ -216,8 +217,8 @@ func (s *lay) localRoute(a, b *ContainerShape, h *host, seed string) []Point {
 		far = g.point(vs[1])
 	}
 	var out []Point
-	if ak >= 0 && ak < lowCorners {
-		wa := wallAt(ak, far, a.At)
+	if ak >= 0 && oa.at(ak) {
+		wa := wallAt(ak, oa, far, a.At)
 		out = []Point{wallMid(a.Centre, s.o.TileRadius, wa), gutterMid(a.At, wa)}
 	} else {
 		out = []Point{s.tileCorner(a, max(ak, 0))}

@@ -64,7 +64,7 @@ func relayRoutes(res Result, routes []Route, at map[string]SlotRef) map[string][
 			return port
 		}
 		cs := g.tileCorners(a)
-		w, k, ok := door(cs, d, next, a)
+		w, k, ok := door(cs, g.opensOf(cs), d, next, a)
 		var out []Point
 		if ok {
 			out = []Point{wallMid(a.Point(), r, w), gutterMid(a, w)}
@@ -88,9 +88,10 @@ func relayRoutes(res Result, routes []Route, at map[string]SlotRef) map[string][
 	local := func(ra, rb SlotRef, seed string) []Point {
 		rd, g, a, b := hosts[ra.Host].Roads, net(ra.Host), axial(ra), axial(rb)
 		ca, cb := g.tileCorners(a), g.tileCorners(b)
+		oa := g.opensOf(ca)
 		src := map[int]float64{}
-		for c := range lowCorners {
-			if v, ok := ca[c]; ok {
+		for c, v := range ca {
+			if oa.at(c) {
 				src[v] = 0
 			}
 		}
@@ -101,7 +102,7 @@ func relayRoutes(res Result, routes []Route, at map[string]SlotRef) map[string][
 			}
 			return a.Point()
 		}
-		wb, kb, _ := door(cb, d, next, b)
+		wb, kb, _ := door(cb, g.opensOf(cb), d, next, b)
 		vs := walk(prev, cb[kb])
 		slices.Reverse(vs)
 		ak := 0
@@ -115,7 +116,7 @@ func relayRoutes(res Result, routes []Route, at map[string]SlotRef) map[string][
 		if len(vs) > 1 {
 			far = g.point(vs[1])
 		}
-		wa := wallAt(ak, far, a)
+		wa := wallAt(ak, oa, far, a)
 		p := []Point{wallMid(a.Point(), r, wa), gutterMid(a, wa)}
 		for _, v := range vs {
 			p = append(p, g.point(v))

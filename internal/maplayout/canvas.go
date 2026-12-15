@@ -159,7 +159,44 @@ func (s *lay) portsOf(c *canvas, h *host) map[int]canvasPort {
 	if out := s.edgePorts(c, h); len(out) > 0 {
 		return out
 	}
+	if out := s.rimPorts(c, h); len(out) > 0 {
+		return out
+	}
 	return s.cornerPorts(c, h)
+}
+
+// rimPorts are h's ports where its outline runs along its outer gutters
+// (a territory drawn tight round its slots): a gutter from a vertex on
+// the outline straight out to a free vertex, the outline's port at that
+// vertex. The label edge and its corners aside.
+func (s *lay) rimPorts(c *canvas, h *host) map[int]canvasPort {
+	out := map[int]canvasPort{}
+	for v := range c.keys {
+		if !c.free[v] {
+			continue
+		}
+		for _, u := range c.adj[v] {
+			at := c.point(u)
+			if !onOutline(h.poly, at) {
+				continue
+			}
+			dir := c.point(v).Sub(at).Unit()
+			best, bk := math.Inf(-1), -1
+			for k := range 6 {
+				if k == labelEdge || !onSegment(at, h.poly[k], h.poly[(k+1)%6], 1e-6) {
+					continue
+				}
+				if f := edgeNormal(k).Dot(dir); f > best {
+					best, bk = f, k
+				}
+			}
+			if bk < 0 || best <= 0 || onSegment(at, h.poly[labelEdge], h.poly[(labelEdge+1)%6], 1e-6) {
+				continue
+			}
+			out[v] = canvasPort{in: u, out: v, edge: bk, at: at}
+		}
+	}
+	return out
 }
 
 // cornerPorts are the gutters from inside h out to a free vertex through
