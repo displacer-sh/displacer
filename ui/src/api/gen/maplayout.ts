@@ -105,6 +105,11 @@ export interface HostShape {
    * Rings is the territory's size: rings 0..Rings, 3R(R+1)+1 slots.
    */
   rings: number /* int */;
+  /**
+   * Fill is the host's slot indices in the order they fill: an arrival
+   * takes the first one free. A client offers only that one as a drop.
+   */
+  fill: number /* int */[];
   inradius: number /* float64 */;
   radius: number /* float64 */;
   polygon: Point[];

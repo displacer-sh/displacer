@@ -131,13 +131,14 @@ function drawTargets(S: Scene, c: Box, near: [string, number] | null): void {
   S.els.targets.replaceChildren();
   for (const h of Object.keys(S.H)) {
     if (h === c.host) continue;
-    for (const s of S.freeSlots(h)) {
-      const [x, y] = S.slotXY(h, s);
-      svgEl(S.els.targets, "path", {
-        d: hexd(x, y, S.HR),
-        class: near && near[0] === h && near[1] === s ? "near" : "",
-      });
-    }
+    // A machine takes a container only in the next slot of its fill order.
+    const s = S.nextSlot(h);
+    if (s === undefined) continue;
+    const [x, y] = S.slotXY(h, s);
+    svgEl(S.els.targets, "path", {
+      d: hexd(x, y, S.HR),
+      class: near && near[0] === h && near[1] === s ? "near" : "",
+    });
   }
 }
 
@@ -202,9 +203,8 @@ export function listen(S: Scene, settle: (d: NonNullable<Scene["pending"]>) => v
       const mid = S.machineAt(bx, by);
       d.near = null;
       if (mid && mid !== d.c.host) {
-        const fs = S.freeSlots(mid);
-        const dist = (i: number) => Math.hypot(S.slotXY(mid, i)[0] - bx, S.slotXY(mid, i)[1] - by);
-        if (fs.length) d.near = [mid, fs.reduce((a, z) => (dist(z) < dist(a) ? z : a))];
+        const next = S.nextSlot(mid);
+        if (next !== undefined) d.near = [mid, next];
       }
       drawTargets(S, d.c, d.near);
       if (d.near && !d.preview) d.preview = copyOf(S, d.c, "resv");

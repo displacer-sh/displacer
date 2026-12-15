@@ -101,7 +101,7 @@ func Layout(in Input, opt Options) Result {
 // the containers in them.
 func (s *lay) hostShape(h *host, cs []Container, slot map[string]int) HostShape {
 	hs := HostShape{ID: h.ID, Name: h.Name, Kind: h.Kind, Online: h.Online, Cell: h.cell, At: h.at,
-		Centre: h.centre, Rings: h.rings, Inradius: h.inr, Radius: h.rad, Polygon: h.poly,
+		Centre: h.centre, Rings: h.rings, Fill: fillOrder(h.rings), Inradius: h.inr, Radius: h.rad, Polygon: h.poly,
 		LabelEdge: labelEdge, Label: h.poly[labelEdge], LabelBox: [2]Point{h.label[0], h.label[2]}, LabelFar: [2]Point{h.far[0], h.far[2]}}
 	who := map[int]string{}
 	for _, c := range cs {

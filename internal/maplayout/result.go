@@ -66,7 +66,10 @@ type HostShape struct {
 	At     Axial    `json:"at"`
 	Centre Point    `json:"centre"`
 	// Rings is the territory's size: rings 0..Rings, 3R(R+1)+1 slots.
-	Rings    int     `json:"rings"`
+	Rings int `json:"rings"`
+	// Fill is the host's slot indices in the order they fill: an arrival
+	// takes the first one free. A client offers only that one as a drop.
+	Fill     []int   `json:"fill"`
 	Inradius float64 `json:"inradius"`
 	Radius   float64 `json:"radius"`
 	Polygon  []Point `json:"polygon"`

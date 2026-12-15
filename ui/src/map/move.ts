@@ -41,15 +41,6 @@ export function putAt(S: Scene, el: HTMLElement, host: string, i: number): void 
   el.style.transform = "";
 }
 
-function nearestFree(S: Scene, c: Box, to: string): number | undefined {
-  const [x0, y0] = S.slotXY(c.host, c.slot);
-  const d = (i: number) => {
-    const [x, y] = S.slotXY(to, i);
-    return Math.hypot(x - x0, y - y0);
-  };
-  return S.freeSlots(to).sort((a, z) => d(a) - d(z))[0];
-}
-
 /** glidePath runs from the tile through its port, the trail's canvas cells and the far port to the target, or to the far machine's middle. */
 function glidePath(S: Scene, c: Box, to: string, toSlot: number | undefined): Move["g"] {
   const P: XY[] = [S.slotXY(c.host, c.slot)];
@@ -147,7 +138,7 @@ export function startMove(
 ): boolean {
   const c = S.C[id];
   if (S.move || !c || (to === c.host && !o.external)) return false;
-  if (toSlot === undefined && S.H[to]) toSlot = nearestFree(S, c, to);
+  if (toSlot === undefined && S.H[to]) toSlot = S.nextSlot(to);
   const g = glidePath(S, c, to, toSlot);
   delete S.recent[id];
   if (toSlot !== undefined) S.reserved.add(slotKey(to, toSlot));

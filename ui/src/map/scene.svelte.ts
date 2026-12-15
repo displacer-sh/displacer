@@ -252,6 +252,11 @@ export class Scene {
       .filter((s) => !this.occ.has(slotKey(h, s.index)) && !this.reserved.has(slotKey(h, s.index)))
       .map((s) => s.index);
   }
+  /** nextSlot is the slot a container dropped on machine h goes into: the first free one in the daemon's fill order. */
+  nextSlot(h: string): number | undefined {
+    const free = new Set(this.freeSlots(h));
+    return (this.H[h]?.lay.fill ?? []).find((i) => free.has(i));
+  }
   machineAt(x: number, y: number): string | null {
     for (const h of Object.values(this.H)) if (inPoly(h.poly, x, y)) return h.id;
     return null;

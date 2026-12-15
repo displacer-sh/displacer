@@ -1,12 +1,51 @@
 package maplayout
 
+import (
+	"cmp"
+	"math"
+	"slices"
+)
+
+// fillOrder is the order a host's slots fill in, as slot indices over
+// rings 0..rings: the centre, then ring after ring, each from the bottom
+// right to the top left (by how far a slot lies toward the lower right,
+// at 30 degrees, then lower first). It is the same for every host, so a
+// machine fills the same way every time, and each extra ring only adds to
+// its end.
+func fillOrder(rings int) []int {
+	pos := spiral(slotCount(rings))
+	rank := func(i int) (int, float64, float64) {
+		p := pos[i].Point()
+		return ringsFor(i + 1), p[0]*cos30 + p[1]*0.5, p[1]
+	}
+	out := make([]int, len(pos))
+	for i := range out {
+		out[i] = i
+	}
+	slices.SortStableFunc(out, func(a, b int) int {
+		ra, pa, ya := rank(a)
+		rb, pb, yb := rank(b)
+		if c := cmp.Compare(ra, rb); c != 0 {
+			return c
+		}
+		if math.Abs(pa-pb) > 1e-9 {
+			return cmp.Compare(pb, pa)
+		}
+		if math.Abs(ya-yb) > 1e-9 {
+			return cmp.Compare(yb, ya)
+		}
+		return cmp.Compare(a, b)
+	})
+	return out
+}
+
 // assignSlots gives every container a slot index on its host. Index i is
 // the i-th position of the host's spiral (centre, then ring after ring,
 // each from the top, clockwise). A container keeps its Previous index on
 // the same host when that index is free (in ID order, the first claim
-// wins); the rest take the lowest free indices in ID order. So adding a
-// container never moves another, and a removed one leaves a hole the next
-// arrival fills.
+// wins); the rest take the first free slots in fillOrder, in ID order. So
+// adding a container never moves another, and a removed one leaves a hole
+// the next arrival fills.
 func assignSlots(cs []Container, prev *Placement) map[string]int {
 	byHost := map[string][]Container{}
 	var order []string
@@ -30,13 +69,17 @@ func assignSlots(cs []Container, prev *Placement) map[string]int {
 			}
 			rest = append(rest, c)
 		}
-		next := 0
+		top := len(byHost[h])
+		for i := range taken {
+			top = max(top, i+1)
+		}
+		order, next := fillOrder(ringsFor(top+len(rest))), 0
 		for _, c := range rest {
-			for taken[next] {
+			for taken[order[next]] {
 				next++
 			}
-			taken[next] = true
-			out[c.ID] = next
+			taken[order[next]] = true
+			out[c.ID] = order[next]
 		}
 	}
 	return out
