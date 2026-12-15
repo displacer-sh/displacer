@@ -14,9 +14,10 @@ bundle_cli=0
 if [ "${1:-}" = "--bundle-cli" ]; then bundle_cli=1; shift; fi
 version="${1:-$(cd "$(dirname "$0")/.." && scripts/version.sh)}"
 case "$version" in v*) version="${version#v}" ;; esac
-# CFBundleVersion wants digits and dots; keep a describe string readable
-# in the short version and fall back to 0 for the build number.
-build_number=$(printf '%s' "$version" | grep -oE '^[0-9]+\.[0-9]+(\.[0-9]+)*' || echo 0)
+# The app shows and compares plain X.Y.Z: a dev build of 0.4.1-dev.3+gabc1234
+# shows 0.4.1. The full version goes in DisplacerVersion, which the app
+# hands the daemon, so a dev build is never offered an update.
+short=$(printf '%s' "$version" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo 0.0.0)
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
@@ -41,8 +42,21 @@ if [ -f "$root/ui/dist/index.html" ]; then
 else
 	echo "note: ui/dist not built, so the app carries no UI from the bundle"
 fi
-sed -e "s/<string>__VERSION__<\/string>\(.*\)/<string>$version<\/string>\1/" "$here/Info.plist" > "$app/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$app/Contents/Info.plist"
+sed -e "s/<string>__VERSION__<\/string>\(.*\)/<string>$short<\/string>\1/" "$here/Info.plist" > "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :DisplacerVersion string $version" "$app/Contents/Info.plist"
+# Sparkle, which installs updates (Updater.swift). The app isn't sandboxed,
+# so it doesn't need Sparkle's XPC services. Its helpers are signed before
+# the framework, and the framework before the app.
+mkdir -p "$app/Contents/Frameworks"
+cp -R "$bin_path/Sparkle.framework" "$app/Contents/Frameworks/"
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+rm -rf "$sparkle/Versions/B/XPCServices" "$sparkle/XPCServices"
+"$here/sign.sh" "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"
+# Sparkle's public key, which only a release build carries: an app without
+# it never installs an update (AppUpdater.canInstall).
+if [ -n "${SPARKLE_PUBLIC_KEY:-}" ]; then
+	/usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $SPARKLE_PUBLIC_KEY" "$app/Contents/Info.plist"
+fi
 if [ "$bundle_cli" = 1 ]; then
 	[ -x "$root/bin/displacer" ] || { echo "bin/displacer not built (make build)" >&2; exit 1; }
 	mkdir -p "$app/Contents/Helpers"

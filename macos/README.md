@@ -94,7 +94,7 @@ Then:
 export SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
 export NOTARY_PROFILE=displacer-notary
 make app-dist      # bin/Displacer.app with displacer inside, notarized, stapled, zipped as bin/Displacer.zip
-make release ...   # signs and notarizes the darwin binaries before the manifest
+make release ...   # also signs and notarizes the darwin binaries and writes the app's Sparkle feed
 ```
 
 `SIGN_IDENTITY` takes the certificate's name or its SHA-1. With it set,
@@ -104,6 +104,37 @@ hardened runtime and a secure timestamp, which notarization requires.
 Apple's log if it's rejected. An app gets its ticket stapled. A bare
 binary can't hold one, so Gatekeeper checks it online the first time it
 runs.
+
+## Updates
+
+The app tells people about new releases and installs them when they ask.
+The daemon decides what to offer: it reads the release channel's signed
+manifest (`DISPLACER_UPDATE_URL`) and answers `GET /app/v1/update?app=`
+with the app's version weighed against it (`release.Suggest`). A new minor
+or major version is suggested, with the notes in `releases/` for every
+minor in between. A patch is only marked where the app shows its version.
+A dev build is offered nothing.
+
+When a person clicks Update, `Updater.swift` has Sparkle install from the
+feed the manifest names. Sparkle checks the download's EdDSA signature and
+Developer ID, swaps the app and relaunches it. It never checks on its own
+and shows no windows: `UpdateDriver.swift` passes each step to the UI as an
+`appUpdate` message.
+
+The app versions are plain X.Y.Z. A dev build shows its version without the
+pre-release or commit and keeps the full one in `DisplacerVersion`.
+
+Sparkle's EdDSA key pair is made once, on the Mac that builds releases:
+
+```bash
+macos/.build/artifacts/sparkle/Sparkle/bin/generate_keys     # after swift package resolve
+```
+
+It keeps the private key in your login keychain and prints the public key.
+Commit that public key as `macos/sparkle.pub`. `make app-dist` puts it in
+the app, and a build without it never installs updates. Back up the private
+key (`generate_keys -x FILE`) with the certificate: a release signed with a
+different key can't update the apps already out there.
 
 ## Where things are
 

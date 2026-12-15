@@ -28,6 +28,7 @@ struct DisplacerApp: App {
     private let model: DaemonModel
     private let web: WebController
     private let loginItem = LoginItem()
+    private let updater = AppUpdater()
     private let panel = PanelState()
     private let reach: Reachability
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
@@ -37,7 +38,7 @@ struct DisplacerApp: App {
         if Shots.renderIfAsked() { exit(0) }
         #endif
         model = DaemonModel()
-        web = WebController(model: model, loginItem: loginItem)
+        web = WebController(model: model, loginItem: loginItem, updater: updater)
         reach = Reachability(model: model)
         #if DEBUG
         if PanelCycle.asked { PanelCycle.run(model: model, reach: reach, panel: panel); return }

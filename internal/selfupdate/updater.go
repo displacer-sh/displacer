@@ -1,7 +1,6 @@
 package selfupdate
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -129,14 +128,7 @@ func (u *Updater) check(ctx context.Context, ask release.Ask) (Plan, error) {
 // state.
 func (u *Updater) fetch(ctx context.Context) (release.Manifest, State, error) {
 	u.log.Info("update: checking the channel", "url", redact.URL(u.o.URL), "version", u.o.Version)
-	var body, sig bytes.Buffer
-	if err := u.get(ctx, u.o.URL, maxManifest, &body); err != nil {
-		return release.Manifest{}, State{}, fmt.Errorf("fetch the manifest: %w", err)
-	}
-	if err := u.get(ctx, u.o.URL+".minisig", maxSignature, &sig); err != nil {
-		return release.Manifest{}, State{}, fmt.Errorf("fetch the manifest's signature: %w", err)
-	}
-	m, err := release.Verify(body.Bytes(), sig.Bytes(), u.o.Keys)
+	m, err := Fetch(ctx, u.client, u.o.URL, u.o.Keys)
 	if err != nil {
 		return release.Manifest{}, State{}, err
 	}
@@ -152,8 +144,6 @@ func (u *Updater) fetch(ctx context.Context) (release.Manifest, State, error) {
 // swaps it in for this one. It records the update as pending first, so the
 // next start of the agent knows it's on trial. The running process keeps
 // the old binary until it exits. The downloaded file is removed on the way
-// out, which only matters on failure since the swap renames it. The downloaded file is removed on the way
-// out, which only matters on failure since the swap renames it. The downloaded file is removed on the way
 // out, which only matters on failure since the swap renames it.
 func (u *Updater) Apply(ctx context.Context, p Plan) error {
 	unlock, err := lock(u.o.StateDir)

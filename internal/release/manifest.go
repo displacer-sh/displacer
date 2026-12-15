@@ -37,6 +37,12 @@ type Manifest struct {
 	Issued   time.Time `json:"issued"`
 	// Artifacts are the binaries by platform (linux-amd64).
 	Artifacts map[string]Artifact `json:"artifacts"`
+	// Notes are every minor release's notes up to this one, newest first,
+	// for the app's What's new.
+	Notes []Notes `json:"notes,omitempty"`
+	// Appcast is the Mac app's Sparkle feed, relative to the manifest's URL
+	// or absolute. The app installs from it when a person asks.
+	Appcast string `json:"appcast,omitempty"`
 }
 
 // Artifact is one platform's binary: where it is, relative to the

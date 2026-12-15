@@ -61,6 +61,11 @@ func appRoutes(mux *http.ServeMux, b Backend) {
 		return Statuses{Statuses: snap.Statuses(), AsOf: snap.AsOf()}, nil
 	})
 	mux.HandleFunc("GET /app/v1/stream", func(w http.ResponseWriter, r *http.Request) { stream(w, r, b) })
+	// ?app= is the app's version; ?check=1 reads the channel now.
+	get(mux, "/app/v1/update", func(r *http.Request) (any, error) {
+		q := r.URL.Query()
+		return b.AppUpdate(r.Context(), q.Get("app"), q.Get("check") == "1"), nil
+	})
 }
 
 // stream sends newline-delimited StreamMessages until the client goes

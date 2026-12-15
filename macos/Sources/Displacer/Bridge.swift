@@ -14,8 +14,17 @@ import WebKit
 ///   reveal {path}                shows a file in the Finder
 ///   addFolder                    picks a compose project's folder and adds it (POST /v1/projects)
 ///   dragRegion {on}              the pointer is over the chrome row's empty part
+///   installUpdate {appcast}      downloads the newest release in the feed the daemon named (Updater.swift)
+///   restartToUpdate              quits, installs the downloaded release and relaunches
+///
+/// `get` also answers the app's `version` (X.Y.Z), its full `build`
+/// version for `GET /app/v1/update?app=`, and `update`, where an install
+/// is; installUpdate is listed in ops only when this build can install.
 extension WebController: WKScriptMessageHandlerWithReply {
-    static let ops = ["get", "startAtLogin", "daemonAtLogin", "restartDaemon", "stopDaemon", "reveal", "addFolder", "dragRegion"]
+    static var ops: [String] {
+        let base = ["get", "startAtLogin", "daemonAtLogin", "restartDaemon", "stopDaemon", "reveal", "addFolder", "dragRegion"]
+        return AppUpdater.canInstall ? base + ["installUpdate", "restartToUpdate"] : base
+    }
 
     func userContentController(_ controller: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
@@ -44,13 +53,21 @@ extension WebController: WKScriptMessageHandlerWithReply {
             return (["ok": true], nil)
         case "addFolder":
             return await addFolder()
+        case "installUpdate":
+            guard let feed = body["appcast"] as? String, let u = URL(string: feed), u.scheme == "https" else {
+                return (nil, "no https appcast")
+            }
+            updater.install(feed: feed)
+        case "restartToUpdate":
+            updater.restart()
         case "dragRegion":
             (webView as? DragWebView)?.overDragRegion = on
             return (nil, nil)
         default:
             return (nil, "unknown op")
         }
-        var r: [String: Any] = ["startAtLogin": loginItem.enabled, "daemonAtLogin": Self.daemonAtLogin, "ops": Self.ops]
+        var r: [String: Any] = ["startAtLogin": loginItem.enabled, "daemonAtLogin": Self.daemonAtLogin, "ops": Self.ops,
+                                "version": AppUpdater.version, "build": AppUpdater.build, "update": updater.state]
         if let e = loginItem.error { r["error"] = e }
         return (r, nil)
     }

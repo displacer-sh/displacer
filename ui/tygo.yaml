@@ -26,7 +26,9 @@ packages:
       import type * as device from "./device";
       import type * as maplayout from "./maplayout";
       import type * as marks from "./marks";
+      import type * as release from "./release";
     type_mappings:
+      release.Offer: "release.Offer"
       maplayout.Result: "maplayout.Result"
       maplayout.Trail: "maplayout.Trail"
       maplayout.Link: "maplayout.Link"
@@ -55,3 +57,6 @@ packages:
   - path: displacer.sh/displacer/internal/marks
     output_path: ui/src/api/gen/marks.ts
     include_files: [service.go]
+  - path: displacer.sh/displacer/internal/release
+    output_path: ui/src/api/gen/release.ts
+    include_files: [offer.go, notes.go]

@@ -63,11 +63,15 @@ func resolve(base, ref string) (string, error) {
 // errTooBig is a response over its limit.
 var errTooBig = errors.New("larger than allowed")
 
-// get copies raw's body into w, at most limit bytes. A channel's URL may
-// carry a token or a signature, so every URL in its errors is redacted. A channel's URL may
-// carry a token or a signature, so every URL in its errors is redacted. A channel's URL may
-// carry a token or a signature, so every URL in its errors is redacted.
+// get copies raw's body into w, at most limit bytes, with the Updater's
+// client.
 func (u *Updater) get(ctx context.Context, raw string, limit int64, w io.Writer) error {
+	return get(ctx, u.client, raw, limit, w)
+}
+
+// get copies raw's body into w, at most limit bytes. A channel's URL may
+// carry a token or a signature, so every URL in its errors is redacted.
+func get(ctx context.Context, client *http.Client, raw string, limit int64, w io.Writer) error {
 	if err := CheckURL(raw); err != nil {
 		return err
 	}
@@ -76,7 +80,7 @@ func (u *Updater) get(ctx context.Context, raw string, limit int64, w io.Writer)
 		return err
 	}
 	req.Header.Set("User-Agent", "displacer/"+version.Version)
-	resp, err := u.client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {

@@ -61,6 +61,9 @@ type Backend interface {
 	ConfirmMachine(ctx context.Context, name string, tags []string) (device.MachineInfo, error)
 	CancelMachine(name string)
 	RemoveMachine(ctx context.Context, name string) error
+	// AppUpdate is what the release channel offers the app at version
+	// app, read again now when check is set (appupdate.go).
+	AppUpdate(ctx context.Context, app string, check bool) AppUpdate
 	// UpdateMachine asks a machine to update itself now (update.go).
 	UpdateMachine(ctx context.Context, machine string, in MachineUpdateRequest) (MachineUpdate, error)
 	// EventHistory is a page of past events (history.go).

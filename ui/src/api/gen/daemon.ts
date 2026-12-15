@@ -4,6 +4,7 @@ import type * as wire from "./wire";
 import type * as device from "./device";
 import type * as maplayout from "./maplayout";
 import type * as marks from "./marks";
+import type * as release from "./release";
 
 //////////
 // source: advice.go
@@ -109,6 +110,25 @@ export interface StreamMessage {
 export interface Statuses {
   statuses: { [key: string]: controller.Status};
   asOf?: string /* RFC 3339 */;
+}
+
+//////////
+// source: appupdate.go
+
+/**
+ * AppUpdate is /app/v1/update's answer.
+ */
+export interface AppUpdate extends release.Offer {
+  /**
+   * Channel is false when no release channel is set: nothing is checked.
+   */
+  channel: boolean;
+  /**
+   * Appcast is the Sparkle feed to install from, absolute.
+   */
+  appcast?: string;
+  checked?: string /* RFC 3339 */; // when the channel was last read
+  error?: string; // why the last read failed
 }
 
 //////////

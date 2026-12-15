@@ -45,6 +45,8 @@ func manifest(args []string) error {
 	ver := fs.String("version", "", "the release's version (semver)")
 	out := fs.String("out", "", "where to write the manifest")
 	base := fs.String("base-url", "", "URL the binaries are published under; empty: next to the manifest")
+	notes := fs.String("notes", "", "the directory of each minor's notes (releases/0.4.md); empty: none")
+	appcast := fs.String("appcast", "", "the Mac app's Sparkle feed, relative to the manifest or absolute; empty: none")
 	_ = fs.Parse(args)
 	files := map[string]string{}
 	for _, a := range fs.Args() {
@@ -58,6 +60,12 @@ func manifest(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *notes != "" {
+		if m.Notes, err = release.LoadNotes(*notes, m.Version); err != nil {
+			return err
+		}
+	}
+	m.Appcast = *appcast
 	b, err := m.Marshal()
 	if err != nil {
 		return err

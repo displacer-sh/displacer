@@ -58,6 +58,7 @@ type Daemon struct {
 	exts     []Extension  // routes a build adds to the socket API (Extend)
 	attached []attachment // servers that live as long as the daemon (see Attach)
 	snap     *Snapshot    // every instance's status, kept for clients
+	updates  *appUpdates  // what the release channel offers the app; nil without a channel
 }
 
 // New prepares a daemon for this machine's node. nodeName is the name the
@@ -78,7 +79,7 @@ func New(cfg config.Config, pairs pairing.Store, nodeName string, log *slog.Logg
 	dm := &Daemon{started: time.Now(), cfg: cfg, pairs: pairs, log: log, nodeName: nodeName, identity: id,
 		projects: map[string]*project{}, subs: map[chan controller.Event]string{},
 		suppressed: map[string]bool{}, pending: map[string]bool{}, links: linkWatch{up: map[string]bool{}},
-		stats: newStatsBook(cfg.Daemon.StatsEvery), warm: newWarmer()}
+		stats: newStatsBook(cfg.Daemon.StatsEvery), warm: newWarmer(), updates: newAppUpdates(cfg.Update)}
 	dm.snap = NewSnapshot(dm, 0)
 	dm.rt = node.New(dockerengine.New(d, cfg.Runtime.ProxyImage), nodeName, dm.dialPeer, node.Options{
 		ReadyTimeout: cfg.Runtime.ReadyTimeout, ProxyImage: cfg.Runtime.ProxyImage, Log: log,

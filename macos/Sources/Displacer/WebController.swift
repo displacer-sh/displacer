@@ -22,6 +22,7 @@ final class WebController: NSObject {
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored let model: DaemonModel
     @ObservationIgnored let loginItem: LoginItem
+    @ObservationIgnored let updater: AppUpdater
 
     /// What to show instead of the page, when there is no page to show.
     private(set) var problem: String?
@@ -36,9 +37,10 @@ final class WebController: NSObject {
     /// class on its root element).
     private var fullScreen = false
 
-    init(model: DaemonModel, loginItem: LoginItem) {
+    init(model: DaemonModel, loginItem: LoginItem, updater: AppUpdater) {
         self.model = model
         self.loginItem = loginItem
+        self.updater = updater
         events = AppEvents(model: model)
         let conf = WKWebViewConfiguration()
         conf.websiteDataStore = Self.store
@@ -49,6 +51,7 @@ final class WebController: NSObject {
         webView = DragWebView(frame: .zero, configuration: conf)
         super.init()
         conf.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "displacerApp")
+        updater.onChange = { [weak self] in self?.sendUpdateState() }
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
@@ -70,6 +73,15 @@ final class WebController: NSObject {
                 }
             }
         }
+    }
+
+    /// Tells the page where an update's install is, as an `appUpdate`
+    /// message to `window.displacer.receive` (ui/src/host/README.md).
+    private func sendUpdateState() {
+        var m = updater.state
+        m["type"] = "appUpdate"
+        webView.callAsyncJavaScript("window.displacer && window.displacer.receive(m)",
+                                    arguments: ["m": m], in: nil, in: .page, completionHandler: nil)
     }
 
     /// Tells the page whether the window is in full screen.
