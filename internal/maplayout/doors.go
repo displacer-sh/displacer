@@ -2,22 +2,27 @@ package maplayout
 
 import "math"
 
-// Where a route meets a tile, and how it keeps its distance from the
-// others. A route meets a tile at the middle of one of its three lower
-// walls, the ones whose faces stand in front, or of a wall on the
-// territory's outline, straight out to the gutter beside that wall. A gutter costs more for each container beside it, and
-// much more where the container's raised top face covers it, so routes
-// keep clear of tiles where there is another way.
+// Where a route meets a tile, and where it runs between them. A tile is a
+// prism: its base sits on its slot and its top face is lifted by
+// TileLift. Between two tiles the ground that shows runs from one's base
+// to the other's top face, so every gap that shows is centred half a lift
+// above the gutter line between their slots. Routes on a host run on its
+// gutters drawn that much higher (lifted), so a road keeps to the middle
+// of the gap it is seen in. A route meets a tile square to a wall: a
+// lower wall at its base, an upper wall at its top face's edge. Two
+// neighbouring tiles join by a bridge straight across the gap between
+// them. A gutter costs a little more for each container beside it, and
+// much more where a tile leaves no gap to see it in.
 
 const (
 	// crowdBeside is what a gutter costs more, per unit of its length, for
 	// each container whose wall it runs beside.
-	crowdBeside = 0.35
-	// crowdHidden is what it costs more where that container's tile, as
-	// drawn, reaches over the gutter: a road there can't be seen.
+	crowdBeside = 0.2
+	// crowdHidden is what it costs more where the gap beside that
+	// container is too narrow for a road to show.
 	crowdHidden = 12.0
-	// clearHidden is how near a tile's drawn edge may come to a gutter's
-	// line before the gutter counts as covered.
+	// clearHidden is the least gap between a tile's drawn edge and a
+	// lifted gutter for the road there to show.
 	clearHidden = 0.04
 	// slotApothem is a slot's inradius: how far its gutters run from its centre.
 	slotApothem = 0.5
@@ -27,15 +32,15 @@ const (
 )
 
 // crowdOf is the extra cost of a gutter beside each wall of an occupied
-// slot (wall w joins corners w and w+1), from how far the tile reaches
-// toward it as drawn: its base on the lower walls, and its raised top face
-// on the upper ones.
+// slot (wall w joins corners w and w+1), from the gap between the tile's
+// drawn edge and the lifted gutter: half a lift less than the slot leaves
+// round its base, scaled by how upright the wall's normal is.
 func crowdOf(o Options) [6]float64 {
 	ap := o.TileRadius * cos30
 	var out [6]float64
 	for w := range 6 {
-		up := math.Max(0, -math.Sin(float64(30+60*w)*math.Pi/180))
-		if slotApothem-(ap+o.TileLift*up) < clearHidden {
+		up := math.Abs(math.Sin(float64(30+60*w) * math.Pi / 180))
+		if slotApothem-ap-o.TileLift*up/2 < clearHidden {
 			out[w] = crowdHidden
 		} else {
 			out[w] = crowdBeside
@@ -73,55 +78,29 @@ func (g *gutters) crowdEdges(at []Axial, crowd [6]float64, rim float64) map[edge
 	return out
 }
 
-// doorWalls is which walls of a tile a route may meet it at: its lower walls,
-// whose faces stand in front, and any wall on the territory's outline,
-// which faces out with nothing beyond it.
-type doorWalls [6]bool
-
-// opensOf is the walls a route may meet the tile with corners cs at.
-func (g *gutters) opensOf(cs map[int]int) doorWalls {
-	o := doorWalls{true, true, true}
-	for w := 3; w < 6; w++ {
-		u, ok1 := cs[w]
-		v, ok2 := cs[(w+1)%6]
-		o[w] = ok1 && ok2 && g.rim[u] && g.rim[v]
-	}
-	return o
-}
-
-// at is whether corner k is the end of an open wall.
-func (o doorWalls) at(k int) bool { return o[(k+5)%6] || o[k] }
-
-// door is where a route meets tile a: the corner of an open wall nearest
-// by road (d), ties to the lower corner, and of the open walls at that
-// corner the one whose gutter's middle is nearer the road's next point.
-// ok is false when no such corner is on the network.
-func door(cs map[int]int, o doorWalls, d []float64, next func(v int) Point, a Axial) (w, k int, ok bool) {
+// door is where a route meets tile a: its corner nearest by road (d),
+// ties to the lower corner, and of the two walls at that corner the one
+// whose gutter's middle is nearer the road's next point. ok is false
+// when no corner of a is on the network.
+func door(cs map[int]int, d []float64, next func(v int) Point, a Axial) (w, k int, ok bool) {
 	best := math.Inf(1)
 	k = -1
 	for c := range 6 {
-		if v, in := cs[c]; in && o.at(c) && d[v] < best-1e-12 {
+		if v, in := cs[c]; in && d[v] < best-1e-12 {
 			best, k = d[v], c
 		}
 	}
 	if k < 0 {
 		return 0, 0, false
 	}
-	return wallAt(k, o, next(cs[k]), a), k, true
+	return wallAt(k, next(cs[k]), a), k, true
 }
 
-// wallAt is the open wall at corner k whose gutter's middle is nearer p:
-// of walls k-1 and k, the one open, or if both are, the nearer. Nearer by
-// less than wallTie is a tie, which goes to wall k-1: p may come from a
-// band's path, which is rounded.
-func wallAt(k int, o doorWalls, p Point, a Axial) int {
+// wallAt is the wall at corner k (k-1 or k) whose gutter's middle is
+// nearer p. Nearer by less than wallTie is a tie, which goes to wall k-1:
+// p may come from a band's path, which is rounded.
+func wallAt(k int, p Point, a Axial) int {
 	lo, hi := (k+5)%6, k
-	switch {
-	case !o[lo]:
-		return hi
-	case !o[hi]:
-		return lo
-	}
 	if dist(gutterMid(a, hi), p) < dist(gutterMid(a, lo), p)-wallTie {
 		return hi
 	}
@@ -140,7 +119,33 @@ func onGutter(p Point, a Axial, w int) bool {
 	return onSegment(p, corner(a, w).point(), corner(a, (w+1)%6).point(), wallTie)
 }
 
-// wallMid is the middle of wall w of a tile of radius r at c.
-func wallMid(c Point, r float64, w int) Point {
-	return c.Add(polar(r*cos30, float64(30+60*w)))
+// tiles is how tiles are drawn: their radius and lift.
+type tiles struct{ r, lift float64 }
+
+// lifted is a gutter point drawn in the middle of the gap it shows in.
+func (t tiles) lifted(p Point) Point { return Point{p[0], p[1] - t.lift/2} }
+
+// meet is where a route meets wall w of the tile in slot a: the point of
+// the wall as drawn (the base's edge for a lower wall, the top face's for
+// an upper one) square to the lifted middle of the gutter beside it.
+func (t tiles) meet(a Axial, w int) Point {
+	c := a.Point()
+	if w >= 3 {
+		c = c.Add(Point{0, -t.lift})
+	}
+	m := c.Add(polar(t.r*cos30, float64(30+60*w)))
+	e := polar(1, float64(60*w+120))
+	u := math.Max(-t.r/2, math.Min(t.r/2, t.lifted(gutterMid(a, w)).Sub(m).Dot(e)))
+	return m.Add(e.Scale(u))
+}
+
+// across is the wall of slot a that faces slot b, if they are neighbours.
+func across(a, b Axial) (int, bool) {
+	mid := lerp(a.Point(), b.Point(), 0.5)
+	for w := range 6 {
+		if dist(gutterMid(a, w), mid) < 1e-6 {
+			return w, true
+		}
+	}
+	return 0, false
 }

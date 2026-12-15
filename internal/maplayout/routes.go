@@ -73,11 +73,13 @@ func (s *lay) tileCorner(c *ContainerShape, k int) Point {
 	return c.Centre.Add(polar(s.o.TileRadius, float64(60*k)))
 }
 
-// leave is a container's road to its host's trunk: from the middle of the
-// open wall that faces the trunk, straight out to the gutter, and along
-// the tree to the port's vertex.
+// leave is a container's road to its host's trunk: from the wall that
+// faces the trunk, straight out to the gutter, and along the tree to the
+// port's vertex, all lifted into the gaps; where the tree's root is the
+// port itself, the road runs on to the port from the vertex before it.
 func (s *lay) leave(c *ContainerShape, h *host, t *trunk) []Point {
 	g := s.gutterOf(h)
+	tl := tiles{s.o.TileRadius, s.o.TileLift}
 	cs := g.tileCorners(c.At)
 	next := func(v int) Point {
 		if t.prev[v] >= 0 {
@@ -85,16 +87,20 @@ func (s *lay) leave(c *ContainerShape, h *host, t *trunk) []Point {
 		}
 		return t.port
 	}
-	w, k, ok := door(cs, g.opensOf(cs), t.dist, next, c.At)
+	w, k, ok := door(cs, t.dist, next, c.At)
 	if !ok {
 		return s.leaveByCorner(c, g, cs, t)
 	}
-	out := []Point{wallMid(c.Centre, s.o.TileRadius, w), gutterMid(c.At, w)}
+	out := []Point{tl.meet(c.At, w), tl.lifted(gutterMid(c.At, w))}
 	if onGutter(t.port, c.At, w) {
 		return out
 	}
-	for _, v := range walk(t.prev, cs[k]) {
-		out = append(out, g.point(v))
+	vs := walk(t.prev, cs[k])
+	for i, v := range vs {
+		if i == len(vs)-1 && dist(g.point(v), t.port) < wallTie {
+			break
+		}
+		out = append(out, tl.lifted(g.point(v)))
 	}
 	return out
 }
@@ -174,23 +180,20 @@ func (s *lay) layRoutes(routes []Route, cs map[string]*ContainerShape, bands map
 	return out
 }
 
-// localRoute runs from tile a to tile b on one host through its gutters,
-// meandering by the route's own seed, from the middle of an open wall of
-// one to the middle of an open wall of the other.
+// localRoute runs from tile a to tile b on one host: straight across the
+// gap between them if they are neighbours, else through its gutters,
+// meandering by the route's own seed, from a wall of one to a wall of the
+// other, lifted into the gaps.
 func (s *lay) localRoute(a, b *ContainerShape, h *host, seed string) []Point {
+	tl := tiles{s.o.TileRadius, s.o.TileLift}
+	if w, ok := across(a.At, b.At); ok {
+		return []Point{tl.meet(a.At, w), tl.meet(b.At, (w+3)%6)}
+	}
 	g := s.gutterOf(h)
 	ca, cb := g.tileCorners(a.At), g.tileCorners(b.At)
-	oa := g.opensOf(ca)
 	src := map[int]float64{}
-	for c, v := range ca {
-		if oa.at(c) {
-			src[v] = 0
-		}
-	}
-	if len(src) == 0 {
-		for _, v := range ca {
-			src[v] = 0
-		}
+	for _, v := range ca {
+		src[v] = 0
 	}
 	d, prev := g.shortest(src, "route|"+seed, 0.6*s.o.Wiggle, s.crowdOn(h))
 	next := func(v int) Point {
@@ -199,13 +202,13 @@ func (s *lay) localRoute(a, b *ContainerShape, h *host, seed string) []Point {
 		}
 		return a.Centre
 	}
-	wb, kb, ok := door(cb, g.opensOf(cb), d, next, b.At)
+	wb, kb, ok := door(cb, d, next, b.At)
 	if !ok {
 		return []Point{a.Centre, b.Centre}
 	}
 	vs := walk(prev, cb[kb])
 	slices.Reverse(vs)
-	ak := -1
+	ak := 0
 	for c := range 6 {
 		if v, ok := ca[c]; ok && v == vs[0] {
 			ak = c
@@ -216,17 +219,12 @@ func (s *lay) localRoute(a, b *ContainerShape, h *host, seed string) []Point {
 	if len(vs) > 1 {
 		far = g.point(vs[1])
 	}
-	var out []Point
-	if ak >= 0 && oa.at(ak) {
-		wa := wallAt(ak, oa, far, a.At)
-		out = []Point{wallMid(a.Centre, s.o.TileRadius, wa), gutterMid(a.At, wa)}
-	} else {
-		out = []Point{s.tileCorner(a, max(ak, 0))}
-	}
+	wa := wallAt(ak, far, a.At)
+	out := []Point{tl.meet(a.At, wa), tl.lifted(gutterMid(a.At, wa))}
 	for _, v := range vs {
-		out = append(out, g.point(v))
+		out = append(out, tl.lifted(g.point(v)))
 	}
-	return append(out, gutterMid(b.At, wb), wallMid(b.Centre, s.o.TileRadius, wb))
+	return append(out, tl.lifted(gutterMid(b.At, wb)), tl.meet(b.At, wb))
 }
 
 // occupiedOf is each host's occupied slots, in a fixed order.

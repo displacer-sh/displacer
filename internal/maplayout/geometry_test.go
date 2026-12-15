@@ -121,8 +121,12 @@ func TestLayout_Scenarios_RoutesLandAndClear(t *testing.T) {
 					continue
 				}
 				a, b := cs[rt.From], cs[rt.To]
-				if !onBoundary(rt.Path[0], hexPoly(a.Centre, o.TileRadius), 1e-3) ||
-					!onBoundary(rt.Path[len(rt.Path)-1], hexPoly(b.Centre, o.TileRadius), 1e-3) {
+				// a route meets a lower wall at the base, an upper one at the top face
+				onTile := func(p, c Point) bool {
+					return onBoundary(p, hexPoly(c, o.TileRadius), 1e-3) ||
+						onBoundary(p, hexPoly(c.Add(Point{0, -o.TileLift}), o.TileRadius), 1e-3)
+				}
+				if !onTile(rt.Path[0], a.Centre) || !onTile(rt.Path[len(rt.Path)-1], b.Centre) {
 					t.Errorf("%s: does not start and end on its tiles", rt.ID)
 				}
 				for _, p := range samples(rt.Path, 0.01) {
