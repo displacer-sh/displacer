@@ -4,7 +4,7 @@
 #   NOTARY_PROFILE=displacer-notary macos/notarize.sh PATH...
 #
 # NOTARY_PROFILE names credentials saved in the keychain once with
-# `xcrun notarytool store-credentials` (see macos/README.md). Each PATH must
+# `xcrun notarytool store-credentials`. Each PATH must
 # be signed with a Developer ID (macos/sign.sh with SIGN_IDENTITY).
 # NOTARY_TIMEOUT is how long to wait for each answer (default 30m): a new
 # team's first submissions can take hours.

@@ -59,10 +59,6 @@ Put `~/.local/bin` on your `PATH` if `make install` says it isn't. For a Linux
 server, `make build-linux` builds `bin/displacer-linux-amd64` and
 `bin/displacer-linux-arm64`.
 
-A build from source is the open core. It has everything one person needs.
-Joining a team of two or more people (`invite`, `join`, `people`) comes with
-the release builds.
-
 ## Quick start
 
 The [`example/`](example/) project has three services: Postgres, a small HTTP
@@ -120,12 +116,6 @@ The user docs are at [displacer.sh/docs](https://displacer.sh/docs/):
 - [The Mac app](https://displacer.sh/docs/mac-app/), [Images, memory and sleep](https://displacer.sh/docs/resources/), [Security](https://displacer.sh/docs/security/)
 - [Configuration](https://displacer.sh/docs/configuration/), [CLI](https://displacer.sh/docs/cli/), [Troubleshooting](https://displacer.sh/docs/troubleshooting/)
 - [How Displacer works](https://displacer.sh/docs/how-it-works/), [Performance](https://displacer.sh/docs/performance/)
-
-## Status
-
-Early. 0.1 is the first release, and it changes fast. Your laptop and your
-servers can run different releases. Each machine shows its version, and
-Displacer turns off anything a server's version can't do yet.
 
 ## Contributing
 

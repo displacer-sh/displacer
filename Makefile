@@ -41,8 +41,8 @@ RELEASE_LDFLAGS   := -s -w $(LDVARS)
 # The Mac binaries' notary submission IDs, which make notary-status checks.
 # Outside DIST, so it's never uploaded with the release.
 NOTARY_LOG        := dist/notary-$(VERSION).txt
-# Sparkle's public EdDSA key, which the app checks updates against
-# (macos/README.md), and its tools, which SwiftPM fetches with the package.
+# Sparkle's public EdDSA key, which the app checks updates with, and its
+# tools, which SwiftPM fetches with the package.
 SPARKLE_PUBLIC_KEY ?= $(shell cat macos/sparkle.pub 2>/dev/null)
 SPARKLE_BIN       := macos/.build/artifacts/sparkle/Sparkle/bin
 
@@ -69,7 +69,7 @@ build-linux: ## the same for Linux servers (arm64 and amd64), static
 release: ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published (default: its GitHub release), SIGN_IDENTITY and NOTARY_PROFILE for the Mac, MAC=0 for Linux alone)
 	@test -n "$(RELEASE_KEY)" || { echo "set RELEASE_KEY to the minisign secret key's path"; exit 1; }
 ifneq ($(MAC),0)
-	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE: the Mac binaries are signed and notarized (macos/README.md)"; exit 1; }
+	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE: the Mac binaries are signed and notarized"; exit 1; }
 endif
 	@test -n "$(RELEASE_URL)" || { echo "set RELEASE_URL to where dist/VERSION is published (the app's feed names its download there)"; exit 1; }
 	@test -n "$(RELEASE_KEYS)" || { echo "no public key in deploy/release/*.pub: agents built now could verify nothing"; exit 1; }
@@ -105,7 +105,7 @@ endif
 # accepts them, a copy downloaded with a browser won't open (curl and
 # Homebrew installs aren't affected).
 notary-status: ## Apple's answer for dist/VERSION's Mac binaries (NOTARY_PROFILE); exits 2 while one is In Progress
-	@test -n "$(NOTARY_PROFILE)" || { echo "set NOTARY_PROFILE (macos/README.md)"; exit 1; }
+	@test -n "$(NOTARY_PROFILE)" || { echo "set NOTARY_PROFILE"; exit 1; }
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" macos/notary-status.sh $(NOTARY_LOG)
 
 # Linux packages of the release's binaries: a .deb and an .rpm for each
@@ -142,8 +142,8 @@ app: ui build ## the macOS menu bar app, bin/Displacer.app, with the UI (Swift; 
 	SIGN_IDENTITY="$(SIGN_IDENTITY)" macos/build.sh $(VERSION)
 
 app-dist: ## the app to hand out, for Apple silicon and Intel: displacer (RELEASE_SRC's) inside, signed with SIGN_IDENTITY, notarized with NOTARY_PROFILE, zipped as bin/Displacer.zip
-	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE (macos/README.md)"; exit 1; }
-	@test -n "$(SPARKLE_PUBLIC_KEY)" || { echo "no macos/sparkle.pub: the app couldn't check its updates (macos/README.md)"; exit 1; }
+	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE"; exit 1; }
+	@test -n "$(SPARKLE_PUBLIC_KEY)" || { echo "no macos/sparkle.pub: the app couldn't check its updates"; exit 1; }
 	$(MAKE) ui app-cli
 	UNIVERSAL=1 DISPLACER_CLI=bin/app/displacer SIGN_IDENTITY="$(SIGN_IDENTITY)" SPARKLE_PUBLIC_KEY="$(SPARKLE_PUBLIC_KEY)" \
 		macos/build.sh --bundle-cli $(VERSION)
