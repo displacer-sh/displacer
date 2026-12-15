@@ -25,7 +25,7 @@
 #
 # To have the agent update itself, name a release channel in agent.env:
 #
-#   DISPLACER_UPDATE_URL=https://example.com/displacer/stable/manifest.json
+#   DISPLACER_UPDATE_URL=https://github.com/displacer-sh/displacer/releases/latest/download/manifest.json
 #
 # It checks every 6h (DISPLACER_UPDATE_EVERY), verifies the release's
 # signature and sha256, replaces /usr/local/bin/displacer and exits with

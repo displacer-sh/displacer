@@ -38,14 +38,17 @@ Build from source. You need Go 1.27 or newer, `git`, `make` and Docker.
 git clone https://github.com/displacer-sh/displacer
 cd displacer
 make install          # builds displacer and puts it in ~/.local/bin
-make app              # optional, on a Mac: the menu bar app in bin/Displacer.app
+make app              # optional, on a Mac: the menu bar app in bin/Displacer.app (also needs Node and the Xcode command-line tools)
 ```
 
 Put `~/.local/bin` on your `PATH` if `make install` says it isn't. For a Linux
 server, `make build-linux` builds `bin/displacer-linux-amd64` and
 `bin/displacer-linux-arm64`.
 
-Signed releases and a Homebrew tap are coming.
+A build from source is the open core: everything one person needs, with a
+team of one. Joining a team of two or more people (`invite`, `join`,
+`people`) comes with the release builds. Signed releases, a Homebrew tap and
+an apt repository are coming.
 
 ## Quick start
 
