@@ -51,8 +51,11 @@
 .ov-add kbd { font: 11.5px var(--sans); color: var(--text-secondary); }
 
 /* Working now */
-.ov-wr { --cols: 24px minmax(0, 150px) minmax(0, 1fr) minmax(0, 84px) 52px; }
+.ov-wr { --cols: 48px minmax(0, 150px) minmax(0, 1fr) minmax(0, 84px) 52px; }
+.ov-wr .agn { display: inline-flex; align-items: center; gap: 5px; }
+.ov-wr .agn .n { font-size: 11.5px; color: var(--text-secondary); }
 .ov-wr .br { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-wr .live.said { color: var(--text-secondary); }
 .ov-wr .pj { font-size: 12.5px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-wr .du { font-size: 11.5px; color: var(--text-secondary); justify-self: end; white-space: nowrap; }
 
@@ -106,7 +109,7 @@
 @container content (min-width: 760px) {
   .ov-pt { --cols: minmax(110px, 1.2fr) 92px minmax(124px, 1fr) 64px 88px; }
   .ov-pt .c-m { display: flex; }
-  .ov-wr { --cols: 24px minmax(0, 170px) minmax(0, 1fr) minmax(0, 96px) 56px; }
+  .ov-wr { --cols: 48px minmax(0, 170px) minmax(0, 1fr) minmax(0, 96px) 56px; }
   .ov-mr { --cols: 18px minmax(0, 1fr) auto auto 28px; }
   .ov-mr .cores { display: block; }
 }

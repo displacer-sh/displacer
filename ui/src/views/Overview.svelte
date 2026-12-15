@@ -78,10 +78,12 @@
         <div class="rows">
           {#each d.work as w (w.key)}
             <a class="row ov-wr" href={w.href}>
-              {@render keycap(w.agent)}
+              <span class="agn">
+                {@render keycap(w.agent)}{#if w.n > 1}<span class="n mono" aria-label="{w.n} agents">×{w.n}</span>{/if}
+              </span>
               <span class="br mono">{w.branch}</span>
-              <span class="live">
-                {#if w.live}{@html trail(w.anim)}<span>{w.live}</span>{/if}
+              <span class="live" class:said={!w.busy}>
+                {#if w.busy}{@html trail(w.anim)}{/if}{#if w.live}<span>{w.live}</span>{/if}
               </span>
               <span class="pj">{w.project}</span>
               <span class="du mono">{w.since}</span>

@@ -34,6 +34,9 @@ type CodingAgent struct {
 	// shows (internal/marks), filled in when Info is served.
 	Name string `json:"name,omitempty"`
 	Mark string `json:"mark,omitempty"`
+	// Doing is what its last call through displacer says it is at, in a
+	// few words ("editing api"); "" until it asks for something.
+	Doing string `json:"doing,omitempty"`
 }
 
 // codingBook holds the attached coding agents. It has its own lock: Info

@@ -228,16 +228,14 @@ struct MenuPanel: View {
     }
 
     private func workingRow(_ agents: [DaemonInfo.CodingAgent]) -> some View {
-        let byID = Dictionary((model.info?.projects ?? []).map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
-        let names = agents.map { a -> String in
-            if let i = a.instance, let p = byID[i] { return p.branch.flatMap { $0.isEmpty ? nil : $0 } ?? p.project }
-            return URL(fileURLWithPath: a.dir).lastPathComponent
-        }
+        let groups = WorkLines.workGroups(agents, projects: model.info?.projects ?? [])
         return PanelRow(id: "wk", panel: panel, height: 32, action: { openUI("/") }) {
             HStack(spacing: 3) {
-                ForEach(agents.prefix(4)) { a in AgentTile(glyph: CodingAgentMark.of(a).glyph, size: 20).help(CodingAgentMark.of(a).name) }
+                ForEach(groups.prefix(4), id: \.id) { g in
+                    AgentTile(glyph: CodingAgentMark.of(g.first).glyph, size: 20).help(CodingAgentMark.of(g.first).name)
+                }
             }
-            Text(names.joined(separator: " · ")).font(.system(size: 11, design: .monospaced)).foregroundStyle(H.text2)
+            Text(WorkLines.workLine(groups)).font(.system(size: 11, design: .monospaced)).foregroundStyle(H.text2)
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
         }

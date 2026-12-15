@@ -40,6 +40,8 @@ struct DaemonInfo: Decodable, Equatable {
         let dir: String
         /// The running instance whose directory holds dir, if any.
         let instance: String?
+        /// What its last call through displacer says it is at ("editing api"), if anything.
+        let doing: String?
     }
 
     let node: String

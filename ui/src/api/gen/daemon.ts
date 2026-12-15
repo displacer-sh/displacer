@@ -218,6 +218,11 @@ export interface CodingAgent {
    */
   name?: string;
   mark?: string;
+  /**
+   * Doing is what its last call through displacer says it is at, in a
+   * few words ("editing api"); "" until it asks for something.
+   */
+  doing?: string;
 }
 
 //////////

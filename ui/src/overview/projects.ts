@@ -84,45 +84,75 @@ export function projectRows(info: Info, statuses: Record<string, Status>, pins: 
   return out.sort((a, b) => b.agents.length - a.agents.length || b.running - a.running);
 }
 
-/** WorkRow is one coding agent at work, as Working now shows it. */
+/** WorkRow is the coding agents of one kind at work in one instance, as Working now shows them. */
 export interface WorkRow {
-  key: number;
+  key: string;
   agent: AgentMark;
+  /** How many agents the row stands for: several often share one checkout. */
+  n: number;
   branch: string;
-  /** What it's changing now. */
+  /** What the instance is changing now, else what the row's agents last asked displacer for. */
   live: string;
+  /** Whether live is the instance changing, which shows a trail. */
+  busy: boolean;
   /** The screen's one moving trail: the newest live work. */
   anim: boolean;
   project: string;
   href: string;
+  /** How long the row's first agent has been there. */
   since: string;
 }
 
-/** workRows is each coding agent working in an instance, in the table's project order, newest first within one. */
+type workGroup = WorkRow & { oldest: number; newest: number; doing: string[] };
+
+/**
+ * workRows is the coding agents working in instances, one row per instance and kind of agent, in the table's
+ * project order, newest first within one.
+ */
 export function workRows(info: Info, statuses: Record<string, Status>, order: ProjectRow[], now: number): WorkRow[] {
   const rank = new Map(order.map((p, i) => [p.name, i]));
   const rankOf = (p: string) => rank.get(p) ?? order.length;
   const byID = new Map((info.projects ?? []).map((p) => [p.name, p]));
-  const rows: (WorkRow & { ms: number })[] = [];
+  const groups = new Map<string, workGroup>();
   for (const a of info.codingAgents ?? []) {
     const p = a.instance ? byID.get(a.instance) : undefined;
     if (!p) continue;
+    const mark = agentMark(a);
+    const key = `${p.name} ${mark.slug} ${mark.name}`;
     const ms = Math.max(0, now - Date.parse(a.since));
-    rows.push({
-      key: a.id,
-      agent: agentMark(a),
-      branch: p.instance === "base" ? "main" : p.branch || p.instance,
-      live: liveText(statuses[p.name]),
-      anim: false,
-      project: p.project,
-      href: paths.activity(p.project),
-      since: duration(ms),
-      ms,
-    });
+    let g = groups.get(key);
+    if (!g) {
+      const live = liveText(statuses[p.name]);
+      g = {
+        key,
+        agent: mark,
+        n: 0,
+        branch: p.instance === "base" ? "main" : p.branch || p.instance,
+        live,
+        busy: live !== "",
+        anim: false,
+        project: p.project,
+        href: paths.activity(p.project),
+        since: "",
+        oldest: ms,
+        newest: ms,
+        doing: [],
+      };
+      groups.set(key, g);
+    }
+    g.n++;
+    g.oldest = Math.max(g.oldest, ms);
+    g.newest = Math.min(g.newest, ms);
+    if (a.doing && !g.doing.includes(a.doing)) g.doing.push(a.doing);
   }
-  rows.sort((a, b) => rankOf(a.project) - rankOf(b.project) || a.ms - b.ms);
-  let newest: (typeof rows)[number] | undefined;
-  for (const r of rows) if (r.live && (!newest || r.ms < newest.ms)) newest = r;
+  const rows = [...groups.values()];
+  for (const g of rows) {
+    g.since = duration(g.oldest);
+    if (!g.busy) g.live = g.doing.join(" · ");
+  }
+  rows.sort((a, b) => rankOf(a.project) - rankOf(b.project) || a.newest - b.newest);
+  let newest: workGroup | undefined;
+  for (const r of rows) if (r.busy && (!newest || r.newest < newest.newest)) newest = r;
   if (newest) newest.anim = true;
-  return rows.map(({ ms: _, ...r }) => r);
+  return rows.map(({ oldest: _o, newest: _n, doing: _d, ...r }) => r);
 }

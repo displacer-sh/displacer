@@ -51,6 +51,7 @@ func (d *Daemon) handleCodingCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Agent = a.label()
+	d.coding.noteDoing(id, doing(c))
 	c.Args = boundArgs(c.Args)
 	c.Result = firstLine(c.Result, 120)
 	c.Error = firstLine(c.Error, 400)

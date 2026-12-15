@@ -235,6 +235,27 @@ describe("projects and work", () => {
       ["main", "starting q", false, "1 h 30", "/p/blog/activity"],
     ]);
   });
+
+  it("folds agents of one kind in one checkout into a row that says what they asked for", () => {
+    const { info } = world();
+    const shop = (id: number, since: string, doing?: string) => ({
+      id,
+      client: "claude-code",
+      dir: "",
+      since,
+      instance: "shop.feat-x",
+      doing,
+    });
+    info.codingAgents = [
+      shop(1, "2026-12-13T11:48:00Z", "editing api"),
+      shop(2, "2026-12-13T11:20:00Z"),
+      shop(3, "2026-12-13T11:50:00Z", "running its branch"),
+    ];
+    const w = workRows(info, {}, [], NOW);
+    expect(w.map((r) => [r.n, r.branch, r.live, r.busy, r.anim, r.since])).toEqual([
+      [3, "feat/x", "editing api · running its branch", false, false, "40 min"],
+    ]);
+  });
 });
 
 describe("attention", () => {
