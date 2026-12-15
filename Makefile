@@ -65,6 +65,9 @@ ifneq ($(MAC),0)
 endif
 	@test -n "$(RELEASE_URL)" || { echo "set RELEASE_URL to where dist/VERSION is published (the app's feed names its download there)"; exit 1; }
 	@test -n "$(RELEASE_KEYS)" || { echo "no public key in deploy/release/*.pub: agents built now could verify nothing"; exit 1; }
+	@test ! -f site/public/install.sh || for k in $$(echo "$(RELEASE_KEYS)" | tr , ' '); do \
+		grep -qF -- "$$k" site/public/install.sh || { echo "site/public/install.sh doesn't trust $$k: add it to KEYS"; exit 1; }; \
+	done
 	@case "$(VERSION)" in *dirty*) echo "$(VERSION): commit first"; exit 1;; esac
 	@go run ./cmd/release check-version $(if $(PRERELEASE),-allow-prerelease) $(VERSION)
 	rm -rf $(DIST) && mkdir -p $(DIST)
