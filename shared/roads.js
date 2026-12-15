@@ -211,6 +211,14 @@ export function roads(layout, where) {
     return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)];
   };
   const far = (p, q) => hypot(p[0] - q[0], p[1] - q[1]);
+  const onSeg = (p, a, b, eps) => {
+    const e = [b[0] - a[0], b[1] - a[1]];
+    const u = Math.min(
+      1,
+      Math.max(0, ((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]) / (e[0] * e[0] + e[1] * e[1])),
+    );
+    return far(p, [a[0] + e[0] * u, a[1] + e[1] * u]) <= eps;
+  };
   const wallAt = (k, p, ax) => {
     const lo = Math.max(k - 1, 0);
     const hi = Math.min(k, 2);
@@ -244,7 +252,13 @@ export function roads(layout, where) {
     }
     const key = occ.map((a) => a.join(",")).join(";");
     if (n.crowdKey === key) return n.crowdMap;
+    // A gutter along the outline (both ends on the rim) costs rimCost more.
     const m = new Map();
+    const rim = new Set(n.rim ?? []);
+    n.adj.forEach((vs, u) => {
+      for (const v of vs ?? [])
+        if (u < v && rim.has(u) && rim.has(v)) m.set(u + "," + v, n.rimCost ?? 0);
+    });
     for (const ax of occ) {
       const cs = corners(n, ax);
       for (let w = 0; w < 6; w++) {
@@ -263,14 +277,17 @@ export function roads(layout, where) {
   const leave = (hid, ax, band, portAt) => {
     const n = nets[hid];
     const port = n?.ports[band];
-    if (!n || port === undefined) return null;
+    if (!n || !port?.length) return null;
     const crowd = crowdOn(hid);
     const tk = band + "|" + hid;
     let t = n.trunks.get(tk);
-    if (!t) n.trunks.set(tk, (t = shortest(n, [port], "trunk|" + tk, crowd)));
+    if (!t) n.trunks.set(tk, (t = shortest(n, port, "trunk|" + tk, crowd)));
     const cs = corners(n, ax);
     const next = (v) => (t.prev[v] >= 0 ? n.pts[t.prev[v]] : portAt);
     const dr = door(cs, t.d, next, ax);
+    // A port on the gutter at the door is met straight from the wall.
+    if (dr && onSeg(portAt, vpt(ax, dr.w), vpt(ax, (dr.w + 1) % 6), WALL_TIE))
+      return [wallMid(ax, dr.w), gutterMid(ax, dr.w)];
     if (dr)
       return [
         wallMid(ax, dr.w),

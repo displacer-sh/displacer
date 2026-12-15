@@ -50,9 +50,17 @@ type edgeKey [2]int
 func edgeOf(u, v int) edgeKey { return edgeKey{min(u, v), max(u, v)} }
 
 // crowdEdges is each gutter edge's extra cost on a host whose slots at
-// are occupied.
-func (g *gutters) crowdEdges(at []Axial, crowd [6]float64) map[edgeKey]float64 {
+// are occupied: rim for a gutter along the outline, and crowd for each
+// container beside it.
+func (g *gutters) crowdEdges(at []Axial, crowd [6]float64, rim float64) map[edgeKey]float64 {
 	out := map[edgeKey]float64{}
+	for u, vs := range g.adj {
+		for _, v := range vs {
+			if u < v && g.rim[u] && g.rim[v] {
+				out[edgeOf(u, v)] += rim
+			}
+		}
+	}
 	for _, a := range at {
 		for w := range 6 {
 			u, ok1 := g.idx[corner(a, w)]
@@ -104,6 +112,13 @@ func wallAt(k int, p Point, a Axial) int {
 // gutterMid is the middle of the gutter beside wall w of slot a.
 func gutterMid(a Axial, w int) Point {
 	return lerp(corner(a, w).point(), corner(a, (w+1)%6).point(), 0.5)
+}
+
+// onGutter is whether p lies on the gutter beside wall w of slot a: a
+// band's port there is met straight from the wall. The tolerance allows
+// for a Result's rounding.
+func onGutter(p Point, a Axial, w int) bool {
+	return onSegment(p, corner(a, w).point(), corner(a, (w+1)%6).point(), wallTie)
 }
 
 // wallMid is the middle of wall w of a tile of radius r at c.

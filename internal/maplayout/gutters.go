@@ -14,14 +14,23 @@ type gutters struct {
 	keys []vkey
 	idx  map[vkey]int
 	adj  [][]int
+	rim  []bool // within rimBand of the territory's outline
 }
+
+// rimBand is how near a territory's outline a vertex is on its rim. A
+// road along the rim would lie on the outline, so a gutter there costs
+// rimCost more: routes take it only to reach a band's port.
+const (
+	rimBand = 0.1
+	rimCost = 4.0
+)
 
 // buildGutters builds a host's gutter network: the vertices at the
 // corners of its slots and of the ring beyond them that lie inside its
-// territory, and the edges joining them.
+// territory or on its outline, and the edges joining them.
 func buildGutters(h *host) *gutters {
 	g := &gutters{idx: map[vkey]int{}}
-	inside := func(v vkey) bool { return insideConvex(h.poly, v.point(), 0.1) }
+	inside := func(v vkey) bool { return insideConvex(h.poly, v.point(), 0) || onOutline(h.poly, v.point()) }
 	around := spiral(slotCount(h.rings + 1))
 	for _, a := range around {
 		for c := range 6 {
@@ -42,8 +51,10 @@ func buildGutters(h *host) *gutters {
 		}
 		return 0
 	})
+	g.rim = make([]bool, len(g.keys))
 	for i, v := range g.keys {
 		g.idx[v] = i
+		g.rim[i] = !insideConvex(h.poly, v.point(), rimBand)
 	}
 	g.adj = make([][]int, len(g.keys))
 	for _, a := range around {
@@ -63,6 +74,29 @@ func buildGutters(h *host) *gutters {
 }
 
 func (g *gutters) point(i int) Point { return g.keys[i].point() }
+
+// onOutline is whether p lies on the polygon's outline.
+func onOutline(poly []Point, p Point) bool {
+	for i := range poly {
+		if onSegment(p, poly[i], poly[(i+1)%len(poly)], 1e-6) {
+			return true
+		}
+	}
+	return false
+}
+
+// portSources are the vertices a band's port at p roots its trunk at: the
+// two ends of the gutter it lies on, or else the one portVertex picks.
+func (g *gutters) portSources(p, normal Point, solid, padded [][]Point) []int {
+	for u, vs := range g.adj {
+		for _, v := range vs {
+			if u < v && onSegment(p, g.point(u), g.point(v), 1e-6) {
+				return []int{u, v}
+			}
+		}
+	}
+	return []int{g.portVertex(p, normal, solid, padded)}
+}
 
 // shortest runs Dijkstra from the sources (vertex -> starting cost). An
 // edge costs its length, scaled by up to 1+noise by a hash of the seed and

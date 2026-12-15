@@ -9,7 +9,7 @@ import (
 // band from that host follows it, so they bundle into one trunk.
 type trunk struct {
 	port Point
-	pv   int
+	src  []int // the vertices the tree is rooted at
 	dist []float64
 	prev []int
 }
@@ -41,9 +41,13 @@ func (s *lay) trunkOf(h *host, b *Band, end int) *trunk {
 	}
 	g := s.gutterOf(h)
 	port := b.Ports[end]
-	pv := g.portVertex(port.At, port.Normal, s.solid(h), s.solidPadded(h))
-	d, p := g.shortest(map[int]float64{pv: 0}, "trunk|"+k, 0.6*s.o.Wiggle, s.crowdOn(h))
-	t := &trunk{port: port.At, pv: pv, dist: d, prev: p}
+	src := g.portSources(port.At, port.Normal, s.solid(h), s.solidPadded(h))
+	from := map[int]float64{}
+	for _, v := range src {
+		from[v] = 0
+	}
+	d, p := g.shortest(from, "trunk|"+k, 0.6*s.o.Wiggle, s.crowdOn(h))
+	t := &trunk{port: port.At, src: src, dist: d, prev: p}
 	s.trunks[k] = t
 	return t
 }
@@ -51,7 +55,7 @@ func (s *lay) trunkOf(h *host, b *Band, end int) *trunk {
 // crowdOn is the extra cost of each of h's gutters for the containers
 // beside it.
 func (s *lay) crowdOn(h *host) map[edgeKey]float64 {
-	return s.gutterOf(h).crowdEdges(s.occupied[h.ID], crowdOf(s.o))
+	return s.gutterOf(h).crowdEdges(s.occupied[h.ID], crowdOf(s.o), rimCost)
 }
 
 // solidPadded is every slot's silhouette on a host grown by a margin: a
@@ -86,6 +90,9 @@ func (s *lay) leave(c *ContainerShape, h *host, t *trunk) []Point {
 		return s.leaveByCorner(c, g, cs, t)
 	}
 	out := []Point{wallMid(c.Centre, s.o.TileRadius, w), gutterMid(c.At, w)}
+	if onGutter(t.port, c.At, w) {
+		return out
+	}
 	for _, v := range walk(t.prev, cs[k]) {
 		out = append(out, g.point(v))
 	}

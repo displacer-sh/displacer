@@ -244,9 +244,11 @@ export interface RoutePath {
 export interface Roads {
   vertices: number /* int */[][];
   adj: number /* int */[][];
-  ports: { [key: string]: number /* int */};
+  ports: { [key: string]: number /* int */[]};
   noise: number /* float64 */;
   crowd: number /* float64 */[];
+  rim: number /* int */[];
+  rimCost: number /* float64 */;
 }
 
 //////////

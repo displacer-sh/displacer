@@ -27,7 +27,11 @@ export interface Laid {
 export interface RoadNet {
   vertices: number[][];
   adj: number[][];
-  ports: Record<string, number>;
+  /** The vertices each band's road tree is rooted at. */
+  ports: Record<string, number[] | null>;
+  /** Vertices near the territory's outline: a gutter between two costs rimCost more. */
+  rim?: number[] | null;
+  rimCost?: number;
   noise: number;
   /** What a gutter costs more, by the wall of an occupied slot it runs beside. */
   crowd?: number[];

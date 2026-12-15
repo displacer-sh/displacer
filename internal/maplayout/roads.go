@@ -40,11 +40,13 @@ import "slices"
 //     its starting corner whose gutter middle is nearer the road's second
 //     vertex, or the far gutter middle if there is none.
 type Roads struct {
-	Vertices [][2]int       `json:"vertices"`
-	Adj      [][]int        `json:"adj"`
-	Ports    map[string]int `json:"ports"`
-	Noise    float64        `json:"noise"`
-	Crowd    [6]float64     `json:"crowd"`
+	Vertices [][2]int         `json:"vertices"`
+	Adj      [][]int          `json:"adj"`
+	Ports    map[string][]int `json:"ports"`
+	Noise    float64          `json:"noise"`
+	Crowd    [6]float64       `json:"crowd"`
+	Rim      []int            `json:"rim"`
+	RimCost  float64          `json:"rimCost"`
 }
 
 // addRoads adds each host's gutter network to its HostShape, for
@@ -54,14 +56,17 @@ func (s *lay) addRoads(res *Result) {
 		hs := &res.Hosts[i]
 		h := s.byID[hs.ID]
 		g := s.gutterOf(h)
-		rd := &Roads{Adj: g.adj, Ports: map[string]int{}, Noise: 0.6 * s.o.Wiggle, Crowd: crowdOf(s.o)}
+		rd := &Roads{Adj: g.adj, Ports: map[string][]int{}, Noise: 0.6 * s.o.Wiggle, Crowd: crowdOf(s.o), RimCost: rimCost}
 		for _, v := range g.keys {
 			rd.Vertices = append(rd.Vertices, [2]int{v.X, v.Y})
+			if g.rim[g.idx[v]] {
+				rd.Rim = append(rd.Rim, g.idx[v])
+			}
 		}
 		for j := range res.Bands {
 			b := &res.Bands[j]
 			if end := slices.Index([]string{b.A, b.B}, h.ID); end >= 0 {
-				rd.Ports[b.ID] = s.trunkOf(h, b, end).pv
+				rd.Ports[b.ID] = s.trunkOf(h, b, end).src
 			}
 		}
 		hs.Roads = rd
