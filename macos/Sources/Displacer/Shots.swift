@@ -23,7 +23,7 @@ enum Shots {
         for (name, f, log) in panelStates() {
             model.load(f)
             reach.load(log: log, binary: "0.9.4 (a1c3f2e, 2026-12-12)")
-            let v = MenuPanel(model: model, reach: reach, panel: panel, openUI: { _ in })
+            let v = MenuPanel(model: model, reach: reach, panel: panel, updater: AppUpdater(), openUI: { _ in })
                 .environment(\.colorScheme, .dark)
             write(v, dir.appendingPathComponent("f-menubar-\(name).png"), dark: true)
         }

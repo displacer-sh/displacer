@@ -26,8 +26,15 @@ var demoRelease = rel.Manifest{
 	},
 }
 
+// demoApp is the version the demo world's app is on when the page doesn't
+// say: a page in a plain browser has no app to ask.
+const demoApp = "0.2.3"
+
 // AppUpdate offers the demo release to whatever version the app is.
 func (b *Backend) AppUpdate(_ context.Context, app string, _ bool) daemon.AppUpdate {
+	if app == "" {
+		app = demoApp
+	}
 	return daemon.AppUpdate{
 		Offer:   rel.Suggest(app, demoRelease),
 		Channel: true,

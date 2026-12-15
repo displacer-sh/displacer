@@ -35,6 +35,9 @@ cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 # SwiftPM's resource bundle (the poster face and its licence), where
 # Poster.swift looks for it in an app.
 cp -R "$bin_path/Displacer_Displacer.bundle" "$app/Contents/Resources/"
+# The notices of what the app carries besides its own code (Sparkle's MIT).
+rm -rf "$app/Contents/Resources/Licenses"
+cp -R "$here/Licenses" "$app/Contents/Resources/Licenses"
 # The window's UI (the NewUI default), built by `npm -w ui run build`.
 if [ -f "$root/ui/dist/index.html" ]; then
 	rm -rf "$app/Contents/Resources/ui"

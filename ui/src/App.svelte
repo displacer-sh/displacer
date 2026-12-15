@@ -36,12 +36,14 @@
   import Projects from "./views/Projects.svelte";
   import Settings from "./views/Settings.svelte";
   import Team from "./views/Team.svelte";
+  import WhatsNew from "./views/WhatsNew.svelte";
+  import { updates } from "./update/store.svelte";
 
   let search: Search;
   const here = $derived(place(route.path));
 
   $effect(() => {
-    const undo = [install(nav), follow(), fleet.start(), link.start(), theme.start()];
+    const undo = [install(nav), follow(), fleet.start(), link.start(), theme.start(), updates.start()];
     return () => undo.forEach((f) => f());
   });
 
@@ -152,6 +154,8 @@
         <Team place={here} />
       {:else if here.view === "account"}
         <Account place={here} />
+      {:else if here.view === "whats-new"}
+        <WhatsNew place={here} />
       {:else}
         <NotYet place={here} />
       {/if}

@@ -354,6 +354,11 @@ export interface Info {
    */
   host?: string;
   pid: number /* int */;
+  /**
+   * Version is the daemon's build (version.Version). The app restarts a
+   * daemon it carries when an update leaves the two apart.
+   */
+  version?: string;
   agents: AgentInfo[];
   projects: ProjectInfo[];
   /**

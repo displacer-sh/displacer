@@ -139,7 +139,7 @@ struct PanelHost: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        MenuPanel(model: model, reach: reach, panel: panel,
+        MenuPanel(model: model, reach: reach, panel: panel, updater: web.updater,
                   openUI: { path in
                       dismissPanel()
                       openWindow(id: "ui")

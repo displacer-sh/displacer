@@ -1,6 +1,15 @@
 import Foundation
 import Observation
 
+/// GET /app/v1/update's answer, as much as the panel reads: what the
+/// release channel offers this app (internal/daemon.AppUpdate).
+struct AppOffer: Decodable, Equatable {
+    let kind: String?
+    let version: String?
+    /// A new minor or major, which the app suggests; a patch it only marks.
+    var suggested: Bool { kind == "minor" || kind == "major" }
+}
+
 /// GET /v1/info (internal/daemon.Info).
 struct DaemonInfo: Decodable, Equatable {
     struct Agent: Decodable, Equatable, Identifiable {
@@ -46,6 +55,8 @@ struct DaemonInfo: Decodable, Equatable {
 
     let node: String
     let pid: Int
+    /// The daemon's build; nil from a daemon that doesn't say.
+    let version: String?
     let agents: [Agent]
     let projects: [Project]
     let codingAgents: [CodingAgent]?
@@ -322,6 +333,22 @@ final class DaemonModel {
         }
     }
 
+    /// What the release channel offers this app, for the panel's row.
+    private(set) var appOffer: AppOffer?
+    @ObservationIgnored private var offerAt: Date?
+
+    /// Re-reads the offer at most hourly: the daemon reads its channel
+    /// less often than that.
+    private func refreshOffer() async {
+        if let at = offerAt, Date().timeIntervalSince(at) < 3600 { return }
+        offerAt = Date()
+        let api = self.api
+        let q = "/app/v1/update?app=" + (AppUpdater.build.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+        if case .success(let o) = await Task.detached(operation: { Result { try api.json(AppOffer.self, "GET", q) } }).value {
+            if appOffer != o { appOffer = o }
+        }
+    }
+
     /// Re-reads /v1/info now.
     func refresh() async {
         let api = self.api
@@ -341,6 +368,8 @@ final class DaemonModel {
                 await refreshPrefs()
             }
             noteStartSteps()
+            if let from = AppUpdater.takeDaemonRestart(), i.version == from { restartDaemon() }
+            await refreshOffer()
             await refreshJudgments()
         case .failure:
             if info != nil { goneAt = Date() }

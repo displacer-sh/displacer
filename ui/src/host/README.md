@@ -36,12 +36,20 @@ tests) it does (`stream.ts`).
 - `document.documentElement.dataset.app = "mac"`, set before the page's
   scripts run, says which host it is.
 - `html.fullscreen`: the window is in full screen.
+- `window.displacer.receive({type: "appUpdate", phase, progress, error})`:
+  how an update the page asked for is going (`src/update/store.svelte.ts`).
+  `phase` is idle, checking, downloading, extracting, ready, installing or
+  failed, and `progress` runs from 0 to 1 while it downloads.
 
 ## Calls out of the page
 
 `window.webkit.messageHandlers.displacerApp.postMessage({op, …})` answers a
 promise with the app's own preferences and operations. `src/host/app.svelte.ts`
-lists them: `get` (answers `startAtLogin`, `daemonAtLogin`, `ops`),
-`startAtLogin {on}`, `daemonAtLogin {on}`, `restartDaemon`, `stopDaemon` and
-`reveal {path}`. A control whose op isn't in `ops` stays hidden, so an older
+lists them: `get` (answers `startAtLogin`, `daemonAtLogin`, `ops`, the app's
+`version` and `build`, and `update`, the install's state as `appUpdate` gives
+it), `startAtLogin {on}`, `daemonAtLogin {on}`, `restartDaemon`,
+`stopDaemon`, `reveal {path}`, `installUpdate {appcast}` (download and
+unpack the update the daemon offered, from its https feed) and
+`restartToUpdate` (quit, install, reopen). The two update ops are listed
+only in an app that can install, a release build with Sparkle's key. A control whose op isn't in `ops` stays hidden, so an older
 app shows what it has. The app's preferences are not daemon routes.

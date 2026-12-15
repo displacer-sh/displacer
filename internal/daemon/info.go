@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"displacer.sh/displacer/internal/instance"
+	"displacer.sh/displacer/internal/version"
 )
 
 // ProjectInfo is one line of the project list.
@@ -25,8 +26,11 @@ type ProjectInfo struct {
 type Info struct {
 	Node string `json:"node"`
 	// Host is this computer's host mark key: apple on a Mac, else linux.
-	Host     string        `json:"host,omitempty"`
-	PID      int           `json:"pid"`
+	Host string `json:"host,omitempty"`
+	PID  int    `json:"pid"`
+	// Version is the daemon's build (version.Version). The app restarts a
+	// daemon it carries when an update leaves the two apart.
+	Version  string        `json:"version,omitempty"`
 	Agents   []AgentInfo   `json:"agents"`
 	Projects []ProjectInfo `json:"projects"`
 	// CodingAgents are the coding agents connected to the MCP server.
@@ -37,7 +41,7 @@ type Info struct {
 // (each project's base before its worktrees) and the coding agents
 // attached to it.
 func (d *Daemon) Info() Info {
-	in := Info{Node: d.nodeName, PID: os.Getpid(), Agents: d.agentInfo(), Projects: []ProjectInfo{}}
+	in := Info{Node: d.nodeName, PID: os.Getpid(), Version: version.Version, Agents: d.agentInfo(), Projects: []ProjectInfo{}}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for _, p := range d.projects {

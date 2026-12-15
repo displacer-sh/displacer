@@ -84,6 +84,7 @@ struct MenuPanel: View {
     let model: DaemonModel
     let reach: Reachability
     let panel: PanelState
+    let updater: AppUpdater
     let openUI: (String?) -> Void
 
     var body: some View {
@@ -135,6 +136,7 @@ struct MenuPanel: View {
         }
         projects
         PanelRule()
+        if let o = model.appOffer, o.suggested, let v = o.version { updateRow(v) }
         menu(down: false)
         if let busy = model.busy {
             HStack(spacing: 8) {
@@ -263,6 +265,33 @@ struct MenuPanel: View {
             Spacer()
             Text("\(model.unseen)").font(.system(size: 12, design: .monospaced))
             Glyph("chevron-right", size: 12, tint: .text2)
+        }
+    }
+
+    /// A new minor or major (the daemon's judgment): one plain row that
+    /// opens What's new, counting while the update downloads. A patch
+    /// shows only in the window's Settings.
+    private func updateRow(_ version: String) -> some View {
+        let v = version.split(separator: ".").prefix(2).joined(separator: ".")
+        return PanelRow(id: "update", panel: panel, height: 28, action: { openUI("/whats-new") }) {
+            CrescentLogo(disc: H.text, dots: H.displacer).frame(width: 16, height: 11)
+            switch updater.phase {
+            case .downloading, .extracting, .checking, .installing:
+                Text("Getting \(v)")
+                Spacer()
+                Text("\(Int(updater.progress * 100))%").font(.system(size: 12, design: .monospaced)).foregroundStyle(H.text2)
+            case .ready:
+                Text("Restart for \(v)")
+                Spacer()
+            case .failed:
+                Text("Update stopped")
+                Spacer()
+            case .idle:
+                Text("Displacer \(v) is out")
+                Spacer()
+                Text("What's new").font(.system(size: 12)).foregroundStyle(H.text2)
+                Glyph("chevron-right", size: 12, tint: .text2)
+            }
         }
     }
 

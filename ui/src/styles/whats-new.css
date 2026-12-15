@@ -1,0 +1,38 @@
+/* What's new: a poster page like the empty Machines page (machines-empty.css, whose .poster face this uses), and
+   the brand's poster rules: one shape (the afterimage, cropped by the content's edge), no paper, no shadow, no box. The
+   notes are a ledger: a title and a sentence or two per line, a hairline between them. */
+
+.wn-hero { position: relative; display: flex; align-items: center; min-height: 380px; margin: 0 -22px 0 0; padding: 28px 0 36px 34px;
+  overflow: hidden; }
+.wn-hero .after { position: absolute; top: 50%; right: 44px; width: 340px; height: 340px; transform: translate(50%, -50%); fill: var(--fill);
+  pointer-events: none; }
+.wn-hero .after .wn-trace { fill-opacity: .28; }
+:root[data-theme="light"] .wn-hero .after { width: 250px; height: 250px; fill: color-mix(in srgb, var(--mid) 62%, var(--page)); }
+.wn-hero .copy { position: relative; max-width: 640px; }
+.wn-hero h2 { margin: 0; font-size: clamp(52px, 11cqi, 128px); }
+.wn-hero p { margin-top: 20px; max-width: 400px; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.wn-hero .wn-acts { display: flex; gap: 8px; margin-top: 22px; }
+.wn-hero .btn { height: 30px; padding: 0 14px; }
+.wn-hero p.status { margin-top: 10px; font-size: 12px; color: var(--mid); font-variant-numeric: tabular-nums; }
+@container content (max-width: 700px) { .wn-hero .after { opacity: .5; } }
+
+.wn-notes { max-width: 760px; margin: 8px 0 32px 34px; display: flex; flex-direction: column; gap: 48px; }
+.wn-notes .minor h3 { margin: 0 0 12px; font-size: 48px; }
+.wn-notes .minor.older h3 { color: var(--mid); }
+.wn-notes .ledger { display: flex; flex-direction: column; margin: 0; }
+.wn-notes .wn-lr { display: grid; grid-template-columns: 5fr 7fr; gap: 24px; padding: 12px 0; border-top: 1px solid var(--window-edge); }
+.wn-notes .wn-lr dt { font-size: 14px; font-weight: 600; }
+.wn-notes .minor.older .wn-lr dt { font-weight: 500; }
+.wn-notes .wn-lr dd { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+.wn-notes .wn-lr dd p + p { margin-top: 8px; }
+
+.wn-none { display: flex; align-items: center; gap: 8px; margin: 28px 34px; color: var(--text-secondary); }
+.wn-none a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The sidebar's row for a suggested update, above Settings: the Crescent is its mark, structure and not an accent. */
+.sb-up { font-size: 12.5px; font-weight: 600; }
+.sb-up .cm { width: 16px; height: 11px; flex: none; }
+.sb-up .cm .cm-d { fill: var(--displacer); }
+.sb-up .cm .cm-s { fill: var(--text); }
+.sb-up .sb-c { font-weight: 400; }
+.sb-unseen { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--text); flex: none; }

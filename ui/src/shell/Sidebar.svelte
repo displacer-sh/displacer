@@ -5,7 +5,8 @@
   at the foot. side.ts decides what's in it.
 -->
 <script lang="ts">
-  import { hostglyph, icon, trail } from "../icons/icons";
+  import "../styles/whats-new.css";
+  import { crescent, hostglyph, icon, trail } from "../icons/icons";
   import { fleet } from "../stores/fleet.svelte";
   import { pins } from "./pins.svelte";
   import { placed } from "./popover";
@@ -13,6 +14,8 @@
   import { side, type SideProject } from "./side";
   import { paths, place } from "./views";
   import Wordmark from "./Wordmark.svelte";
+  import { row } from "../update/model";
+  import { updates } from "../update/store.svelte";
 
   let { onsearch }: { onsearch: () => void } = $props();
 
@@ -28,6 +31,9 @@
       team: fleet.team.value,
     }),
   );
+
+  const up = $derived(row(updates.offer, updates.install));
+  const patch = $derived(updates.offer?.kind === "patch");
 
   const pin = (p: SideProject) => pins.set(p.name, !p.pinned);
 
@@ -171,13 +177,30 @@
   </a>
 </div>
 <div class="sb-foot">
+  {#if up}
+    <a
+      class="sb-row sb-up"
+      class:on={here.view === "whats-new"}
+      href={paths.whatsNew}
+      aria-current={current(here.view === "whats-new")}
+      data-testid="update-row"
+    >
+      {#if up.failed}{@html icon("alert")}{:else}{@html crescent("")}{/if}<span class="sb-l">{up.label}</span>
+      <span class="sb-end">
+        {#if up.end}<span class="sb-c">{up.end}</span>{/if}{#if up.ready}<i class="sb-unseen" aria-hidden="true"
+          ></i>{/if}
+      </span>
+    </a>
+  {/if}
   <a
     class="sb-row sb-set"
     class:on={here.view === "settings"}
     href={paths.settings}
     aria-current={current(here.view === "settings")}
   >
-    {@html icon("settings")}<span class="sb-l">Settings</span><span class="sb-end"><kbd>⌘,</kbd></span>
+    {@html icon("settings")}<span class="sb-l">Settings</span><span class="sb-end">
+      {#if patch}<i class="sb-unseen" aria-label="An update is available"></i>{/if}<kbd>⌘,</kbd>
+    </span>
   </a>
   <div class="sb-tw">
     <button

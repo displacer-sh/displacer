@@ -48,6 +48,20 @@ final class AppUpdater {
         !(Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "").isEmpty
     }
 
+    private static let restartKey = "DaemonRestartAfterUpdateFrom"
+
+    /// The build the app updated from, once, if the app was just updated
+    /// and hasn't restarted the daemon yet. A daemon still on that build
+    /// is the old app's own, so the new app restarts it on its own binary.
+    /// Services keep running: a daemon's restart leaves its containers be.
+    static func takeDaemonRestart() -> String? {
+        let d = UserDefaults.standard
+        guard let from = d.string(forKey: restartKey) else { return nil }
+        guard from != build else { return nil } // the update hasn't happened yet
+        d.removeObject(forKey: restartKey)
+        return from
+    }
+
     /// What the page and the panel read.
     var state: [String: Any] {
         var s: [String: Any] = ["phase": phase.rawValue, "progress": progress]
@@ -76,9 +90,12 @@ final class AppUpdater {
     }
 
     /// Quits and installs the downloaded update; the app comes back on its own.
+    /// The daemon keeps running the old build through the restart, so the
+    /// new app restarts it once it's back (``takeDaemonRestart()``).
     func restart() {
         guard phase == .ready, let reply = readyReply else { return }
         readyReply = nil
+        UserDefaults.standard.set(Self.build, forKey: Self.restartKey)
         set(.installing)
         reply(.install)
     }

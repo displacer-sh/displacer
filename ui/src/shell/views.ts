@@ -20,6 +20,7 @@ export type ViewName =
   | "settings"
   | "team"
   | "account"
+  | "whats-new"
   | "missing";
 
 /** Place is what a path names: a view, its subject and its title. */
@@ -56,6 +57,9 @@ export function place(path: string): Place {
       if (parts.length === 2) return at("project", projectOf(id), id);
       break;
     }
+    case "whats-new":
+      if (parts.length === 1) return at("whats-new", "What's new");
+      break;
     case "activity":
       if (parts.length === 1) return at("activity", "Activity");
       break;
@@ -90,4 +94,5 @@ export const paths = {
   settings: "/settings",
   team: "/settings/team",
   account: "/settings/account",
+  whatsNew: "/whats-new",
 };

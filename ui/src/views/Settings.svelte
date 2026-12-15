@@ -18,6 +18,7 @@
   import Frame from "../settings/Frame.svelte";
   import Groups from "../settings/Groups.svelte";
   import { settings, tilde, upFor } from "../settings/store.svelte";
+  import Updates from "../update/Updates.svelte";
 
   let { place }: { place: Place } = $props();
 
@@ -90,6 +91,7 @@
   {#if a?.fileError}<div class="rb ko" role="alert">{@html icon("alert")}<span>{a.fileError}</span></div>{/if}
 
   {#if section === "general"}
+    {#if app.here}<Updates />{/if}
     {#if app.here && app.prefs && typeof app.prefs.startAtLogin === "boolean"}
       <section class="grp" aria-label="Startup">
         <h2>Startup</h2>
