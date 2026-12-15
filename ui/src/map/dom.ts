@@ -37,7 +37,7 @@ export const ALERT =
 const f2 = (v: number) => v.toFixed(2);
 
 /** AI_SHIFT is how far left of its tile the afterimage is printed, per px of radius (the wordmark's sits 10 of 104 left). */
-const AI_SHIFT = 0.15;
+const AI_SHIFT = 0.2;
 const aiCache = new Map<string, string>();
 
 /**
