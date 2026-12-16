@@ -15,8 +15,15 @@ type settingDef struct {
 // settingDefs are the variables the daemon reads that Settings shows, in
 // the order it shows them. The agent's and the hub's are left out: this
 // daemon doesn't use them.
+//
+// A setting here must not be able to leave the app with no daemon to fix
+// it from. So DISPLACER_NODE and DISPLACER_CONFIG_DIR are left out: the
+// node name is this machine's identity (placements, containers and
+// volumes carry it, and the team knows the machine by it), and the config
+// directory holds the socket the app finds the daemon by, and all its
+// state. A DOCKER_HOST is tried before it is saved (WriteSettings), since
+// the daemon doesn't start without Docker.
 var settingDefs = []settingDef{
-	{env: "DISPLACER_NODE", label: "Node name", desc: "Empty uses the name saved when you joined a hub.", section: "general", group: "This computer", kind: "text"},
 	{env: "DISPLACER_CONNECT_TIMEOUT", label: "Connect timeout", desc: "How long to wait for a server when starting a project.", section: "machines", group: "Connections", kind: "short"},
 	{env: "DISPLACER_STATS_EVERY", label: "Sample machines every", section: "machines", group: "Connections", kind: "short"},
 	{env: "DISPLACER_MEMORY_PRESSURE", label: "Advise moves above", section: "projects", group: "Placement", kind: "short", unit: "% memory"},
@@ -27,7 +34,6 @@ var settingDefs = []settingDef{
 	{env: "DOCKER_HOST", label: "Socket", desc: "Empty tries OrbStack, Docker Desktop, Colima, then /var/run/docker.sock.", section: "network", group: "Docker", kind: "long"},
 	{env: "DISPLACER_PROXY_IMAGE", label: "Proxy image", desc: "Must include sh and socat.", section: "network", group: "Docker", kind: "long"},
 	{env: "DISPLACER_READY_TIMEOUT", label: "Ready timeout", desc: "How long a container has to become healthy.", section: "network", group: "Docker", kind: "short"},
-	{env: "DISPLACER_CONFIG_DIR", label: "Config directory", section: "advanced", group: "Files", kind: "long"},
 	{env: "DISPLACER_LOG_LEVEL", label: "Level", section: "advanced", group: "Logging", kind: "select", options: []string{"DEBUG", "INFO", "WARN", "ERROR"}},
 	{env: "DISPLACER_LOG_FORMAT", label: "Format", section: "advanced", group: "Logging", kind: "segmented", options: []string{"text", "json"}},
 	{env: "DISPLACER_EVENTS_MAX_AGE", label: "Keep for", section: "advanced", group: "Events", kind: "short"},

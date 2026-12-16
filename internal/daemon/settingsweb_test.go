@@ -48,7 +48,6 @@ func TestSettings_Get_SourcesDefaultsAndPending(t *testing.T) {
 		{"DISPLACER_STATS_EVERY", "2s", "2s", daemon.SourceFile, false, true}, // the file moved it: waits for a restart
 		{"DISPLACER_LOG_LEVEL", "INFO", "INFO", daemon.SourceEnvironment, true, false},
 		{"DISPLACER_CONNECT_TIMEOUT", "20s", "20s", daemon.SourceDefault, false, false},
-		{"DISPLACER_CONFIG_DIR", "/Users/riley/.config/displacer", "", daemon.SourceFile, true, false},
 	}
 	for _, tt := range tests {
 		v := settingOf(a, tt.env)
@@ -58,6 +57,23 @@ func TestSettings_Get_SourcesDefaultsAndPending(t *testing.T) {
 	}
 	if a.EnvFile == "" || a.Daemon.Version == "" {
 		t.Errorf("answer lacks the env file or the daemon's facts: %+v", a.Daemon)
+	}
+}
+
+// TestSettings_Put_IdentityAndHome_Refused: the node name and the config
+// directory would leave the daemon a stranger to its own containers, or
+// out of the app's reach, so Settings neither shows nor writes them.
+func TestSettings_Put_IdentityAndHome_Refused(t *testing.T) {
+	ts := demoServer(t, demo.Default)
+	for _, env := range []string{"DISPLACER_NODE", "DISPLACER_CONFIG_DIR"} {
+		var res daemon.SettingsResult
+		putJSON(t, ts.URL+"/app/v1/settings", daemon.SettingsRequest{Set: map[string]string{env: "elsewhere"}}, &res)
+		if len(res.Saved) != 0 || len(res.Errors) != 1 || res.Errors[0].Var != env {
+			t.Errorf("%s: saved %v, errors %v; want refused", env, res.Saved, res.Errors)
+		}
+		if settingOf(res.Settings, env).Env != "" {
+			t.Errorf("%s is shown", env)
+		}
 	}
 }
 

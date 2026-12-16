@@ -16,7 +16,7 @@ test("settings list each variable with where its value comes from", async ({ pag
   const seen = errors(page);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("General");
-  await expect(row(page, "DISPLACER_NODE").locator(".src")).toHaveText("env file");
+  await expect(row(page, "DISPLACER_NODE")).toHaveCount(0); // identity, not a setting
   await expect(page.getByRole("button", { name: "System" })).toBeVisible();
 
   await page.getByRole("link", { name: "Advanced" }).click();
@@ -60,7 +60,7 @@ test("a bad value is refused by name and a good one waits for a restart", async 
 test("a variable the environment sets can't be changed", async ({ page }) => {
   await page.goto("/settings?section=advanced");
   await expect(row(page, "DISPLACER_LOG_LEVEL").getByRole("combobox")).toHaveCount(0);
-  await expect(row(page, "DISPLACER_CONFIG_DIR").getByRole("textbox")).toHaveCount(0);
+  await expect(row(page, "DISPLACER_CONFIG_DIR")).toHaveCount(0); // where the daemon lives, not a setting
 });
 
 test("the team page shows its people, the hub and the team's bases", async ({ page }) => {
