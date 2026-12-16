@@ -448,6 +448,37 @@ export interface Live {
 }
 
 //////////
+// source: machinebench.go
+
+/**
+ * DefaultBenchBytes is how much a bench sends each way unless asked.
+ */
+export const DefaultBenchBytes = 32 << 20;
+/**
+ * MachineBenchRequest is how much to send each way; 0 for DefaultBenchBytes.
+ */
+export interface MachineBenchRequest {
+  bytes?: number /* int64 */;
+}
+/**
+ * MachineBench is what a bench of the link to a machine measured.
+ */
+export interface MachineBench {
+  machine: string;
+  /**
+   * Path is how the link reached the machine: direct, p2p or relay.
+   */
+  path?: string;
+  via?: string; // the relay, for a relayed link
+  BenchResult: any /* controller.BenchResult */;
+  /**
+   * LocalUDPBuffer is the receive buffer this computer's hole-punching
+   * socket got, as its kernel reports it; 0 when it can't tell.
+   */
+  localUdpBuffer?: number /* int */;
+}
+
+//////////
 // source: machinelogs.go
 
 /**

@@ -27,7 +27,14 @@ type VolumeParams struct {
 	Volume  string `json:"volume"`
 	Ticket  string `json:"ticket,omitempty"` // volumeIn from a peer
 	Owner   string `json:"owner,omitempty"`  // volumeIn from a peer: whose volume
+	// Encoding is how a volumeIn archive is compressed: "" for not at all,
+	// or EncodingZstd. A sender compresses only for a receiver with the
+	// volumeZstd feature.
+	Encoding string `json:"encoding,omitempty"`
 }
+
+// EncodingZstd is an archive compressed with Zstandard.
+const EncodingZstd = "zstd"
 
 // VolumeTransfer is one volume going from one node to another, by ticket:
 // MVolumeExpect on the receiver (Peer: the sender), then MVolumeSend on the
@@ -48,6 +55,9 @@ type VolumeTransfer struct {
 // VolumeCopied is how much a volume transfer carried.
 type VolumeCopied struct {
 	Bytes int64 `json:"bytes"`
+	// Wire is what crossed the link for a compressed archive; 0 when it
+	// wasn't compressed.
+	Wire int64 `json:"wire,omitempty"`
 }
 
 // VolumeRename moves a project's volume to another of its names

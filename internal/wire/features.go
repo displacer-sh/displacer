@@ -57,6 +57,8 @@ const (
 	FeatRunOptions     = "runOptions"     // ServiceSpec.Run, Caps.Unsupported
 	FeatBuildArgs      = "buildArgs"      // BuildParams.Args and Target
 	FeatNetworkOf      = "networkOf"      // ServiceSpec.NetworkOf
+	FeatBench          = "bench"          // OpBench
+	FeatVolumeZstd     = "volumeZstd"     // VolumeParams.Encoding, VolumeCopied.Wire
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -91,6 +93,8 @@ var Features = []Feature{
 	{FeatRunOptions, 1, "0.2.0", "run a service with compose's working_dir, cap_add, tmpfs and the like", ""},
 	{FeatBuildArgs, 1, "0.2.0", "build with compose's build.args and build.target", ""},
 	{FeatNetworkOf, 1, "0.2.0", "run a service in another's network (network_mode: service:X)", ""},
+	{FeatBench, 1, "0.2.0", "measure the link to it (machine bench)", ""},
+	{FeatVolumeZstd, 1, "0.2.0", "take volumes compressed", ""},
 }
 
 // LookupFeature returns the feature named name.

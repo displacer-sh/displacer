@@ -146,17 +146,26 @@ func (r *Runtime) ReceiveVolume(ctx context.Context, from string, p wire.VolumeP
 	if err != nil {
 		return wire.VolumeCopied{}, err
 	}
-	archive = wire.Unframe(archive)
+	sent := &counter{r: wire.Unframe(archive)}
+	archive, release, err := decompress(sent, p.Encoding)
+	if err != nil {
+		return wire.VolumeCopied{}, fmt.Errorf("volume %s: %w", p.Volume, err)
+	}
+	defer release()
 	if t.progress != nil {
 		archive = &progressReader{r: archive, f: t.progress}
 	}
 	v := engine.NewVolume{Labels: map[string]string{LabelProject: p.Project, LabelNode: r.Name}, Size: t.t.Size, Data: t.t.Data}
 	n, err := r.Engine.VolumeImport(ctx, r.netName(p.Project), p.Volume, v, archive)
-	if err != nil {
-		return wire.VolumeCopied{Bytes: n}, fmt.Errorf("volume %s: %w", p.Volume, err)
+	res := wire.VolumeCopied{Bytes: n}
+	if p.Encoding != "" {
+		res.Wire = sent.n
 	}
-	r.opts.Log.Info("received volume", "volume", p.Volume, "from", from, "bytes", n)
-	return wire.VolumeCopied{Bytes: n}, nil
+	if err != nil {
+		return res, fmt.Errorf("volume %s: %w", p.Volume, err)
+	}
+	r.opts.Log.Info("received volume", "volume", p.Volume, "from", from, "bytes", n, "wire_bytes", res.Wire)
+	return res, nil
 }
 
 // SendVolume sends one of this node's volumes to node t.Peer, which must
@@ -179,15 +188,22 @@ func (r *Runtime) SendVolume(ctx context.Context, t wire.VolumeTransfer, progres
 	if err != nil {
 		return out, fmt.Errorf("volume %s: %w", t.Volume, err)
 	}
-	defer func() { _ = rc.Close() }()
 	var body io.Reader = rc
 	if progress != nil {
 		body = &progressReader{r: rc, f: progress}
 	}
+	encoding := ""
+	if peer.Has(wire.FeatVolumeZstd) {
+		zc := compress(body)
+		// The export closes first: the compressor may be waiting on it.
+		defer func() { _ = zc.Close() }()
+		body, encoding = zc, wire.EncodingZstd
+	}
+	defer func() { _ = rc.Close() }()
 	body = wire.Frame(body)
-	r.opts.Log.Info("sending volume", "volume", t.Volume, "to", t.Peer)
+	r.opts.Log.Info("sending volume", "volume", t.Volume, "to", t.Peer, "encoding", encoding)
 	o, project := r.unscope(t.Project)
-	vp := wire.VolumeParams{Project: project, Volume: r.unscopeVolume(t.Project, t.Volume), Ticket: t.Ticket, Owner: o}
+	vp := wire.VolumeParams{Project: project, Volume: r.unscopeVolume(t.Project, t.Volume), Ticket: t.Ticket, Owner: o, Encoding: encoding}
 	err = peer.Send(ctx, wire.OpVolumeIn, vp, body, &out)
 	if err != nil {
 		return out, fmt.Errorf("send volume %s to %s: %w", t.Volume, t.Peer, err)

@@ -91,6 +91,9 @@ type Options struct {
 	// (agentlogs.go), returning when the backlog is sent, or with Follow
 	// when ctx ends. nil: this node keeps none.
 	AgentLogs func(ctx context.Context, p wire.AgentLogsParams, emit func(wire.LogRecord) error) error
+	// UDPBuffer is the receive buffer this node's hole-punching socket
+	// got, for a bench (bench.go); nil or 0 when it can't tell.
+	UDPBuffer func() int
 	// Log is the operator's log. nil means slog.Default().
 	Log *slog.Logger
 }

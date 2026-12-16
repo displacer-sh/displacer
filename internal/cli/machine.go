@@ -74,7 +74,7 @@ it is set.
 		},
 	}
 	cmd.AddCommand(newMachineAddCmd(e), newMachineNewCmd(e), newMachineCancelCmd(e), ls, addr, tag,
-		newMachineRmCmd(e), newMachineDrainCmd(e), newMachineUpdateCmd(e), newMachineLogsCmd(e))
+		newMachineRmCmd(e), newMachineDrainCmd(e), newMachineUpdateCmd(e), newMachineLogsCmd(e), newMachineBenchCmd(e))
 	return cmd
 }
 

@@ -103,7 +103,8 @@ func agentRuntime(e *env, o agentOpts, eng engine.Engine, mach *machine.Machine,
 		Authorize: mach.Authorize, Secrets: mach.Secrets,
 		Registry: agentRegistry(a.RegistryConfig), TeamLogins: mach.TeamLogins,
 		PrivateImages: filepath.Join(o.stateDir, "private-images.json"), Update: update, Release: release, AgentLogs: o.logs.Serve,
-		Session: func(ctx context.Context, name string) (*tunnel.Peer, error) { return (*m).Session(ctx, name) }})
+		UDPBuffer: func() int { return (*m).UDPBuffer() },
+		Session:   func(ctx context.Context, name string) (*tunnel.Peer, error) { return (*m).Session(ctx, name) }})
 }
 
 // startAgentLoops starts what the agent runs beside serving, under wg

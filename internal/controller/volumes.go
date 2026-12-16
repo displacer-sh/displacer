@@ -226,7 +226,12 @@ func (c *Controller) copyVolumes(ctx context.Context, m *volumeMove) (int64, err
 		if err != nil {
 			return total, err
 		}
-		c.event("%s: copied %s (%s) in %s", m.svc, v, HumanBytes(res.Bytes), time.Since(t0).Round(100*time.Millisecond))
+		took := time.Since(t0).Round(100 * time.Millisecond)
+		if res.Wire > 0 {
+			c.event("%s: copied %s (%s, %s compressed) in %s", m.svc, v, HumanBytes(res.Bytes), HumanBytes(res.Wire), took)
+		} else {
+			c.event("%s: copied %s (%s) in %s", m.svc, v, HumanBytes(res.Bytes), took)
+		}
 	}
 	return total, nil
 }

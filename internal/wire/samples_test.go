@@ -38,6 +38,7 @@ var sampleTypes = []any{
 	CtlAuditEntry{}, CtlBrowserKey{}, UpdateParams{}, UpdateResult{}, ReleaseStatus{},
 	AgentLogsParams{}, LogRecord{}, LogAttr{}, HubNodeTokenParams{}, HubNodeToken{},
 	HubStatus{}, HubNode{}, HubRelay{}, GitHubStatus{}, GitHubGrant{}, GitHubDelivery{},
+	BenchParams{}, BenchResult{},
 }
 
 func registry() map[string]reflect.Type {

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net"
 	"sync"
+	"sync/atomic"
 
 	"github.com/pion/transport/v5"
 	"github.com/pion/transport/v5/stdnet"
@@ -22,6 +23,7 @@ type bufferedNet struct {
 	*stdnet.Net
 	log  *slog.Logger
 	warn sync.Once
+	got  atomic.Int64 // the receive buffer the newest socket got, as the kernel reports it
 }
 
 // newBufferedNet is the standard network with large UDP buffers. Making
@@ -62,6 +64,7 @@ func (n *bufferedNet) size(c *net.UDPConn) {
 		}
 	}
 	got := readBuffer(c)
+	n.got.Store(int64(got))
 	if got < 0 || got >= udpBuffer/2 {
 		return
 	}
@@ -70,4 +73,14 @@ func (n *bufferedNet) size(c *net.UDPConn) {
 			"(Linux: sysctl -w net.core.rmem_max=7340032 net.core.wmem_max=7340032)",
 			"want_bytes", udpBuffer, "got_bytes", got)
 	})
+}
+
+// UDPBuffer is the receive buffer this node's newest hole-punching socket
+// got, as its kernel reports it (Linux reports twice what it grants), or 0
+// when it can't tell or hasn't hole punched.
+func (m *Mesh) UDPBuffer() int {
+	if m.p2p == nil {
+		return 0
+	}
+	return max(int(m.p2p.net.got.Load()), 0)
 }

@@ -44,6 +44,7 @@ func (d *Daemon) serve() (io.Closer, error) {
 		ext(d, mux)
 	}
 	d.agentLogRoutes(mux)
+	d.benchRoutes(mux)
 	Routes(mux, d)
 	projectRoutes(mux, d)
 	srv := &http.Server{Handler: mux}

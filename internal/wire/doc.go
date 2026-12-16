@@ -19,6 +19,7 @@
 //     own handshake through it.
 //   - OpDBOut, OpDBIn and OpAgentLogs stream a database dump or an agent's
 //     log records.
+//   - OpBench carries throwaway data one way, to measure the link.
 //
 // Nodes of different releases talk to each other, so the wire only grows.
 // Fields are added, optional and with omitempty, and never renamed,

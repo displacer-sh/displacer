@@ -79,6 +79,24 @@ export interface ApplyResult {
 }
 
 //////////
+// source: bench.go
+
+/**
+ * BenchResult is what a bench of the link to a node measured.
+ */
+export interface BenchResult {
+  bytes: number /* int64 */;
+  rtt: number /* ns */; // the fastest empty round trip
+  up: number /* ns */; // sending Bytes to the node and hearing back
+  down: number /* ns */; // asking for Bytes and reading the last of them
+  /**
+   * UDPBuffer is the receive buffer the node's hole-punching socket got,
+   * as its kernel reports it; 0 when it can't tell.
+   */
+  udpBuffer?: number /* int */;
+}
+
+//////////
 // source: changes.go
 
 /**
