@@ -160,6 +160,9 @@ test: ## every test, uncached
 test-short: ## the tests that need no git
 	go test -short -count=1 ./...
 
+datastore-test: ## each datastore engine's conformance suite against its real image (needs Docker)
+	DISPLACER_DATASTORE_TEST=1 go test -count=1 -timeout 30m ./internal/datastore/...
+
 test-race: ## every test under the race detector
 	go test -race -count=1 ./...
 

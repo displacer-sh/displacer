@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
+
+	"displacer.sh/displacer/internal/datastore"
 )
 
 // Pruning drops the databases worktrees left behind on the base's servers.
@@ -38,22 +38,9 @@ type PrunedDatabase struct {
 // "app___x" or "app__X" isn't a worktree's database of "app". A database
 // kept aside by a copy (own.go) is the person's to drop, so it's never
 // picked.
+// Other engines' stores are picked the same way by their Engine.Owns.
 func OrphanDatabases(base string, existing, live []string) []string {
-	keep := map[string]bool{base: true, templateName(base): true}
-	for _, inst := range live {
-		keep[OverlayDatabaseName(base, inst)] = true
-	}
-	prefix := base + "__"
-	var out []string
-	for _, n := range existing {
-		rest, ok := strings.CutPrefix(n, prefix)
-		if !ok || rest == "" || rest[0] == '_' || keep[n] || pgSafe(rest) != rest || len(n) > pgMaxIdent || strings.Contains(rest, "_kept_") {
-			continue
-		}
-		out = append(out, n)
-	}
-	slices.Sort(out)
-	return out
+	return datastore.Orphans(pgEngine, base, existing, live)
 }
 
 // PruneDatabases drops the worktree databases on the base's servers whose
@@ -89,7 +76,7 @@ func (c *Controller) PruneDatabases(ctx context.Context, live func() ([]string, 
 			errs = append(errs, fmt.Errorf("%s: list databases: %w", db, err))
 			continue
 		}
-		for _, name := range OrphanDatabases(a.base(), list, insts) {
+		for _, name := range datastore.Orphans(c.proj.Services[db].Database.Store(), a.base(), list, insts) {
 			p := PrunedDatabase{Service: db, Name: name}
 			if !dryRun {
 				if err := a.drop(ctx, name); err != nil {

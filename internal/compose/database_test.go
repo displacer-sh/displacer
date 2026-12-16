@@ -51,9 +51,11 @@ services:
 func TestLoad_InvalidDatabase_Errors(t *testing.T) {
 	t.Parallel()
 	for name, yml := range map[string]string{
-		"engine": "services: {db: {image: x, x-displacer: {database: {engine: mysql}}}}",
-		"mode":   "services: {db: {image: x, x-displacer: {database: {mode: clone}}}}",
-		"fork":   "services: {db: {image: x, x-displacer: {fork: always}}}",
+		"engine":        "services: {db: {image: x, x-displacer: {database: {engine: oracle}}}}",
+		"mode":          "services: {db: {image: x, x-displacer: {database: {mode: clone}}}}",
+		"mode for kind": "services: {db: {image: apache/kafka, environment: {TOPIC_PREFIX: app}, x-displacer: {database: {mode: copy}}}}",
+		"no name":       "services: {db: {image: minio/minio, x-displacer: {database: {}}}}",
+		"fork":          "services: {db: {image: x, x-displacer: {fork: always}}}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := filepath.Join(t.TempDir(), "compose.yaml")
@@ -64,6 +66,31 @@ func TestLoad_InvalidDatabase_Errors(t *testing.T) {
 				t.Error("expected an error")
 			}
 		})
+	}
+}
+
+func TestLoad_Database_EngineFromImage_DefaultsFromServerAndClients(t *testing.T) {
+	t.Parallel()
+	p := load(t, `
+services:
+  cache:
+    image: valkey/valkey:9
+    x-displacer: {database: {}}
+  dynamo:
+    image: amazon/dynamodb-local:3.3.2
+    command: ["-jar", "DynamoDBLocal.jar", "-dbPath", "/data"]
+    x-displacer: {database: {options: {region: eu-west-1}}}
+  api:
+    image: api
+    depends_on: [cache, dynamo]
+    environment: {AWS_ACCESS_KEY_ID: devkey, REDIS_URL: "redis://cache:6379/0"}
+`)
+	cache, dynamo := p.Services["cache"].Database, p.Services["dynamo"].Database
+	if cache.Engine != "valkey" || cache.Name != "0" || cache.Mode != ModeFresh {
+		t.Errorf("cache = %+v; want valkey, database 0, fresh by default", cache)
+	}
+	if dynamo.Engine != "dynamodb" || dynamo.Name != "devkey" || dynamo.Mode != ModeCopy || dynamo.Options["region"] != "eu-west-1" {
+		t.Errorf("dynamo = %+v; want dynamodb, the client's key, copy, the file's region", dynamo)
 	}
 }
 

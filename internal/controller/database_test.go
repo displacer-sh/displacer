@@ -2,11 +2,13 @@ package controller
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"displacer.sh/displacer/internal/changes"
 	"displacer.sh/displacer/internal/compose"
+	"displacer.sh/displacer/internal/datastore/engines"
 	"displacer.sh/displacer/internal/instance"
 )
 
@@ -54,7 +56,7 @@ func TestRewriteDatabaseEnv_KnownVariables_PointAtOverlay(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := RewriteDatabaseEnv([]string{tt.in}, keys, "app", "app__feat")
+			got := RewriteDatabaseEnv([]string{tt.in}, pgEngine, keys, "app", "app__feat")
 			if got[0] != tt.want {
 				t.Errorf("got %q, want %q", got[0], tt.want)
 			}
@@ -158,5 +160,40 @@ func TestDatabases_Status_States(t *testing.T) {
 	}
 	if ds := o.base.databases(); ds[0].State != DBBase || ds[0].Name != "app" || len(ds[0].Users) != 3 {
 		t.Errorf("base: %+v", ds)
+	}
+}
+
+// cacheOverlay is api on a Valkey cache, forked in feat-x, whose database
+// number the server picked: ref 7 for the name 0__feat_x.
+func cacheOverlay() *Controller {
+	mk := func() *compose.Project {
+		p := testProject("api")
+		v, _ := engines.Named("valkey")
+		p.Services["cache"] = &compose.Service{Name: "cache", Ports: []int{6379},
+			Published: []compose.PortMapping{{Host: 36379, Container: 6379}},
+			Database:  &compose.Database{Engine: "valkey", Name: "0", Mode: compose.ModeFresh, Env: v.Info().Env}}
+		p.Services["api"].DependsOn = []string{"cache"}
+		p.Services["api"].Env = []string{"REDIS_URL=redis://cache:6379/0", "REDIS_DB=0"}
+		return p
+	}
+	nodes := fakeNodes{local: "laptop"}
+	base := New(Deps{Project: mk(), Nodes: nodes})
+	o := New(Deps{Project: mk(), Base: base, Nodes: nodes,
+		Identity: instance.Identity{Project: "demo", Instance: "feat-x"}})
+	o.forks["api"] = true
+	o.dbs["cache"], o.dbRefs["cache"] = "0__feat_x", "7"
+	return o
+}
+
+func TestServiceSpec_EngineRef_ClientsGetTheRefNotTheName(t *testing.T) {
+	t.Parallel()
+	o := cacheOverlay()
+	want := []string{"REDIS_URL=redis://cache:6379/7", "REDIS_DB=7"}
+	if got := o.serviceSpec("api").Env; !reflect.DeepEqual(got, want) {
+		t.Errorf("api env = %v, want %v", got, want)
+	}
+	env := o.DatabaseEnv()
+	if !slices.Contains(env, "SW_DB_CACHE=7") || !slices.Contains(env, "REDIS_URL=redis://localhost:36379/7") {
+		t.Errorf("env file = %v; want the ref and a REDIS_URL on the published port", env)
 	}
 }

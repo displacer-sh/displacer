@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"displacer.sh/displacer/internal/compose"
+	"displacer.sh/displacer/internal/datastore"
 	"displacer.sh/displacer/internal/wire"
 )
 
@@ -54,7 +55,7 @@ func (c *Controller) sharedOf(db string) (wire.SharedServer, bool) {
 // an x-displacer.database to give each member their own.
 func (c *Controller) wantsShared(db string) bool {
 	s := c.proj.Services[db]
-	return !c.IsOverlay() && c.defaults.Shared(db) && s != nil && s.Database != nil && !c.ownedHere(db) && !c.teamOwned(db)
+	return !c.IsOverlay() && c.defaults.Shared(db) && s != nil && s.Database != nil && s.Database.Engine == compose.EnginePostgres && !c.ownedHere(db) && !c.teamOwned(db)
 }
 
 // teamOwned reports whether db is the team's base's.
@@ -191,6 +192,9 @@ func (c *Controller) dbConnFor(db string) (dbConn, bool) {
 	case shared:
 		return dbConn{Name: sh.Database, User: sh.User, Password: sh.Password}, true
 	case own:
+		if ref := c.dbRefs[db]; ref != "" {
+			name = ref
+		}
 		return dbConn{Name: name}, true
 	}
 	return dbConn{}, false
@@ -200,7 +204,7 @@ func (c *Controller) dbConnFor(db string) (dbConn, bool) {
 // RewriteDatabaseEnv does, and for a shared server the user and password
 // variables and the user and password in postgres:// URLs.
 func rewriteConn(env []string, d *compose.Database, to dbConn) []string {
-	out := RewriteDatabaseEnv(env, d.Env, d.Name, to.Name)
+	out := RewriteDatabaseEnv(env, d.Store(), d.Env, d.Name, to.Name)
 	if to.User == "" {
 		return out
 	}
@@ -237,7 +241,7 @@ func RewriteCredentials(env []string, d *compose.Database, user, password string
 type dbAdmin interface {
 	base() string // the database worktrees' copies are named after
 	list(ctx context.Context) ([]string, error)
-	create(ctx context.Context, name, instance string) (bool, error)
+	create(ctx context.Context, name, instance string) (datastore.Store, error)
 	drop(ctx context.Context, name string) error
 }
 
@@ -257,14 +261,13 @@ type ownAdmin struct {
 
 func (a ownAdmin) base() string { return a.d.Name }
 func (a ownAdmin) list(ctx context.Context) ([]string, error) {
-	out, err := a.c.psql(ctx, a.db, a.d, "SELECT datname FROM pg_database WHERE NOT datistemplate")
-	return strings.Fields(out), err
+	return a.c.store(a.db, a.d).List(ctx)
 }
-func (a ownAdmin) create(ctx context.Context, name, _ string) (bool, error) {
+func (a ownAdmin) create(ctx context.Context, name, _ string) (datastore.Store, error) {
 	return a.c.createDatabase(ctx, a.db, a.d, name)
 }
 func (a ownAdmin) drop(ctx context.Context, name string) error {
-	return a.c.pg(a.db, a.d).Drop(ctx, name)
+	return a.c.store(a.db, a.d).Drop(ctx, name)
 }
 
 type sharedAdmin struct {
@@ -287,12 +290,12 @@ func (a sharedAdmin) list(ctx context.Context) ([]string, error) {
 // create makes a worktree's database on the team's server. It holds dbMu,
 // as for the owner's own server, since prune holds it while it lists and
 // drops.
-func (a sharedAdmin) create(ctx context.Context, _, instance string) (bool, error) {
+func (a sharedAdmin) create(ctx context.Context, name, instance string) (datastore.Store, error) {
 	a.c.dbMu.Lock()
 	defer a.c.dbMu.Unlock()
 	res, err := a.call(ctx, wire.SharedDatabaseParams{Op: wire.SharedCreate, Instance: instance,
 		Mode: a.d.Mode, MaxAge: int64(a.c.templateMaxAge)})
-	return res.Created, err
+	return datastore.Store{Ref: name, Created: res.Created}, err
 }
 func (a sharedAdmin) drop(ctx context.Context, name string) error {
 	_, err := a.call(ctx, wire.SharedDatabaseParams{Op: wire.SharedDrop, Name: name})

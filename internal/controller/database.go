@@ -3,18 +3,21 @@ package controller
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 
 	"displacer.sh/displacer/internal/compose"
+	"displacer.sh/displacer/internal/datastore"
+	"displacer.sh/displacer/internal/datastore/postgres"
 	"displacer.sh/displacer/internal/pgadmin"
 )
 
 // A database service (x-displacer.database) keeps running once, in the
 // base. Each overlay that forks a service using it gets its own database on
-// that server, app__<instance>, and its forked services' environment is
-// rewritten to name it; the server's name and port never change. The
+// that server (a bucket, a topic prefix: whatever its datastore engine
+// keeps), app__<instance> or the engine's form of it, and its forked
+// services' environment is rewritten to name it; the server's name and
+// port never change. The
 // database is created when the first such service starts, kept across
 // daemon restarts and `displacer down`, and dropped only when the worktree
 // is removed (DropDatabases). An overlay that forks the database service
@@ -33,20 +36,18 @@ const (
 const pgMaxIdent = pgadmin.MaxIdent
 
 // OverlayDatabaseName is the overlay instance's database on the base's
-// server: "<base>__<instance>", with characters Postgres would need quoted
-// turned into underscores, cut to 63 bytes with a hash suffix when longer.
+// Postgres server: "<base>__<instance>", with characters Postgres would
+// need quoted turned into underscores, cut to 63 bytes with a hash suffix
+// when longer. Other engines name theirs with Engine.OverlayName.
 func OverlayDatabaseName(base, instance string) string { return pgadmin.OverlayName(base, instance) }
-
-// templateName is the snapshot of the base's database that copies are made from.
-func templateName(base string) string { return pgadmin.TemplateName(base) }
 
 func pgSafe(s string) string { return pgadmin.Safe(s) }
 
-// RewriteDatabaseEnv points env at database to instead of from: each
-// variable in keys whose value is from becomes to, and each that is a
-// postgres:// or postgresql:// URL with path /from gets path /to. Other
+// RewriteDatabaseEnv points env at store to instead of from on engine e:
+// each variable in keys whose value is from becomes to, and each that e
+// rewrites (a postgres:// URL with path /from, say) is rewritten. Other
 // variables are left alone.
-func RewriteDatabaseEnv(env, keys []string, from, to string) []string {
+func RewriteDatabaseEnv(env []string, e datastore.Engine, keys []string, from, to string) []string {
 	out := make([]string, len(env))
 	for i, kv := range env {
 		out[i] = kv
@@ -58,15 +59,15 @@ func RewriteDatabaseEnv(env, keys []string, from, to string) []string {
 			out[i] = k + "=" + to
 			continue
 		}
-		u, err := url.Parse(v)
-		if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || strings.TrimPrefix(u.Path, "/") != from {
-			continue
+		if nv, ok := e.Rewrite(v, from, to); ok {
+			out[i] = k + "=" + nv
 		}
-		u.Path, u.RawPath = "/"+to, ""
-		out[i] = k + "=" + u.String()
 	}
 	return out
 }
+
+// pgEngine is Postgres, for what only Postgres does: teams' shared servers.
+var pgEngine datastore.Engine = postgres.Engine{}
 
 // DatabaseStatus is one database server's database as an instance sees it.
 type DatabaseStatus struct {
@@ -108,7 +109,7 @@ func (c *Controller) ownDatabase(db string) (name string, d *compose.Database, o
 	if sh, ok := c.sharedOf(db); ok {
 		base = sh.Database
 	}
-	return OverlayDatabaseName(base, c.ident.Instance), d, true
+	return d.Store().OverlayName(base, c.ident.Instance), d, true
 }
 
 // neededDatabases are the database services whose overlay database a
@@ -182,8 +183,9 @@ func (c *Controller) databases() []DatabaseStatus {
 
 // DatabaseEnv is what the worktree's env file should say about this
 // instance's databases, for a dev server or test runner on the host:
-// SW_DB_<SERVICE>=<database> for each, and DATABASE_URL (on localhost, at
-// the server's published port) for the first that publishes one. An
+// SW_DB_<SERVICE>=<database> for each, and a client URL (on localhost, at
+// the server's published port) in its engine's variable (DATABASE_URL,
+// REDIS_URL…) for the first of each engine variable that publishes one. An
 // overlay's database exists once a forked service uses it, or after
 // EnsureDatabases.
 // A base leaves out a team service's database, since that's main's and
@@ -191,32 +193,37 @@ func (c *Controller) databases() []DatabaseStatus {
 func (c *Controller) DatabaseEnv() []string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	var out []string
-	url := ""
+	var out, urls []string
+	seen := map[string]bool{}
 	for _, ds := range c.databases() {
 		if !c.IsOverlay() && c.teamService(ds.Service) {
 			continue
 		}
-		key := "SW_DB_" + strings.ToUpper(pgSafe(ds.Service))
-		out = append(out, key+"="+ds.Name)
-		if url != "" {
-			continue
+		ref := ds.Name
+		if r := c.dbRefs[ds.Service]; r != "" && c.IsOverlay() && ds.State == DBCreated {
+			ref = r
 		}
+		key := "SW_DB_" + strings.ToUpper(pgSafe(ds.Service))
+		out = append(out, key+"="+ref)
+		d := c.proj.Services[ds.Service].Database
+		eng := d.Store()
 		port := c.dbHostPort(ds.Service, ds.State == DBOwnServer)
 		if port == 0 {
 			continue
 		}
-		d := c.proj.Services[ds.Service].Database
-		user, password := d.User, d.Password
+		cfg := d.Config()
 		if sh, ok := c.sharedOf(ds.Service); ok && ds.Team != "" {
-			user, password = sh.User, sh.Password
+			cfg.User, cfg.Password = sh.User, sh.Password
 		}
-		url = "DATABASE_URL=" + postgresURL(user, password, port, ds.Name)
+		for _, kv := range eng.HostEnv(cfg, port, ref) {
+			k, _, _ := strings.Cut(kv, "=")
+			if !seen[k] {
+				seen[k] = true
+				urls = append(urls, kv)
+			}
+		}
 	}
-	if url != "" {
-		out = append(out, url)
-	}
-	return out
+	return append(out, urls...)
 }
 
 // databaseEnvVars puts DatabaseEnv in the instance's env file.
@@ -249,13 +256,4 @@ func (c *Controller) dbHostPort(db string, own bool) int {
 		}
 	}
 	return 0
-}
-
-// postgresURL is a postgres:// URL for a database on localhost.
-func postgresURL(user, password string, port int, name string) string {
-	u := url.URL{Scheme: "postgres", Host: fmt.Sprintf("localhost:%d", port), Path: "/" + name, User: url.User(user)}
-	if password != "" {
-		u.User = url.UserPassword(user, password)
-	}
-	return u.String()
 }

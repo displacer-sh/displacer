@@ -126,6 +126,9 @@ type Controller struct {
 	// overlay only: database service -> the overlay's database on the
 	// base's server, once created
 	dbs map[string]string
+	// dbRefs is what clients write for each of dbs (datastore.Store.Ref),
+	// learned from Create since the daemon started; not saved.
+	dbRefs map[string]string
 
 	// needs are the services someone said they are working on (need.go),
 	// and pressure this machine's latest load (advice.go). Guarded by mu.
@@ -194,7 +197,7 @@ func New(d Deps) *Controller {
 		d.Log = slog.Default()
 	}
 	return &Controller{proj: d.Project, ident: id, id: id.ID(), base: d.Base,
-		nodes: d.Nodes, remote: d.Remote, noRemote: d.NoRemote, reset: d.Reset, defaults: d.Defaults, roles: d.Roles, origin: map[string]origin{}, home: d.Home, former: d.Former, templateMaxAge: d.TemplateMaxAge, dbs: map[string]string{}, onEvent: d.OnEvent, log: d.Log.With("instance", id.ID()),
+		nodes: d.Nodes, remote: d.Remote, noRemote: d.NoRemote, reset: d.Reset, defaults: d.Defaults, roles: d.Roles, origin: map[string]origin{}, home: d.Home, former: d.Former, templateMaxAge: d.TemplateMaxAge, dbs: map[string]string{}, dbRefs: map[string]string{}, onEvent: d.OnEvent, log: d.Log.With("instance", id.ID()),
 		placement: map[string]string{}, busy: map[string]string{}, holding: map[string]chan struct{}{}, routes: map[string]net.Listener{},
 		forks: map[string]bool{}, pinned: map[string]bool{}, built: map[string]string{},
 		hostPorts: map[string]int{}, running: map[string]bool{}, foreign: map[string]bool{},

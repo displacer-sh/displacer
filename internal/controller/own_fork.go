@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/wire"
 )
 
@@ -18,6 +19,9 @@ func (c *Controller) forkOwn(ctx context.Context, db, to string) ([]string, erro
 	bs := c.base.proj.Services[db]
 	if bs == nil || bs.Database == nil {
 		return nil, fmt.Errorf("%s isn't a database server in the base: `shift %s` gives the worktree its own", db, db)
+	}
+	if bs.Database.Engine != compose.EnginePostgres {
+		return nil, fmt.Errorf("%s: moving a worktree's data between servers is Postgres-only for now; %s keeps its data where it is", db, bs.Database.Store().Info().Title)
 	}
 	if c.forked(db) {
 		return nil, fmt.Errorf("this worktree already runs its own %s", db)
@@ -83,6 +87,9 @@ func (c *Controller) unforkShared(ctx context.Context, db string) ([]string, err
 	if bs == nil || bs.Database == nil {
 		return nil, fmt.Errorf("%s isn't a database server in the base", db)
 	}
+	if bs.Database.Engine != compose.EnginePostgres {
+		return nil, fmt.Errorf("%s: moving a worktree's data between servers is Postgres-only for now; %s keeps its data where it is", db, bs.Database.Store().Info().Title)
+	}
 	if !c.forked(db) {
 		return nil, fmt.Errorf("this worktree already uses the base's %s", db)
 	}
@@ -130,6 +137,7 @@ func (c *Controller) unforkShared(ctx context.Context, db string) ([]string, err
 	c.mu.Lock()
 	if ok {
 		c.dbs[db] = name
+		c.dbRefs[db] = name
 	}
 	c.mu.Unlock()
 	notes = append(notes, fmt.Sprintf("the worktree's own server's data on %s stays in its volume", from))

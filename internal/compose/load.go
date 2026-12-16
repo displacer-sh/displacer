@@ -94,6 +94,9 @@ func loadWith(path string, env map[string]string) (*Project, error) {
 	applyVolumeSizes(p, sizes)
 	markJobs(p, cp)
 	keepJobVolumes(p, cp)
+	if err := resolveDatabases(p); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	if err := checkNetworkOf(p); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

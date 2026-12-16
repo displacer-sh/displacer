@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"displacer.sh/displacer/internal/datastore"
+	"displacer.sh/displacer/internal/datastore/engines"
 )
 
 // Database engines and modes for x-displacer.database.
@@ -12,86 +15,150 @@ const (
 	EnginePostgres = "postgres"
 
 	// ModeCopy starts an overlay's database as a copy of the base's.
-	ModeCopy = "copy"
+	ModeCopy = datastore.ModeCopy
 	// ModeFresh starts it empty; the app's migrations or seed fill it.
-	ModeFresh = "fresh"
+	ModeFresh = datastore.ModeFresh
 	// ModeShared gives overlays the base's database itself.
-	ModeShared = "shared"
+	ModeShared = datastore.ModeShared
 )
 
 // ForkNever is x-displacer.fork: never, a service displacer doesn't
 // suggest forking.
 const ForkNever = "never"
 
-// DefaultDatabaseEnv are the variables that name a database, rewritten in
-// an overlay's forked services to its own database. A value equal to the
-// base's database name is replaced; a postgres:// URL gets a new path.
+// DefaultDatabaseEnv are the variables that name a Postgres database,
+// rewritten in an overlay's forked services to its own database. A value
+// equal to the base's database name is replaced; a postgres:// URL gets a
+// new path. Other engines name their own (datastore.Info.Env).
 var DefaultDatabaseEnv = []string{"POSTGRES_DB", "PGDATABASE", "DATABASE_URL", "DB_NAME"}
 
 // Database is a database service's x-displacer.database: the database on
 // the server that each overlay gets its own copy of.
 type Database struct {
-	Engine   string   // postgres
+	Engine   string   // an engine in internal/datastore/engines: postgres, mysql…
 	Name     string   // the base's database
 	Mode     string   // copy, fresh or shared
 	User     string   // the role that owns it and runs displacer's SQL
 	Password string   // for clients' URLs; displacer's own SQL runs inside the container
-	Env      []string // variables naming the database, DefaultDatabaseEnv plus the file's
+	Env      []string // variables naming the database: the engine's plus the file's
+	// Options are x-displacer.database.options, for the engine.
+	Options map[string]string
+	// ext is what the file said, kept until resolveDatabases fills the rest.
+	ext *databaseExt
+}
+
+// Config is d as its engine's Admin sees it.
+func (d *Database) Config() datastore.Config {
+	return datastore.Config{Name: d.Name, User: d.User, Password: d.Password, Options: d.Options}
+}
+
+// Store is d's engine. Every Database a Project holds has one.
+func (d *Database) Store() datastore.Engine {
+	e, ok := engines.Named(d.Engine)
+	if !ok {
+		e, _ = engines.Named(engines.Default)
+	}
+	return e
 }
 
 // databaseExt is x-displacer.database as written in the file.
 type databaseExt struct {
-	Engine   string   `mapstructure:"engine"`
-	Name     string   `mapstructure:"name"`
-	Mode     string   `mapstructure:"mode"`
-	User     string   `mapstructure:"user"`
-	Password string   `mapstructure:"password"`
-	Env      []string `mapstructure:"env"`
+	Engine   string            `mapstructure:"engine"`
+	Name     string            `mapstructure:"name"`
+	Mode     string            `mapstructure:"mode"`
+	User     string            `mapstructure:"user"`
+	Password string            `mapstructure:"password"`
+	Env      []string          `mapstructure:"env"`
+	Options  map[string]string `mapstructure:"options"`
 }
 
-// database converts x-displacer.database, defaulting from the service's
-// environment the way the postgres image does: POSTGRES_USER (else
-// postgres), POSTGRES_DB (else the user), POSTGRES_PASSWORD.
+// database converts x-displacer.database: the engine (the file's, else
+// the one whose images include the service's, else Postgres) and the mode.
+// The rest waits for resolveDatabases, which can see the services that use
+// it.
 func database(e *databaseExt, s *Service) (*Database, error) {
 	if e == nil {
 		return nil, nil
 	}
-	d := &Database{Engine: e.Engine, Name: e.Name, Mode: e.Mode, User: e.User, Password: e.Password}
-	if d.Engine == "" {
-		d.Engine = EnginePostgres
-	}
-	if d.Engine != EnginePostgres {
-		return nil, fmt.Errorf("x-displacer.database.engine %q is not supported (postgres is)", d.Engine)
-	}
-	switch d.Mode {
-	case "":
-		d.Mode = ModeCopy
-	case ModeCopy, ModeFresh, ModeShared:
-	default:
-		return nil, fmt.Errorf("x-displacer.database.mode must be copy, fresh or shared, got %q", d.Mode)
-	}
-	if d.User == "" {
-		d.User = s.EnvValue("POSTGRES_USER")
-	}
-	if d.User == "" {
-		d.User = "postgres"
-	}
-	if d.Name == "" {
-		d.Name = s.EnvValue("POSTGRES_DB")
-	}
-	if d.Name == "" {
-		d.Name = d.User
-	}
-	if d.Password == "" {
-		d.Password = s.EnvValue("POSTGRES_PASSWORD")
-	}
-	d.Env = append([]string(nil), DefaultDatabaseEnv...)
-	for _, v := range e.Env {
-		if !slices.Contains(d.Env, v) {
-			d.Env = append(d.Env, v)
+	d := &Database{Engine: e.Engine, Mode: e.Mode, ext: e}
+	var eng datastore.Engine
+	switch {
+	case d.Engine != "":
+		var ok bool
+		if eng, ok = engines.Named(d.Engine); !ok {
+			return nil, fmt.Errorf("x-displacer.database.engine %q is not supported (%s are)", d.Engine, engines.Names())
 		}
+	default:
+		var ok bool
+		if eng, ok = engines.ForImage(s.Image); !ok {
+			eng, _ = engines.Named(engines.Default)
+		}
+		d.Engine = eng.Info().Name
+	}
+	info := eng.Info()
+	switch {
+	case d.Mode == "":
+		d.Mode = info.Modes[0]
+	case d.Mode != ModeCopy && d.Mode != ModeFresh && d.Mode != ModeShared:
+		return nil, fmt.Errorf("x-displacer.database.mode must be copy, fresh or shared, got %q", d.Mode)
+	case !info.Can(d.Mode):
+		return nil, fmt.Errorf("x-displacer.database.mode %s: %s can't start a %s that way; use %s or shared", d.Mode, info.Title, info.Unit, strings.Join(info.Modes, ", "))
 	}
 	return d, nil
+}
+
+// resolveDatabases fills each database's name, user, password and
+// variables: the file's, else what its engine reads from the server's
+// environment and the environments of the services that use it.
+func resolveDatabases(p *Project) error {
+	for _, n := range p.SortedNames() {
+		s := p.Services[n]
+		d := s.Database
+		if d == nil || d.ext == nil {
+			continue
+		}
+		e := d.ext
+		users := p.DatabaseUsers(n)
+		clients := func(key string) string {
+			for _, u := range users {
+				if v := p.Services[u].EnvValue(key); v != "" {
+					return v
+				}
+			}
+			return ""
+		}
+		info := d.Store().Info()
+		def := d.Store().Defaults(s.EnvValue, clients)
+		d.Name, d.User, d.Password = first(e.Name, def.Name), first(e.User, def.User), first(e.Password, def.Password)
+		d.Options = def.Options
+		if len(e.Options) > 0 {
+			d.Options = map[string]string{}
+			for k, v := range def.Options {
+				d.Options[k] = v
+			}
+			for k, v := range e.Options {
+				d.Options[k] = v
+			}
+		}
+		if d.Name == "" {
+			return fmt.Errorf("service %s: x-displacer.database.name: nothing in the environment names its %s; set name", n, info.Unit)
+		}
+		d.Env = append([]string(nil), info.Env...)
+		for _, v := range e.Env {
+			if !slices.Contains(d.Env, v) {
+				d.Env = append(d.Env, v)
+			}
+		}
+		d.ext = nil
+	}
+	return nil
+}
+
+func first(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 // EnvValue is the value of the environment variable key, or "".

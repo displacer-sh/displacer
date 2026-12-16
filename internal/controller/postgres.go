@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"slices"
 	"strings"
+	"time"
 
 	"displacer.sh/displacer/internal/compose"
-	"displacer.sh/displacer/internal/pgadmin"
+	"displacer.sh/displacer/internal/datastore"
 	"displacer.sh/displacer/internal/wire"
 )
 
@@ -57,21 +60,22 @@ func (c *Controller) ensureDatabases(ctx context.Context, dbs []string) error {
 	for _, db := range dbs {
 		c.mu.RLock()
 		name, d, ok := c.ownDatabase(db)
-		done := c.dbs[db] == name
+		done := c.dbs[db] == name && c.dbRefs[db] != ""
 		c.mu.RUnlock()
 		if !ok || done {
 			continue
 		}
 		c.setBusy(db, "creating database "+name)
-		created, err := c.base.admin(db, d).create(ctx, name, c.ident.Instance)
+		st, err := c.base.admin(db, d).create(ctx, name, c.ident.Instance)
 		c.setBusy(db, "")
 		if err != nil {
 			return fmt.Errorf("database %s: %w", name, err)
 		}
 		c.mu.Lock()
 		c.dbs[db] = name
+		c.dbRefs[db] = st.Ref
 		c.mu.Unlock()
-		if created {
+		if st.Created {
 			c.say(Event{Kind: KindDatabase, Service: db}, "%s: created database %s (%s)", db, name, d.Mode)
 		}
 	}
@@ -99,50 +103,69 @@ func (c *Controller) DropDatabases(ctx context.Context) error {
 		}
 		c.mu.Lock()
 		delete(c.dbs, db)
+		delete(c.dbRefs, db)
 		c.mu.Unlock()
 		c.say(Event{Kind: KindDatabase, Service: db}, "%s: dropped database %s", db, name)
 	}
 	return errors.Join(errs...)
 }
 
+// storeWait is how long a store's server may take to take commands before
+// a worktree's store is made on it.
+const storeWait = 2 * time.Minute
+
 // createDatabase creates name on the base's server db unless it exists,
-// and reports whether it did. c is the base.
+// and returns it. c is the base.
 // It holds dbMu, so a base refreshes one template at a time.
-func (c *Controller) createDatabase(ctx context.Context, db string, d *compose.Database, name string) (bool, error) {
+func (c *Controller) createDatabase(ctx context.Context, db string, d *compose.Database, name string) (datastore.Store, error) {
 	c.dbMu.Lock()
 	defer c.dbMu.Unlock()
-	pg := c.pg(db, d)
-	if exists, err := pg.Exists(ctx, name); err != nil || exists {
-		return false, err
-	}
-	tmpl := ""
+	from := ""
 	if d.Mode == compose.ModeCopy {
-		t, refreshed, err := pg.Snapshot(ctx, d.Name, d.User, c.templateMaxAge)
-		if err != nil {
-			return false, err
-		}
-		if refreshed {
-			c.say(Event{Kind: KindDatabase, Service: db}, "%s: snapshotted database %s into %s", db, d.Name, t)
-		}
-		tmpl = t
+		from = d.Name
 	}
-	err := pg.Create(ctx, name, d.User, tmpl)
-	return err == nil, err
+	a := c.store(db, d)
+	wctx, cancel := context.WithTimeout(ctx, storeWait)
+	err := a.Wait(wctx)
+	cancel()
+	if err != nil {
+		return datastore.Store{}, fmt.Errorf("%s isn't ready: %w", db, err)
+	}
+	return a.Create(ctx, name, from)
 }
 
-// pg is the base's database server db, administered from inside its
-// container. c is the base.
-func (c *Controller) pg(db string, d *compose.Database) pgadmin.Server {
-	return pgadmin.Server{User: d.User, Password: d.Password,
+// storePort is the port clients reach db's server on: the service's own
+// that matches the engine's, else its first, else the engine's.
+func storePort(s *compose.Service, info datastore.Info) int {
+	if s == nil || len(s.Ports) == 0 || slices.Contains(s.Ports, info.Port) {
+		return info.Port
+	}
+	return s.Ports[0]
+}
+
+// store is the base's data store server db, administered by its engine
+// from inside its container or over its ports. c is the base.
+func (c *Controller) store(db string, d *compose.Database) datastore.Admin {
+	s := c.proj.Services[db]
+	env := func(string) string { return "" }
+	if s != nil {
+		env = s.EnvValue
+	}
+	return d.Store().Admin(datastore.Server{
+		Config: d.Config(),
+		Port:   storePort(s, d.Store().Info()),
+		Env:    env,
 		Exec: func(ctx context.Context, cmd []string, env ...string) (string, error) {
 			return c.exec(ctx, db, cmd, env...)
-		}}
-}
-
-// psql runs each statement on its own in the base's database container
-// and returns the trimmed output. c is the base.
-func (c *Controller) psql(ctx context.Context, db string, d *compose.Database, sql ...string) (string, error) {
-	return c.pg(db, d).Psql(ctx, sql...)
+		},
+		Dial: func(ctx context.Context, port int) (net.Conn, error) {
+			return c.nodeFor(c.placementOf(db)).Dial(ctx, c.id, db, port)
+		},
+		MaxAge: c.templateMaxAge,
+		Note: func(msg string) {
+			c.say(Event{Kind: KindDatabase, Service: db}, "%s: %s", db, msg)
+		},
+	})
 }
 
 // exec runs cmd in the base's container for svc, wherever it runs. c is the base.
