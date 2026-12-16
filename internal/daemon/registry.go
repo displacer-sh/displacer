@@ -63,13 +63,21 @@ func (d *Daemon) loadRegistry() []registration {
 }
 
 // saveRegistry records the projects that are up, so a restarted daemon
-// brings them back.
+// brings them back, and those whose compose file doesn't load now
+// (unloadable), so they aren't forgotten.
 func (d *Daemon) saveRegistry() {
 	d.mu.Lock()
 	rs := []registration{}
+	have := map[string]bool{}
 	for _, p := range d.projects {
 		if p.state == "up" || p.state == "starting" || p.state == "waiting" {
 			rs = append(rs, registration{File: p.file, Remote: p.remote})
+			have[p.file] = true
+		}
+	}
+	for f, r := range d.unloadable {
+		if !have[f] {
+			rs = append(rs, r)
 		}
 	}
 	d.mu.Unlock()

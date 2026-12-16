@@ -22,7 +22,7 @@ import (
 func testDaemon(t *testing.T) *Daemon {
 	t.Helper()
 	return &Daemon{cfg: config.Config{Dir: t.TempDir()}, log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		projects: map[string]*project{}, subs: map[chan controller.Event]string{}, suppressed: map[string]bool{}}
+		projects: map[string]*project{}, subs: map[chan controller.Event]string{}, suppressed: map[string]bool{}, unloadable: map[string]registration{}}
 }
 
 // A project waiting for its server, then taken down, says so on the

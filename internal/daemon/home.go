@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -19,10 +20,19 @@ import (
 // starts it here instead.
 
 // wait keeps a registration that couldn't be restored, as a waiting
-// project. One whose compose file is gone has nothing to wait for.
+// project. One whose compose file is gone has nothing to wait for. One
+// whose file is there but doesn't load (a change it refuses, a typo) is
+// kept registered as it was, so it comes back once the file loads, at the
+// next start or `up`, rather than being forgotten.
 func (d *Daemon) wait(r registration, why error) {
 	ident, _, err := instance.Resolve(r.File)
 	if err != nil {
+		if _, serr := os.Stat(r.File); serr == nil {
+			d.mu.Lock()
+			d.unloadable[r.File] = r
+			d.mu.Unlock()
+			d.saveRegistry()
+		}
 		return
 	}
 	id := ident.ID()

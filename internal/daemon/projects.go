@@ -68,6 +68,7 @@ func (d *Daemon) up(ctx context.Context, file, remoteRef string, o upOptions) (c
 	id := ident.ID()
 	d.unsuppress(proj.File)
 	d.mu.Lock()
+	delete(d.unloadable, proj.File) // it loads now: from here it's an ordinary project
 	if p := d.projects[id]; p != nil && p.state != "waiting" {
 		d.mu.Unlock()
 		if p.file != proj.File {
