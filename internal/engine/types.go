@@ -195,6 +195,9 @@ type Info struct {
 	MemTotal uint64
 	// RootDir is where the engine keeps its data, on its own filesystem.
 	RootDir string
+	// Provider is the cloud the engine's machines are in, by its host
+	// mark's key, when the engine says (a cluster's nodes do); else "".
+	Provider string
 }
 
 // VolumeState is what a node knows about one named volume.

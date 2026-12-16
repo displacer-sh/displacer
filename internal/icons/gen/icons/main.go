@@ -58,7 +58,8 @@ var added = map[string]string{
 // hostTitles are the vendors' names, for each mark's title.
 var hostTitles = map[string]string{"apple": "Apple", "digitalocean": "DigitalOcean", "hetzner": "Hetzner",
 	"googlecloud": "Google Cloud", "linux": "Linux", "raspberrypi": "Raspberry Pi", "intel": "Intel", "aws": "AWS",
-	"github": "GitHub", "docker": "Docker"}
+	"github": "GitHub", "docker": "Docker", "kubernetes": "Kubernetes", "vultr": "Vultr", "akamai": "Akamai",
+	"ovh": "OVHcloud", "scaleway": "Scaleway", "alibabacloud": "Alibaba Cloud"}
 
 func main() {
 	design := flag.String("design", "", "the design folder (design)")

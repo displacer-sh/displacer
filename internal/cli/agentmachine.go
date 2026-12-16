@@ -11,6 +11,7 @@ import (
 
 	"displacer.sh/displacer/internal/config"
 	"displacer.sh/displacer/internal/control"
+	"displacer.sh/displacer/internal/kube"
 	"displacer.sh/displacer/internal/machine"
 	"displacer.sh/displacer/internal/mesh"
 	"displacer.sh/displacer/internal/node"
@@ -85,6 +86,10 @@ func openMachine(e *env, o agentOpts, id *tunnel.Identity) (*machine.Machine, er
 // file outlives it, and backups and copies of it shouldn't carry it.
 func forgetProvision(e *env) {
 	if e.cfg.Agent.Provision == "" {
+		return
+	}
+	if a := e.cfg.Agent; a.Engine == "kubernetes" && a.JoinSecret != "" {
+		forgetJoinSecret(e)
 		return
 	}
 	if e.envFile == "" {
@@ -238,4 +243,19 @@ func printMachine(o agentOpts, id *tunnel.Identity, mach *machine.Machine) {
 	fmt.Printf("\nand check the laptop shows these words:\n\n    %s\n\n", strings.Join(mach.Words(), " "))
 	fmt.Println("The code works once, and only until this agent restarts.")
 	fmt.Println()
+}
+
+// forgetJoinSecret is forgetProvision on Kubernetes: the credential came
+// from a Secret, and goes from it.
+func forgetJoinSecret(e *env) {
+	a := e.cfg.Agent
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	o := kube.Options{Kubeconfig: a.Kubeconfig, Namespace: a.Namespace}
+	if err := kube.ForgetSecretKey(ctx, o, a.JoinSecret, "DISPLACER_AGENT_PROVISION"); err != nil {
+		e.log.Warn("joined the team, but couldn't remove the spent DISPLACER_AGENT_PROVISION from its Secret",
+			"secret", a.JoinSecret, "err", err)
+		return
+	}
+	e.log.Info("joined the team: removed the spent join credential from its Secret", "secret", a.JoinSecret)
 }

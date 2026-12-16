@@ -44,6 +44,7 @@ packages:
       wire.Traffic: "wire.Traffic"
       wire.Compat: "wire.Compat"
       wire.ReleaseStatus: "wire.ReleaseStatus"
+      wire.Platform: "wire.Platform"
       device.MachineInfo: "device.MachineInfo"
       device.Summary: "device.Summary"
   - path: displacer.sh/displacer/internal/device

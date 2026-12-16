@@ -1,12 +1,20 @@
 # The displacer agent in a Kubernetes cluster: one agent is one displacer node, and
 # each project instance placed on it gets a namespace of its own.
 #
+# This agent listens on a NodePort, for a laptop that reaches the cluster's
+# nodes. Most clusters are better served by an agent that only connects out
+# to your hub, with nothing listening: make that one with
+#
+#   displacer machine new NAME --format kubernetes | kubectl apply -f -
+#
+# To use this file instead:
+#
 #   kubectl apply -f deploy/kubernetes/agent.yaml
 #   kubectl -n displacer-system logs deploy/displacer-agent   # the join code and words
+#   displacer machine add NAME NODE-ADDRESS:30443 CODE
 #
-# Laptops reach the agent on the NodePort below (or put a LoadBalancer in
-# front). To reach it only through a hub, set DISPLACER_AGENT_LISTEN to none and
-# DISPLACER_HUB and DISPLACER_HUB_TOKEN, and drop the Service.
+# `go test ./internal/provision -update` writes this file from the same
+# template as machine new. Edit internal/provision/templates/kubernetes.yaml.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -110,7 +118,7 @@ spec:
       serviceAccountName: displacer-agent
       containers:
         - name: agent
-          image: displacer-agent:latest
+          image: ghcr.io/displacer-sh/displacer:latest
           imagePullPolicy: IfNotPresent
           env:
             - {name: DISPLACER_AGENT_ENGINE, value: kubernetes}
@@ -170,9 +178,7 @@ spec:
 # hour: builds no workload runs are deleted and the collector frees their
 # layers, so it allows deletes and keeps no blob cache. It takes a login
 # the agent makes (DISPLACER_K8S_REGISTRY), so other pods can't push over
-# a build. To use a registry of your own, set DISPLACER_K8S_PUSH_REGISTRY
-# (and the cluster's pull access to it), unset DISPLACER_K8S_REGISTRY and
-# drop these.
+# a build.
 apiVersion: v1
 kind: ConfigMap
 metadata:

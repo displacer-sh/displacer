@@ -51,6 +51,10 @@ type AgentInfo struct {
 	// available). Left out when it has no channel, hasn't checked yet, or
 	// predates feature updateNow (hubUpdate for the hub).
 	Release *wire.ReleaseStatus `json:"release,omitempty"`
+	// Platform is what the machine runs on, from its stats: its engine and
+	// the cloud it's in. Left out until it has answered one, and by a
+	// build from before platforms.
+	Platform *wire.Platform `json:"platform,omitempty"`
 }
 
 // hubOn is the machine the hub at addr runs on: the one whose address, or
@@ -94,6 +98,7 @@ func (d *Daemon) agentInfo() []AgentInfo {
 			Fingerprint: a.Fingerprint, DownSince: l.DownSince, WasUp: l.WasUp, Why: why, Fix: fix, Attempts: l.Attempts}
 		d.versionInfo(&ai, a.Name, l)
 		ai.Release = d.releaseOf(a.Name)
+		ai.Platform = d.platformOf(a.Name)
 		out = append(out, ai)
 	}
 	if hubJoined {

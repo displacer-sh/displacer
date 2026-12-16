@@ -156,6 +156,12 @@ type Agent struct {
 	// written as htpasswd to the Secret <Registry>-login. Empty: the
 	// registry takes pushes and pulls with no login.
 	Registry string `env:"DISPLACER_K8S_REGISTRY"`
+	// JoinSecret is the Secret in the agent's namespace that holds
+	// DISPLACER_AGENT_PROVISION (`displacer machine new --format
+	// kubernetes` makes it). Once the agent is in a team it deletes that
+	// key from the Secret, since it's spent. Empty: it only logs that the
+	// key should go.
+	JoinSecret string `env:"DISPLACER_K8S_JOIN_SECRET"`
 }
 
 // Update is an agent replacing itself with a channel's signed releases

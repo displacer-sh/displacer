@@ -84,6 +84,12 @@ export interface AgentInfo {
    * predates feature updateNow (hubUpdate for the hub).
    */
   release?: wire.ReleaseStatus;
+  /**
+   * Platform is what the machine runs on, from its stats: its engine and
+   * the cloud it's in. Left out until it has answered one, and by a
+   * build from before platforms.
+   */
+  platform?: wire.Platform;
 }
 
 //////////

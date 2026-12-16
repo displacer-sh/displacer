@@ -12,7 +12,7 @@ import type { AgentInfo, Info, MachineSeries, MachineView, Stats } from "../api/
 import type { Summary } from "../api/gen/device";
 import type { TeamView } from "../api/gen/daemon";
 import type { Mark } from "../api/gen/marks";
-import type { MachineStats } from "../api/gen/wire";
+import type { MachineStats, Platform } from "../api/gen/wire";
 import { num } from "../overview/format";
 import { paths } from "../shell/views";
 import { capacityGlyph, type GlyphState, type Illustration } from "./glyph";
@@ -73,8 +73,10 @@ export interface Card {
   /** The link: "local", "p2p", "direct" or "relayed"; "" while down. */
   link: string;
   relayed: boolean;
-  /** Its tags, else its engine's size, else where it is. */
+  /** What it runs on (Kubernetes, a VM), then its tags, else its engine's size, else where it is. */
   kind: string;
+  /** Cluster says it's a Kubernetes cluster, which its mark shows with a badge when it names a cloud. */
+  cluster: boolean;
   /** The words a filter matches, in lower case. */
   search: string;
   version: Version;
@@ -125,6 +127,12 @@ export function versionOf(a: Pick<AgentInfo, "build" | "legacy" | "compat">): Ve
 export const coresText = (n: number): string => (n === 1 ? "1 core" : `${num(n)} cores`);
 
 /** kindOf is what a card says a machine is: its tags, else its engine's cores and memory, else where it is. */
+/** platformText names what a machine runs on: a Kubernetes cluster, a VM, or "" when it doesn't say. */
+export function platformText(p: Platform | undefined): string {
+  if (p?.engine === "kubernetes") return "Kubernetes";
+  return p?.vm ? "VM" : "";
+}
+
 export function kindOf(tags: string[] | undefined, s: MachineStats | undefined, addr: string): string {
   if (tags?.length) return tags.join(" · ");
   if (s?.cpus) return `${coresText(s.cpus)} · ${num(s.memTotal / GB)} GB`;
@@ -199,7 +207,7 @@ export function cards(x: In): Card[] {
     const gs = groups.get(a.name) ?? [];
     const containers = gs.reduce((n, g) => n + g.n, 0);
     const name = isLocal ? thisMac : a.name;
-    const kind = kindOf(rec?.tags, sample, rec?.addr ?? a.addr);
+    const kind = [platformText(a.platform), kindOf(rec?.tags, sample, rec?.addr ?? a.addr)].filter(Boolean).join(" · ");
     const state: GlyphState = down ? "down" : wait ? "wait" : "";
     return {
       id: a.name,
@@ -212,6 +220,7 @@ export function cards(x: In): Card[] {
       link,
       relayed,
       kind,
+      cluster: a.platform?.engine === "kubernetes",
       search: [name, a.name, kind, ...(rec?.tags ?? [])].join(" ").toLowerCase(),
       version,
       update: isLocal ? undefined : updateOf(a, !!x.team?.admin, down, wait),

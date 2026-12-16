@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { icon, svcmark } from "../icons/icons";
+import { hostglyph, icon, svcmark } from "../icons/icons";
 import { ALERT, prism, put, svgEl } from "./dom";
 import { fieldOf } from "./field";
 import { downFor } from "./format";
@@ -133,7 +133,10 @@ export function measureNames(S: Scene): void {
   }
 }
 
-/** drawLabels draws each machine's name and kind above its territory. A down one says since when. */
+/**
+ * drawLabels draws each machine's mark (its cloud's, else its glyph), name and kind above its territory. A down
+ * one says since when.
+ */
 export function drawLabels(S: Scene): void {
   S.els.labels.replaceChildren();
   for (const h of Object.values(S.H)) {
@@ -142,7 +145,7 @@ export function drawLabels(S: Scene): void {
     t.dataset.t = h.id;
     const since = downFor(h.since);
     t.innerHTML =
-      `${icon(h.icon)}<b>${esc(h.name)}</b><span class="kind">${esc(h.kind)}</span>` +
+      `${h.mark && !h.local ? hostglyph(h.mark) : icon(h.icon)}<b>${esc(h.name)}</b><span class="kind">${esc(h.kind)}</span>` +
       (h.down ? `<span class="unr">${ALERT}unreachable${since ? " · " + esc(since) : ""}</span>` : "");
     t.style.left = h.label[0].toFixed(1) + "px";
     t.style.top = (h.label[1] - 30).toFixed(1) + "px";

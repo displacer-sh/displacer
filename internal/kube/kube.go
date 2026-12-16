@@ -124,7 +124,8 @@ func (e *Engine) Ping(ctx context.Context) error {
 	return err
 }
 
-// Info adds up the cluster's nodes' allocatable CPU and memory.
+// Info adds up the cluster's nodes' allocatable CPU and memory, and names
+// the cloud from the first node's provider ID.
 func (e *Engine) Info(ctx context.Context) (engine.Info, error) {
 	nodes, err := e.cs.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
 	if err != nil {
@@ -134,6 +135,9 @@ func (e *Engine) Info(ctx context.Context) (engine.Info, error) {
 	for _, n := range nodes.Items {
 		in.CPUs += int(n.Status.Allocatable.Cpu().Value())
 		in.MemTotal += uint64(max(n.Status.Allocatable.Memory().Value(), 0))
+		if in.Provider == "" {
+			in.Provider = providerOf(n.Spec.ProviderID)
+		}
 	}
 	return in, nil
 }

@@ -9,7 +9,7 @@
 <script lang="ts">
   import "../styles/machines.css";
   import "../styles/machine.css";
-  import { agentmark, crescent, hostmark, icon, svcmark, trail } from "../icons/icons";
+  import { agentmark, crescent, hostglyph, hostmark, icon, svcmark, trail } from "../icons/icons";
   import { drain, moveHere, remove } from "../machines/actions";
   import { detail } from "../machines/detail";
   import { emptyGlyph, spark } from "../machines/glyph";
@@ -149,7 +149,14 @@
   {@const c = d.card}
   <div class="md" data-m={c.id} data-testid="machine">
     <div class="md-head">
-      <span class="md-mark"><span class="hm">{@html hostmark(c.host)}</span></span>
+      <span class="md-mark">
+        <span class="hm">{@html hostmark(c.host)}</span>{#if c.cluster && c.host !== "kubernetes"}<span
+            class="k8s"
+            title="Kubernetes"
+          >
+            {@html hostglyph("kubernetes")}
+          </span>{/if}
+      </span>
       <div class="md-id">
         <div class="md-t">
           <span class="md-n mono">{c.name}</span>

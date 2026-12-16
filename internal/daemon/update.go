@@ -150,21 +150,30 @@ func (d *Daemon) awaitRestart(ctx context.Context, machine string, old *tunnel.P
 // from its newest stats sample: nil when it has no channel, hasn't
 // checked yet, predates updateNow or hasn't been sampled.
 func (d *Daemon) releaseOf(machine string) *wire.ReleaseStatus {
+	s, _ := d.lastStats(machine)
+	return s.Release
+}
+
+// platformOf is what a machine runs on, as its last stats said; nil
+// before it has answered, or from a build that doesn't say.
+func (d *Daemon) platformOf(machine string) *wire.Platform {
+	s, _ := d.lastStats(machine)
+	return s.Platform
+}
+
+// lastStats is a machine's latest stats sample, if it has one.
+func (d *Daemon) lastStats(machine string) (wire.MachineStats, bool) {
 	b := d.stats
 	if b == nil {
-		return nil
+		return wire.MachineStats{}, false
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	r := b.machines[machine]
 	if r == nil {
-		return nil
+		return wire.MachineStats{}, false
 	}
-	s, ok := r.last()
-	if !ok {
-		return nil
-	}
-	return s.Release
+	return r.last()
 }
 
 // closed says whether p's session has ended.

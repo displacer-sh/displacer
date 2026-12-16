@@ -34,6 +34,7 @@ var tmpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"indent": indent,
 	"join":   strings.Join,
 	"sh":     shQuote,
+	"q":      yamlQuote,
 }).ParseFS(templates, "templates/*"))
 
 // Options are what the user-data says: who the server becomes, how it

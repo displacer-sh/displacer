@@ -64,6 +64,7 @@ func (d *Daemon) build() {
 		}
 		version(&a)
 		release(&a)
+		a.Platform = platforms[m.name]
 		if d.down(m.name) {
 			a.Path, a.Via, a.WasUp, a.DownSince = "", "", true, d.started.Add(-14*time.Minute)
 			a.Why, a.Fix = "no answer on its address or through the hub", "check the server is on"

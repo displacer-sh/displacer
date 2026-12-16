@@ -3,7 +3,7 @@ bin/
 .displacer/
 .env
 coverage.out
-/deploy/kubernetes/displacer
+/deploy/kubernetes/displacer-linux-*
 /ui/node_modules/
 /ui/dist/*
 !/ui/dist/.keep

@@ -7,7 +7,22 @@ import (
 
 	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/maplayout"
+	"displacer.sh/displacer/internal/wire"
 )
+
+// platformKind is what a machine's platform says it is, for its kind on
+// the map: a Kubernetes cluster or a VM; "" when it says neither.
+func platformKind(p *wire.Platform) string {
+	switch {
+	case p == nil:
+		return ""
+	case p.Engine == "kubernetes":
+		return "kubernetes"
+	case p.VM:
+		return "vm"
+	}
+	return ""
+}
 
 // The map's machines, how they reach each other, and which container
 // calls which.
@@ -25,7 +40,8 @@ type machineSet struct {
 
 // hostKinds name a machine's host, under its name on the map.
 var hostKinds = map[string]string{"apple": "Mac", "digitalocean": "droplet", "hetzner": "Hetzner", "aws": "AWS",
-	"googlecloud": "Google Cloud", "raspberrypi": "Raspberry Pi", "linux": "linux"}
+	"googlecloud": "Google Cloud", "raspberrypi": "Raspberry Pi", "linux": "linux", "kubernetes": "kubernetes",
+	"vultr": "Vultr", "akamai": "Linode", "ovh": "OVHcloud", "scaleway": "Scaleway", "alibabacloud": "Alibaba Cloud"}
 
 // linkKinds are an agent's Path as a band's kind.
 var linkKinds = map[string]maplayout.LinkKind{"direct": maplayout.LinkDirect, "p2p": maplayout.LinkP2P,
@@ -54,6 +70,9 @@ func mapMachines(src mapInputs) machineSet {
 			Down: !a.Connected && !a.Connecting, Why: a.Why, Link: a.Path}
 		if h.Kind == "" {
 			h.Kind = key
+		}
+		if k := platformKind(a.Platform); k != "" {
+			h.Kind = k
 		}
 		ms.kind[a.Name] = maplayout.KindServer
 		if src.extra.Team[a.Name] {

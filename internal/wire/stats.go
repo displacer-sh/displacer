@@ -25,6 +25,8 @@ type MachineStats struct {
 	// Release is what the agent's release channel offered at its last
 	// check (feature updateNow); nil when it has none or hasn't checked.
 	Release *ReleaseStatus `json:"release,omitempty"`
+	// Platform is what the node runs on; nil from an older node.
+	Platform *Platform `json:"platform,omitempty"`
 }
 
 // ReleaseStatus is what an agent's release channel offered at its last
@@ -56,4 +58,17 @@ type Traffic struct {
 	Active   int64  `json:"active"`   // connections open now
 	BytesOut uint64 `json:"bytesOut"` // source → target
 	BytesIn  uint64 `json:"bytesIn"`  // target → source
+}
+
+// Platform is what a node runs on (MachineStats.Platform), so the app can
+// show where a machine is: its engine and, when the node can tell, the
+// cloud it's in. An older agent leaves it out, and the app shows a plain
+// server.
+type Platform struct {
+	Engine string `json:"engine,omitempty"` // "docker", "kubernetes"
+	// Provider is the cloud, by its host mark's key ("digitalocean",
+	// "aws", "googlecloud", "hetzner", …); "" when the node can't tell.
+	Provider string `json:"provider,omitempty"`
+	// VM says the node is a virtual machine, as far as it can tell.
+	VM bool `json:"vm,omitempty"`
 }

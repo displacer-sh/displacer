@@ -1,0 +1,69 @@
+name: image
+
+# The agent's container image for Kubernetes clusters, made from a
+# release's signed Linux binaries: ghcr.io/displacer-sh/displacer:VERSION,
+# and :latest for the newest release, for amd64 and arm64. `displacer machine new --format
+# kubernetes` names VERSION's image. Run it by hand to publish the image
+# of a release that came out before this workflow.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, such as v0.2.1"
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    if: github.repository == 'displacer-sh/displacer'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Download the release and check its signature
+        run: |
+          v="${TAG#v}"
+          mkdir -p dist
+          gh release download "$TAG" -D dist -p manifest.json -p manifest.json.minisig \
+            -p "displacer-$v-linux-*" -p "displacer-$v-darwin-*"
+          keys=$(cat deploy/release/*.pub | grep -v '^untrusted comment' | paste -sd, -)
+          go run ./cmd/release verify -keys "$keys" dist/manifest.json
+          for a in amd64 arm64; do
+            cp "dist/displacer-$v-linux-$a" "deploy/kubernetes/displacer-linux-$a"
+            chmod +x "deploy/kubernetes/displacer-linux-$a"
+          done
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          # :latest moves only to the newest release, not to an older one run by hand.
+          tags="ghcr.io/displacer-sh/displacer:$v"
+          if [ "$(gh release view --json tagName -q .tagName)" = "$TAG" ]; then
+            tags="$tags,ghcr.io/displacer-sh/displacer:latest"
+          fi
+          echo "TAGS=$tags" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: deploy/kubernetes
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.TAGS }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/displacer-sh/displacer
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.description=The displacer agent for a Kubernetes cluster

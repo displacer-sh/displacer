@@ -35,7 +35,7 @@ var sampleTypes = []any{
 	CtlEnrollResult{}, CtlEnrollStatusParams{}, CtlEnrollStatus{}, CtlEnrollment{},
 	CtlResolveParams{}, CtlInviteParams{}, CtlInvite{}, CtlEnvGetParams{},
 	CtlEnvelope{}, CtlEnvPutParams{}, CtlAuditAddParams{}, CtlAuditListParams{},
-	CtlAuditEntry{}, CtlBrowserKey{}, UpdateParams{}, UpdateResult{}, ReleaseStatus{},
+	CtlAuditEntry{}, CtlBrowserKey{}, UpdateParams{}, UpdateResult{}, ReleaseStatus{}, Platform{},
 	AgentLogsParams{}, LogRecord{}, LogAttr{}, HubNodeTokenParams{}, HubNodeToken{},
 	HubStatus{}, HubNode{}, HubRelay{}, GitHubStatus{}, GitHubGrant{}, GitHubDelivery{},
 	BenchParams{}, BenchResult{},

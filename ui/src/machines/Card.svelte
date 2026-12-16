@@ -5,7 +5,7 @@
   by project. A build that doesn't plainly fit says how under the name.
 -->
 <script lang="ts">
-  import { crescent, hostmark, svcmark } from "../icons/icons";
+  import { crescent, hostglyph, hostmark, svcmark } from "../icons/icons";
   import { paths } from "../shell/views";
   import { spark } from "./glyph";
   import Health from "./Health.svelte";
@@ -23,7 +23,14 @@
 
 <a class="mc card" class:st-down={c.down} href={paths.machine(c.id)} data-m={c.id} data-testid="machine-card" {hidden}>
   <header>
-    <span class="hostm"><span class="hm">{@html hostmark(c.host)}</span></span>
+    <span class="hostm">
+      <span class="hm">{@html hostmark(c.host)}</span>{#if c.cluster && c.host !== "kubernetes"}<span
+          class="k8s"
+          title="Kubernetes"
+        >
+          {@html hostglyph("kubernetes")}
+        </span>{/if}
+    </span>
     <span class="nt">
       <span class="nl">
         <b class="ellip">{c.name}</b>

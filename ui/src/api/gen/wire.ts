@@ -62,6 +62,10 @@ export interface MachineStats {
    * check (feature updateNow); nil when it has none or hasn't checked.
    */
   release?: ReleaseStatus;
+  /**
+   * Platform is what the node runs on; nil from an older node.
+   */
+  platform?: Platform;
 }
 /**
  * ReleaseStatus is what an agent's release channel offered at its last
@@ -98,4 +102,22 @@ export interface Traffic {
   active: number /* int64 */; // connections open now
   bytesOut: number /* uint64 */; // source → target
   bytesIn: number /* uint64 */; // target → source
+}
+/**
+ * Platform is what a node runs on (MachineStats.Platform), so the app can
+ * show where a machine is: its engine and, when the node can tell, the
+ * cloud it's in. An older agent leaves it out, and the app shows a plain
+ * server.
+ */
+export interface Platform {
+  engine?: string; // "docker", "kubernetes"
+  /**
+   * Provider is the cloud, by its host mark's key ("digitalocean",
+   * "aws", "googlecloud", "hetzner", …); "" when the node can't tell.
+   */
+  provider?: string;
+  /**
+   * VM says the node is a virtual machine, as far as it can tell.
+   */
+  vm?: boolean;
 }

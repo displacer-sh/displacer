@@ -3,6 +3,7 @@ package node
 import (
 	"cmp"
 	"context"
+	"os"
 	"runtime"
 	"slices"
 	"sync"
@@ -26,6 +27,7 @@ type sampler struct {
 	prev      map[string]engine.Usage
 	engine    engine.Info
 	engineAt  time.Time
+	platform  *wire.Platform
 	disk      uint64
 	diskTotal uint64
 	diskAt    time.Time
@@ -47,6 +49,7 @@ func (r *Runtime) Stats(ctx context.Context) (wire.MachineStats, error) {
 			return wire.MachineStats{}, err
 		}
 		s.engine, s.engineAt = e, now
+		s.platform = platformOf(r.Engine.Kind(), e.Provider, runtime.GOOS == "linux", os.DirFS("/"))
 	}
 	if now.Sub(s.diskAt) > diskEvery {
 		s.diskAt = now
@@ -74,6 +77,7 @@ func (r *Runtime) Stats(ctx context.Context) (wire.MachineStats, error) {
 	s.prev = cur
 	out.Time, out.CPUs, out.MemTotal = now, s.engine.CPUs, s.engine.MemTotal
 	out.DiskUsed, out.DiskTotal = s.disk, s.diskTotal
+	out.Platform = s.platform
 	return out, nil
 }
 

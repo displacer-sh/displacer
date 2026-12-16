@@ -6,7 +6,7 @@ is read again on each render (`ui.rev`).
 -->
 <script lang="ts">
   import type { MapContainer, MapHost } from "../api/gen/daemon";
-  import { crescent, icon, svcmark } from "../icons/icons";
+  import { crescent, hostglyph, icon, svcmark } from "../icons/icons";
   import { toast } from "../shell/toast.svelte";
   import { paths } from "../shell/views";
   import { fork, home, logs, place, sync } from "./actions";
@@ -44,6 +44,8 @@ is read again on each render (`ui.rev`).
   });
 
   const markOf = (c: MapContainer | undefined) => svcmark(c?.mark);
+  /** glyphOf is a machine's cloud mark, else its glyph; This Mac keeps its own. */
+  const glyphOf = (h: MapHost) => (h.mark && !h.local ? hostglyph(h.mark) : icon(h.icon || "servers"));
   const hostIcon = (h: string) => icon(S.H[h]?.icon ?? S.D?.hosts?.[h]?.icon ?? "servers");
 
   /** box is the picked container's card. */
@@ -364,7 +366,7 @@ is read again on each render (`ui.rev`).
       <div class="mmenu" role="menu" tabindex="-1" bind:this={menuEl} onkeydown={menuKey}>
         {#snippet item(h: MapHost & { away?: boolean; free: number })}
           <button class="mi" type="button" role="menuitem" disabled={!!h.down} onclick={() => moveTo(c, h.id)}>
-            {@html icon(h.icon || "servers")}<span class="ml">{h.name}</span><span class="fr">{room(h)}</span>
+            {@html glyphOf(h)}<span class="ml">{h.name}</span><span class="fr">{room(h)}</span>
           </button>
         {/snippet}
         {#each targets.on as h (h.id)}{@render item(h)}{/each}
@@ -431,7 +433,7 @@ is read again on each render (`ui.rev`).
 {#if down}
   <aside class="mcard mc" aria-label="Machine">
     <div class="hd">
-      <span class="g">{@html icon(down.h.icon || "servers")}</span>
+      <span class="g">{@html glyphOf(down.h)}</span>
       <span class="nm">
         <b>{down.h.name}</b><span class="step bad">unreachable{down.since ? " · " + down.since : ""}</span>
       </span>
@@ -478,7 +480,7 @@ is read again on each render (`ui.rev`).
       {#each shown.hosts as x (x.h.id)}
         <li>
           <span class="hrow">
-            {@html icon(x.h.icon || "servers")}<span class="hn" title={x.h.name}>{x.h.name}</span><span class="nc mono">
+            {@html glyphOf(x.h)}<span class="hn" title={x.h.name}>{x.h.name}</span><span class="nc mono">
               {x.n}
             </span>
           </span>

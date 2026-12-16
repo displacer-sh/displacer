@@ -67,29 +67,41 @@ func (d *Daemon) RemoveMachine(ctx context.Context, name string) error {
 	return d.dev.RemoveMachine(ctx, name)
 }
 
-// HostOf names a machine's host for its vendor mark, from its tags: a tag
-// "host:hetzner", or a tag that is a vendor's key itself ("hetzner",
-// "aws", "apple", …). "" when no tag says.
+// HostOf names a machine's host for its vendor mark. Its tags come
+// first: a tag "host:hetzner", or a tag that is a vendor's key itself
+// ("hetzner", "aws", "apple", …). Else the cloud the machine said it's
+// in, else "kubernetes" for a cluster. "" when nothing says.
 func (d *Daemon) HostOf(machine string) string {
-	if d.dev == nil {
-		return ""
-	}
-	ms, err := d.dev.Machines()
-	if err != nil {
-		return ""
-	}
-	for _, m := range ms {
-		if m.Name == machine {
-			return hostTag(m.Tags)
+	if d.dev != nil {
+		if ms, err := d.dev.Machines(); err == nil {
+			for _, m := range ms {
+				if h := hostTag(m.Tags); m.Name == machine && h != "" {
+					return h
+				}
+			}
 		}
+	}
+	return platformHost(d.platformOf(machine))
+}
+
+// platformHost is the host mark a machine's platform names: its cloud,
+// else a cluster's; "" when it names neither.
+func platformHost(p *wire.Platform) string {
+	switch {
+	case p == nil:
+		return ""
+	case p.Provider != "":
+		return p.Provider
+	case p.Engine == "kubernetes":
+		return "kubernetes"
 	}
 	return ""
 }
 
 // hostVendors are the vendor keys a tag may name, as the app's host marks
 // know them.
-var hostVendors = []string{"apple", "aws", "digitalocean", "docker", "github", "googlecloud", "hetzner", "intel", "linux",
-	"raspberrypi"}
+var hostVendors = []string{"akamai", "alibabacloud", "apple", "aws", "digitalocean", "docker", "github", "googlecloud",
+	"hetzner", "intel", "kubernetes", "linux", "ovh", "raspberrypi", "scaleway", "vultr"}
 
 // hostTag is the host a machine's tags name: a "host:NAME" tag, else a tag
 // that is a vendor key itself.
