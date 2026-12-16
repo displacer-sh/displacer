@@ -6,3 +6,12 @@ body { font: var(--fs)/1.35 var(--sans); color: var(--text); font-variant-numeri
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* In the Mac app the page is the app's window, not a document: its labels
+   don't select on a click or a right click, links and icons don't drag
+   out as URLs, and the window doesn't bounce past its edges. What's there
+   to copy still selects: fields, codes and commands, error text. */
+html[data-app="mac"] { -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+html[data-app="mac"] :is(a, img, svg) { -webkit-user-drag: none; }
+html[data-app="mac"] :is(input, textarea, [contenteditable], pre, code, .toast, .av-ev .msg) {
+  -webkit-user-select: text; user-select: text; }

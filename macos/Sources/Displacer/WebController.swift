@@ -64,6 +64,7 @@ final class WebController: NSObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
+        webView.allowsLinkPreview = false // a force click on a link previews it in a popover, as Safari does
         webView.setValue(false, forKey: "drawsBackground")
         titleWatch = webView.observe(\.title, options: [.new]) { [weak self] _, change in
             let t = change.newValue ?? nil
@@ -235,4 +236,21 @@ final class DragWebView: WKWebView {
             window.performDrag(with: event)
         }
     }
+
+    /// WebKit's context menu is a browser's (Open Link, Download Linked
+    /// File, Share, Inspect Element) and the UI renders none of its own, so
+    /// only the editing commands a native text field offers are kept: in a
+    /// field, or on text the page lets you select. Anywhere else no menu
+    /// opens.
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        let keep: Set<String> = ["WKMenuItemIdentifierCut", "WKMenuItemIdentifierCopy", "WKMenuItemIdentifierPaste"]
+        for item in menu.items.reversed() where !keep.contains(item.identifier?.rawValue ?? "") {
+            menu.removeItem(item)
+        }
+        super.willOpenMenu(menu, with: event)
+    }
+
+    /// The UI takes no drops, and a file dropped on a web view is opened as
+    /// a page would be: it would leave the app for the file's own app.
+    override func registerForDraggedTypes(_ newTypes: [NSPasteboard.PasteboardType]) {}
 }
