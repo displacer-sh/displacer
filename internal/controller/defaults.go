@@ -61,7 +61,7 @@ func (c *Controller) defaultPlacements(names []string) (map[string]string, map[s
 	inferred := defaults.Infer(c.proj, c.remote != "")
 	for _, name := range names {
 		s := c.proj.Services[name]
-		if s.IsJob() {
+		if s.Follows() {
 			continue
 		}
 		if c.IsOverlay() {

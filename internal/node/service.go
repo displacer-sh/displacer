@@ -115,6 +115,12 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 		Scope: r.netName(s.Project), Aliases: []string{s.Service}, Job: s.Job, Built: !s.Pull,
 		PullAuth: pullAuth, BuildRegistry: buildRegistry,
 	}
+	if s.NetworkOf != "" {
+		if err := r.joinNetworkOf(&spec, s); err != nil {
+			return "", err
+		}
+		labels[LabelNetworkOf] = s.NetworkOf
+	}
 	if s.Run != nil {
 		spec.Options = engine.Options(*s.Run)
 		spec.Options.Labels = nil

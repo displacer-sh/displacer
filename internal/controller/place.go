@@ -196,7 +196,7 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 		Project: id, Service: svc, Image: ImageTag(id, s), Pull: s.Build == nil,
 		Cmd: s.Command, Entrypoint: s.Entrypoint, User: s.User, Env: slices.Clone(s.Env), Ports: s.Ports,
 		DependsOn: s.DependsOn, Sleep: s.Sleep, Memory: s.Memory, NanoCPUs: int64(s.CPUs * 1e9),
-		Job: s.IsJob(), Run: s.Run,
+		Job: s.IsJob(), Run: s.Run, NetworkOf: s.NetworkOf,
 	}
 	for i, v := range s.Volumes {
 		src := v.Source

@@ -81,7 +81,7 @@ func (c *Controller) plan() plan {
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	parent := c.proj.JobParent
+	parent := c.proj.Leader
 	own := func(svc string) bool { return !c.IsOverlay() || c.forks[parent(svc)] }
 	p := plan{slots: map[string]want{}, used: map[string]bool{}, placement: map[string]string{}}
 	for k, v := range c.placement {

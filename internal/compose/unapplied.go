@@ -31,8 +31,8 @@ func refuseUnapplied(sc types.ServiceConfig) error {
 	if sc.ContainerName != "" {
 		return fmt.Errorf("container_name: displacer names containers itself, and other services reach this one as %s; remove container_name", sc.Name)
 	}
-	if m := sc.NetworkMode; m != "" && m != "bridge" && m != "default" {
-		return fmt.Errorf("network_mode %s: displacer runs each service on its project's own network, so it can be reached at its name wherever it runs", m)
+	if _, err := networkOf(sc.NetworkMode); err != nil {
+		return err
 	}
 	for _, ns := range []attr{{"ipc", sharesNamespace(sc.Ipc)}, {"pid", sharesNamespace(sc.Pid)}, {"uts", sharesNamespace(sc.Uts)}} {
 		if ns.on {

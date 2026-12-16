@@ -19,7 +19,7 @@ import (
 
 // unsupported is the compose attributes a pod has no equivalent for
 // (Caps.Unsupported).
-var unsupported = []string{"devices", "ulimits", "init", "stop_signal", "security_opt"}
+var unsupported = []string{"devices", "ulimits", "init", "stop_signal", "security_opt", "network_mode"}
 
 // applyOptions sets a service's compose options on its pod. It refuses
 // what a pod can't carry, and pull_policy never: a registry image is

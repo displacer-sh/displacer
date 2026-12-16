@@ -66,6 +66,10 @@ func (c *Client) ContainerCreate(ctx context.Context, s ContainerSpec) (string, 
 		RestartPolicy: restart,
 		Resources:     container.Resources{Memory: s.Memory, NanoCPUs: s.NanoCPUs},
 	}
+	if s.NetworkOf != "" {
+		hc.NetworkMode = container.NetworkMode("container:" + s.NetworkOf)
+		netCfg = nil
+	}
 	if err := applyOptions(s.Options, cfg, hc); err != nil {
 		return "", fmt.Errorf("%s: %w", s.Name, err)
 	}

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -59,6 +61,10 @@ type fakeCreate struct {
 	WorkingDir string
 	CapAdd     []string
 	Platform   string // the create's platform query
+	// NetworkMode is HostConfig.NetworkMode, and Networks the networks
+	// NetworkingConfig names.
+	NetworkMode string
+	Networks    []string
 }
 
 // newFakeDocker serves a fakeDocker and returns it with a client for it.
@@ -162,14 +168,17 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 			HostConfig struct {
 				RestartPolicy struct{ Name string }
 				CapAdd        []string
+				NetworkMode   string
 			}
+			NetworkingConfig struct{ EndpointsConfig map[string]any }
 		}
 		_ = json.NewDecoder(req.Body).Decode(&body)
 		name := req.URL.Query().Get("name")
 		f.containers[name] = &fakeContainer{name: name, image: body.Image, labels: body.Labels}
 		f.created = append(f.created, fakeCreate{Name: name, User: body.User, Env: body.Env, Labels: body.Labels,
 			Restart: body.HostConfig.RestartPolicy.Name, WorkingDir: body.WorkingDir, CapAdd: body.HostConfig.CapAdd,
-			Platform: req.URL.Query().Get("platform")})
+			Platform: req.URL.Query().Get("platform"), NetworkMode: body.HostConfig.NetworkMode,
+			Networks: slices.Sorted(maps.Keys(body.NetworkingConfig.EndpointsConfig))})
 		reply(w, map[string]string{"Id": "id-" + name})
 		return
 	}
@@ -197,6 +206,9 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 		w.WriteHeader(http.StatusNoContent)
 	case parts[2] == "start":
 		c.running = true
+		w.WriteHeader(http.StatusNoContent)
+	case parts[2] == "stop":
+		c.running = false
 		w.WriteHeader(http.StatusNoContent)
 	case parts[2] == "exec":
 		var body struct{ Cmd []string }

@@ -32,6 +32,9 @@ func convert(sc types.ServiceConfig) (*Service, error) {
 	}
 	warn := func(format string, args ...any) { s.Warnings = append(s.Warnings, fmt.Sprintf(format, args...)) }
 	warnUnapplied(sc, warn)
+	if s.NetworkOf, err = networkOf(sc.NetworkMode); err != nil {
+		return nil, err
+	}
 	if s.Run, err = runOptions(sc, warn); err != nil {
 		return nil, err
 	}

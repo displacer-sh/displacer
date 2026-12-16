@@ -58,3 +58,41 @@ func TestPlace_Job_Refused(t *testing.T) {
 		t.Errorf("err %v", err)
 	}
 }
+
+func netProject() *compose.Project {
+	p := testProject("dashboard", "server")
+	p.Services["dashboard"].NetworkOf = "server"
+	p.Services["dashboard"].DependsOn = []string{"server"}
+	return p
+}
+
+func TestPlan_NetworkOf_FollowsItsService(t *testing.T) {
+	t.Parallel()
+	c := New(Deps{Project: netProject(), Nodes: fakeNodes{local: "laptop"}, Remote: "devbox"})
+	c.placement = map[string]string{"server": "devbox", "dashboard": "laptop"}
+	p := c.plan()
+	if !p.slots[slot("devbox", "dashboard")].real || p.slots[slot("laptop", "dashboard")].real {
+		t.Fatalf("dashboard's slots %+v / %+v, want real on devbox only", p.slots[slot("devbox", "dashboard")], p.slots[slot("laptop", "dashboard")])
+	}
+	c.mu.Lock()
+	notes := c.followParents()
+	c.mu.Unlock()
+	if c.placement["dashboard"] != "devbox" || len(notes) != 0 {
+		t.Errorf("placement %q, notes %v", c.placement["dashboard"], notes)
+	}
+	if c.mayMove("dashboard") {
+		t.Error("advice may move dashboard on its own")
+	}
+	if spec := SpecFor(c.proj, "demo", "dashboard"); spec.NetworkOf != "server" {
+		t.Errorf("spec NetworkOf %q", spec.NetworkOf)
+	}
+}
+
+func TestPlace_NetworkOf_RefusedOnItsOwn(t *testing.T) {
+	t.Parallel()
+	c := New(Deps{Project: netProject(), Nodes: fakeNodes{local: "laptop"}, Remote: "devbox"})
+	_, err := c.Place(context.Background(), "dashboard", "devbox")
+	if err == nil || !strings.Contains(err.Error(), "dashboard shares server's network (network_mode: service:server), so it runs wherever server does; place server instead") {
+		t.Errorf("err %v", err)
+	}
+}

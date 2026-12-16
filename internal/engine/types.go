@@ -29,6 +29,9 @@ type Spec struct {
 	VolumeRequests map[string]int64
 	// Options are the rest of the service's compose settings.
 	Options Options
+	// NetworkOf is the workload whose network this one joins, by its
+	// name: it then has no Scope, Aliases or Ports of its own.
+	NetworkOf string
 	// Scope is where the workload runs, as made by EnsureScope.
 	Scope string
 	// Aliases are the workload's names in Scope.

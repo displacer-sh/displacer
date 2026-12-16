@@ -259,7 +259,15 @@ func (c *Controller) validate(ctx context.Context, svc, n string) error {
 	if err := canRun(s, svc, n, caps); err != nil {
 		return err
 	}
-	return c.checkSpec(ctx, svc, n)
+	if err := c.checkSpec(ctx, svc, n); err != nil {
+		return err
+	}
+	for _, f := range c.proj.NetworkSharers(svc) { // they go where svc goes
+		if err := c.validate(ctx, f, n); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // canRun refuses a service a node's engine can't run, before anything
@@ -275,6 +283,8 @@ func canRun(s *compose.Service, svc, n string, caps wire.Caps) error {
 		why = "is built from source, and " + caps.Engine + " runs only images from a registry"
 	case hasNamed(s) && !caps.VolumeMoves:
 		why = "has named volumes, and they can't be moved there yet"
+	case s.NetworkOf != "" && slices.Contains(caps.Unsupported, "network_mode"):
+		why = "shares " + s.NetworkOf + "'s network (network_mode: service:" + s.NetworkOf + ")"
 	case len(unsupportedBy(s, caps)) > 0:
 		why = "sets " + strings.Join(unsupportedBy(s, caps), ", ") + ", which " + caps.Engine + " can't apply"
 	default:
@@ -316,7 +326,30 @@ func (c *Controller) start(ctx context.Context, svc, n string) error {
 		return err
 	}
 	built()
-	return tgt.RemoveProxy(ctx, wire.Ref{Project: c.id, Service: svc})
+	if err := tgt.RemoveProxy(ctx, wire.Ref{Project: c.id, Service: svc}); err != nil {
+		return err
+	}
+	return c.restartSharers(ctx, svc, n)
+}
+
+// restartSharers makes again the containers on n that share svc's
+// network and run there now: theirs joined the network of svc's old
+// container, which went with it, and Docker names it by ID, so a restart
+// alone won't find the new one. One not yet running is left to reconcile.
+func (c *Controller) restartSharers(ctx context.Context, svc, n string) error {
+	for _, f := range c.proj.NetworkSharers(svc) {
+		c.mu.RLock()
+		running := c.running[slot(n, f)]
+		c.mu.RUnlock()
+		if !running {
+			continue
+		}
+		if err := c.start(ctx, f, n); err != nil {
+			return fmt.Errorf("%s, in %s's new network: %w", f, svc, err)
+		}
+		c.say(Event{Kind: KindRunning, Service: f, To: n}, "%s is running on %s again, in %s's new network", f, n, svc)
+	}
+	return nil
 }
 
 func fileExists(p string) bool {

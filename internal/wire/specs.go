@@ -39,6 +39,11 @@ type ServiceSpec struct {
 	// (working_dir, cap_add, tmpfs and others): nil sets none. A node
 	// without FeatRunOptions is refused a spec that sets any.
 	Run *RunOptions `json:"run,omitempty"`
+	// NetworkOf is the service whose network this one shares (compose's
+	// network_mode: service:X): it runs in X's container's network on the
+	// same node, with no ports of its own. A node without FeatNetworkOf is
+	// refused it.
+	NetworkOf string `json:"networkOf,omitempty"`
 }
 
 // Healthcheck is a service's compose healthcheck. Interval and Timeout are

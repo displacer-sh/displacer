@@ -78,6 +78,9 @@ type Service struct {
 	// Run is the rest of the compose settings for how its container runs
 	// (working_dir, cap_add, tmpfs and the like); nil if it sets none.
 	Run *wire.RunOptions
+	// NetworkOf is the service whose network it shares (network_mode:
+	// service:X, netshare.go); "" for the project's own network.
+	NetworkOf string
 	// Warnings name the compose attributes the service sets that
 	// displacer reads but doesn't apply (unapplied.go).
 	Warnings []string

@@ -17,6 +17,9 @@ import (
 // Always policy, so the kubelet checks this pod may pull it (see
 // [Engine.pullSecret]). Built images are pinned by digest.
 func podSpec(s engine.Spec) (corev1.PodSpec, error) {
+	if s.NetworkOf != "" {
+		return corev1.PodSpec{}, fmt.Errorf("%s: a pod can't join another workload's network (network_mode: service:X)", s.Name)
+	}
 	policy := corev1.PullAlways
 	if s.Built {
 		policy = corev1.PullIfNotPresent

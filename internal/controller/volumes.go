@@ -73,7 +73,7 @@ func (c *Controller) alsoMounts(svc, src string) string {
 		return ""
 	}
 	for _, name := range c.proj.SortedNames() {
-		if name == svc || c.proj.JobParent(name) == c.proj.JobParent(svc) {
+		if name == svc || c.proj.Leader(name) == c.proj.Leader(svc) {
 			continue
 		}
 		for _, v := range c.proj.Services[name].Volumes {

@@ -83,6 +83,9 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 	if names := s.Run.Names(); len(names) > 0 && !has(FeatRunOptions) {
 		return refuse(FeatRunOptions, "run "+s.Service+" with its "+strings.Join(names, ", "))
 	}
+	if s.NetworkOf != "" && !has(FeatNetworkOf) {
+		return refuse(FeatNetworkOf, "run "+s.Service+" in "+s.NetworkOf+"'s network")
+	}
 	var dropped []Dropped
 	if (s.Memory != 0 || s.NanoCPUs != 0) && !has(FeatLimits) {
 		s.Memory, s.NanoCPUs = 0, 0
