@@ -217,7 +217,6 @@ func unappliedVolumes(vs []types.ServiceVolumeConfig) []string {
 			{"consistency", v.Consistency != ""},
 			{"bind.propagation", v.Bind != nil && v.Bind.Propagation != ""},
 			{"bind.selinux", v.Bind != nil && v.Bind.SELinux != ""},
-			{"volume.nocopy", v.Volume != nil && v.Volume.NoCopy},
 			{"volume.subpath", v.Volume != nil && v.Volume.Subpath != ""},
 		}))...)
 	}

@@ -121,6 +121,10 @@ type Volume struct {
 	// Size is the named volume's x-displacer.size in bytes; 0 if it
 	// names none (see volumesize.go).
 	Size int64
+	// NoCopy is a named volume mounted without Docker's copy of what the
+	// image has at Target into it when it's empty: compose's volume.nocopy,
+	// or a volume a job this service waits on prepares (see jobs.go).
+	NoCopy bool
 }
 
 // Healthcheck is a service's health check.

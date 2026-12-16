@@ -55,3 +55,33 @@ func (p *Project) JobParent(name string) string {
 	}
 	return name
 }
+
+// keepJobVolumes sets NoCopy on each named volume a service shares with a
+// job it waits on. Docker copies what an image has at a mount's path into
+// an empty named volume, owner and mode included, when it creates a
+// container with it. Compose creates every container before it starts the
+// job, so that copy comes first and the job's work (most often a chown of
+// the volume) stands. displacer creates a service once its jobs are done,
+// so the copy would come after and undo it: a volume the job left empty
+// but chowned would be root's again. The job's volume is kept as it left
+// it instead. What the image has at that path isn't copied in, which only
+// differs from compose for an image that ships files there.
+func keepJobVolumes(p *Project, cp *types.Project) {
+	for _, sc := range cp.Services {
+		s := p.Services[sc.Name]
+		if s == nil {
+			continue
+		}
+		for name, dep := range sc.DependsOn {
+			job := p.Services[name]
+			if dep.Condition != types.ServiceConditionCompletedSuccessfully || job == nil || name == sc.Name {
+				continue
+			}
+			for i, v := range s.Volumes {
+				if !v.Bind && slices.ContainsFunc(job.Volumes, func(jv Volume) bool { return !jv.Bind && jv.Source == v.Source }) {
+					s.Volumes[i].NoCopy = true
+				}
+			}
+		}
+	}
+}

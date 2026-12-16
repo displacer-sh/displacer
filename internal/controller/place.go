@@ -210,8 +210,15 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 			}
 		}
 		b := src + ":" + v.Target
+		var opts []string
 		if v.RO {
-			b += ":ro"
+			opts = append(opts, "ro")
+		}
+		if v.NoCopy && !v.Bind {
+			opts = append(opts, "nocopy")
+		}
+		if len(opts) > 0 {
+			b += ":" + strings.Join(opts, ",")
 		}
 		spec.Binds = append(spec.Binds, b)
 	}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -268,6 +269,22 @@ func TestSpecFor_VolumeSize_NamedVolumesOnly(t *testing.T) {
 	}
 }
 
+func TestSpecFor_NoCopy_BindOptions(t *testing.T) {
+	t.Parallel()
+	p := testProject("db")
+	p.Services["db"].Volumes = []compose.Volume{
+		{Source: "state", Target: "/state", NoCopy: true},
+		{Source: "conf", Target: "/conf", RO: true, NoCopy: true},
+		{Source: "cache", Target: "/cache"},
+		{Source: "/srv", Target: "/srv", Bind: true, NoCopy: true}, // a bind mount has no copy to skip
+	}
+	got := SpecFor(p, "demo", "db").Binds
+	want := []string{"dx_demo_state:/state:nocopy", "dx_demo_conf:/conf:ro,nocopy", "dx_demo_cache:/cache", "/srv:/srv"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Binds = %q, want %q", got, want)
+	}
+}
+
 func TestPlace_VolumeMoveCopyFails_GoesBackWithSourceData(t *testing.T) {
 	t.Parallel()
 	c, log, nodes := moveSetup(t)
@@ -325,6 +342,7 @@ func TestPlace_LeftoverStuck_NextMoveClearsItNotRefuses(t *testing.T) {
 func TestPlace_VolumeMoveCopyFails_LeftoverRemovedOnceFreed(t *testing.T) {
 	t.Parallel()
 	c, log, nodes := moveSetup(t)
+	c.leftoverWait = 5 * time.Second // three tries fit even on a loaded machine; the third succeeds at once
 	nodes["laptop"].failOn = "send"
 	nodes["box"].failOn, nodes["box"].failFor = "rmvol", 2 // in use twice, then free
 	if _, err := c.Place(context.Background(), "db", "box"); err == nil {

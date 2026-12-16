@@ -97,6 +97,7 @@ func convertVolumes(s *Service, vs []types.ServiceVolumeConfig) error {
 				Target: v.Target,
 				Bind:   v.Type == types.VolumeTypeBind,
 				RO:     v.ReadOnly,
+				NoCopy: v.Volume != nil && v.Volume.NoCopy,
 			})
 		case types.VolumeTypeTmpfs:
 			if s.Run == nil {

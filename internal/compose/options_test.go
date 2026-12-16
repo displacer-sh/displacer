@@ -92,7 +92,6 @@ func TestLoad_Unapplied_Warned(t *testing.T) {
 		{"start_period", "{image: x, healthcheck: {test: [CMD, 'true'], start_period: 5s}}", "healthcheck.start_period is not applied"},
 		{"aliased link", "{image: x, links: ['b:db']}", "links is not applied"},
 		{"pull daily", "{image: x, pull_policy: daily}", "pull_policy daily is applied as missing"},
-		{"nocopy", "{image: x, volumes: [{type: volume, source: v, target: /v, volume: {nocopy: true}}]}", "volumes /v: volume.nocopy is not applied"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

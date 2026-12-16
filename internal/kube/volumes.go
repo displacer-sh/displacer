@@ -3,6 +3,7 @@ package kube
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -154,7 +155,7 @@ func (e *Engine) mounts(ctx context.Context, ns string, s engine.Spec) ([]corev1
 		vols = append(vols, corev1.Volume{Name: v, VolumeSource: corev1.VolumeSource{
 			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: c.Name}}})
 		mounts = append(mounts, corev1.VolumeMount{Name: v, MountPath: dst,
-			ReadOnly: len(parts) > 2 && strings.Contains(parts[2], "ro")})
+			ReadOnly: len(parts) > 2 && slices.Contains(strings.Split(parts[2], ","), "ro")})
 	}
 	return vols, mounts, nil
 }
