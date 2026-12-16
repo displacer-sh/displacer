@@ -18,6 +18,7 @@ enum AppRoutes {
         ("GET", "/v1/events/recent"),
         ("GET", "/v1/projects/*"),
         ("GET", "/v1/projects/*/logs"),
+        ("GET", "/v1/projects/*/home"),
         ("GET", "/app/v1/live"),
         ("GET", "/app/v1/attention"),
         ("GET", "/app/v1/statuses"),

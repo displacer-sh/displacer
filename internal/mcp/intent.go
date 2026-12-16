@@ -12,8 +12,8 @@ import (
 
 // Hints for clients' permission prompts. Reading changes nothing. Moving
 // services keeps their data and addresses, so it isn't destructive.
-// Offline and online move every service at once, so they're marked
-// destructive.
+// Offline and online move a project's services all at once, so they're
+// marked destructive.
 var (
 	readOnly   = &mcp.ToolAnnotations{ReadOnlyHint: true}
 	moves      = &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true}

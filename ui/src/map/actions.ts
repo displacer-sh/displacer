@@ -7,7 +7,8 @@
  */
 import { ApiError, post, get } from "../api/client";
 import type { HomeResult, PlaceResult, SyncResult } from "../api/gen/controller";
-import { homed, placed, synced } from "./format";
+import type { HomePlan } from "../api/gen/daemon";
+import { homed, placed, returned, synced } from "./format";
 
 /** Done is an action's outcome as the toast shows it. */
 export interface Done {
@@ -69,12 +70,32 @@ export async function sync(inst: string): Promise<Done> {
   }
 }
 
-/** home brings a project (its base and every worktree) to this machine, as `displacer offline` does. */
-export async function home(project: string): Promise<Done> {
+/**
+ * home brings a project to this machine, as `displacer offline` does: with
+ * scope, the base only (base), the base and inst's worktree (worktree) or
+ * every worktree (all, the default).
+ */
+export async function home(inst: string, scope = ""): Promise<Done> {
   try {
-    const r = await post<HomeResult[] | null>("/v1/home", { project });
+    const r = await post<HomeResult[] | null>("/v1/home", { project: inst, scope });
     const h = homed(r);
     return { ok: !h.notes.length || h.text !== "Nothing to bring here", text: h.text, notes: h.notes };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+/** homePlan is what going offline would bring here from inst's project, choice by choice. It throws when the daemon refuses. */
+export function homePlan(inst: string): Promise<HomePlan> {
+  return get<HomePlan>(proj(inst) + "/home");
+}
+
+/** online sends what offline brought here from inst's project back to its servers, as `displacer online` does. */
+export async function online(inst: string): Promise<Done> {
+  try {
+    const r = await post<HomeResult[] | null>("/v1/home", { project: inst, undo: true });
+    const h = returned(r);
+    return { ok: !h.notes.length, text: h.text, notes: h.notes };
   } catch (e) {
     return failed(e);
   }

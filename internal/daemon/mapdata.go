@@ -106,6 +106,7 @@ func buildMap(src mapInputs) (maplayout.Input, MapDecor) {
 		d.Hub = machines.hub
 	}
 	d.Alone = len(machines.order) == 1
+	d.Home = mapHome(src)
 	b.in.Routes = allRoutes(d.Lines)
 	return b.in, b.d
 }

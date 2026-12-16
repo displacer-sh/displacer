@@ -112,3 +112,14 @@ export function homed(rs: HomeResult[] | null): { text: string; notes: string[] 
   }
   return { text: moved ? `${count(moved, "service")} brought to this machine` : "Nothing to bring here", notes };
 }
+
+/** returned says what going back online did, and what didn't go. */
+export function returned(rs: HomeResult[] | null): { text: string; notes: string[] } {
+  let moved = 0;
+  const notes: string[] = [];
+  for (const h of rs ?? []) {
+    moved += h.moved?.length ?? 0;
+    for (const f of h.failed ?? []) notes.push(`${h.instance}${f.service ? " " + f.service : ""}: ${f.error}`);
+  }
+  return { text: moved ? `${count(moved, "service")} sent back to their servers` : "Nothing to send back", notes };
+}

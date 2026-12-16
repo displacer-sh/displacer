@@ -34,6 +34,7 @@ type Backend interface {
 	Sync(ctx context.Context, id string) (controller.SyncResult, error)
 	SetBase(ctx context.Context, id string, own, empty bool) (string, error)
 	Home(ctx context.Context, id string, all, undo bool, o controller.HomeOptions) ([]controller.HomeResult, error)
+	HomePlan(ctx context.Context, id string) (HomePlan, error)
 	Logs(ctx context.Context, id, svc string, tail int) (string, error)
 	TeamSummary() (device.Summary, error)
 	WebMachines() ([]MachineView, error)
@@ -170,10 +171,13 @@ func Routes(mux *http.ServeMux, b Backend) {
 		return map[string]string{"note": note}, err
 	})
 	post(mux, "/v1/home", func(ctx context.Context, req struct {
-		Project          string
+		Project, Scope   string
 		All, Undo, Empty bool
 	}) (any, error) {
-		return b.Home(ctx, req.Project, req.All, req.Undo, controller.HomeOptions{Empty: req.Empty})
+		return b.Home(ctx, req.Project, req.All, req.Undo, controller.HomeOptions{Empty: req.Empty, Scope: req.Scope})
+	})
+	get(mux, "/v1/projects/{name}/home", func(r *http.Request) (any, error) {
+		return b.HomePlan(r.Context(), r.PathValue("name"))
 	})
 	get(mux, "/v1/projects/{name}/logs", func(r *http.Request) (any, error) {
 		tail, _ := strconv.Atoi(r.URL.Query().Get("tail"))

@@ -11,6 +11,7 @@ skips one whose version it has drawn.
   import { crescent, icon } from "../icons/icons";
   import { MapCanvas } from "../map/canvas";
   import Cards from "../map/Cards.svelte";
+  import Offline from "../map/Offline.svelte";
   import type { Els } from "../map/scene.svelte";
   import Strip from "../map/Strip.svelte";
   import { paths, projectOf } from "../shell/views";
@@ -119,7 +120,7 @@ skips one whose version it has drawn.
       <div class="ztag" hidden bind:this={els.ztag}></div>
     </div>
 
-    {#if canvas}<Cards {canvas} />{/if}
+    {#if canvas}<Cards {canvas} /><Offline {canvas} />{/if}
 
     <div class="ctl" role="toolbar" aria-label="Map view">
       <button type="button" title="Zoom in (+)" aria-label="Zoom in" onclick={() => canvas?.zoom("in")}>

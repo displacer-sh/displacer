@@ -43,7 +43,14 @@ func (cl *Client) PlaceWith(ctx context.Context, project, svc, placement string,
 // every project with all; undo sends them back (see Daemon.Home).
 func (cl *Client) Home(ctx context.Context, project string, all, undo bool, o controller.HomeOptions) ([]controller.HomeResult, error) {
 	var r []controller.HomeResult
-	return r, cl.do(ctx, "POST", "/v1/home", map[string]any{"project": project, "all": all, "undo": undo, "empty": o.Empty}, &r)
+	return r, cl.do(ctx, "POST", "/v1/home", map[string]any{"project": project, "all": all, "undo": undo, "empty": o.Empty, "scope": o.Scope}, &r)
+}
+
+// HomePlan is what going offline would bring here for instance id's
+// project, scope by scope (see Daemon.HomePlan).
+func (cl *Client) HomePlan(ctx context.Context, id string) (HomePlan, error) {
+	var r HomePlan
+	return r, cl.do(ctx, "GET", "/v1/projects/"+url.PathEscape(id)+"/home", nil, &r)
 }
 
 // Fork gives a worktree's overlay its own copy of a service at placement.

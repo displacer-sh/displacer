@@ -348,6 +348,69 @@ export interface PageMarks {
 }
 
 //////////
+// source: homeplan.go
+
+/**
+ * HomePlan is what going offline would bring to this machine for one
+ * project, and the choices to put to the person first.
+ */
+export interface HomePlan {
+  project: string;
+  /**
+   * Current is the worktree's instance the plan was asked from, when
+   * it's one; HomeWorktree brings it with the base.
+   */
+  current?: string;
+  /**
+   * Ask is set when worktrees' forks would come too: which instances
+   * come is the person's call, so ask before going home.
+   */
+  ask: boolean;
+  /**
+   * Choices is what each scope brings, the smallest first. Without
+   * Ask it's the one choice, HomeAll.
+   */
+  choices: HomeChoice[];
+}
+/**
+ * HomeChoice is one scope of going home and what it would cost here.
+ */
+export interface HomeChoice {
+  /**
+   * Scope is controller.HomeBase, HomeWorktree or HomeAll.
+   */
+  scope: string;
+  /**
+   * Label says what comes, for a prompt: "the base only".
+   */
+  label: string;
+  /**
+   * Instances is the instances that come, the base first.
+   */
+  instances: string[];
+  /**
+   * Containers is how many services would start here.
+   */
+  containers: number /* int */;
+  /**
+   * Memory is the sum of their memory limits, in bytes.
+   */
+  memory: number /* int64 */;
+  /**
+   * Unlimited is how many of them name no memory limit.
+   */
+  unlimited?: number /* int */;
+  /**
+   * Waiting is the instances that aren't running, whose cost isn't known.
+   */
+  waiting?: number /* int */;
+  /**
+   * Cost says the above in a line: "4 containers, 3.0 GiB of memory limits".
+   */
+  cost: string;
+}
+
+//////////
 // source: info.go
 
 /**
@@ -578,6 +641,12 @@ export interface MapDecor {
   lines: { [key: string]: string[][]};
   hub?: MapHub;
   alone?: boolean; // no servers: the invite
+  /**
+   * Home is which way the project's offline switch goes now (mapHome):
+   * "offline" when some of it runs on other machines, "online" when
+   * some of it came home with `displacer offline`, "" when neither.
+   */
+  home?: string;
 }
 /**
  * MapHost is a machine as the map names it: Icon its glyph (mac, servers,

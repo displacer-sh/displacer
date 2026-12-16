@@ -30,6 +30,10 @@ type MapDecor struct {
 	Lines      map[string][][2]string  `json:"lines"`
 	Hub        *MapHub                 `json:"hub,omitempty"`
 	Alone      bool                    `json:"alone,omitempty"` // no servers: the invite
+	// Home is which way the project's offline switch goes now (mapHome):
+	// "offline" when some of it runs on other machines, "online" when
+	// some of it came home with `displacer offline`, "" when neither.
+	Home string `json:"home,omitempty"`
 }
 
 // MapHost is a machine as the map names it: Icon its glyph (mac, servers,

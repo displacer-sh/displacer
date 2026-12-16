@@ -155,6 +155,8 @@ is read again on each render (`ui.rev`).
   }
 
   let busy = $state(false);
+  /** shownInstance is the worktree shown, or the base: Run here brings the base and it, not every worktree. */
+  const shownInstance = () => v!.D.worktrees?.find((w) => w.key === S.sel && !w.main)?.instance ?? v!.D.id;
   async function act(f: () => Promise<{ ok: boolean; text: string; notes?: string[] }>, prefix = "") {
     busy = true;
     const r = await f();
@@ -449,7 +451,14 @@ is read again on each render (`ui.rev`).
     </ul>
     <div class="mc-acts">
       <a class="btn" href={paths.machine(down.h.id)}>Machine</a>
-      <button class="btn pri" type="button" disabled={busy} onclick={() => act(() => home(v!.D.id))}>Run here</button>
+      <button
+        class="btn pri"
+        type="button"
+        disabled={busy}
+        onclick={() => act(() => home(shownInstance(), "worktree"))}
+      >
+        Run here
+      </button>
     </div>
   </aside>
 {/if}

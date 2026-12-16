@@ -490,10 +490,6 @@ final class DaemonModel {
         return l.contains("docker") || l.contains("cannot connect") ? e : nil
     }
 
-    /// Some service is home on this Mac from its server (`displacer offline`),
-    /// so the menu offers going online rather than offline.
-    var isOffline: Bool { summaries.values.contains { $0.away > 0 } }
-
     /// Re-reads every instance's status, all at once, or only those in
     /// `only`; an instance that is gone loses its summary.
     func refreshSummaries(only: Set<String>? = nil) async {
@@ -648,9 +644,6 @@ final class DaemonModel {
         startSteps = [:]
     }
 
-    /// Brings every project and worktree to this Mac (`displacer offline --all`).
-    func goOffline() { run("Going offline…", ["offline", "--all"]) }
-
     /// Runs a base on the team's base or the person's own
     /// (`displacer team own|share`).
     func setOwnBase(_ id: String, own: Bool) {
@@ -664,9 +657,6 @@ final class DaemonModel {
         run(own ? "\(service): your own server…" : "\(service): back to the team's…",
             ["team", own ? "own" : "share", service, "--project", id], refresh: id)
     }
-
-    /// Sends every project and worktree back to its servers (`displacer online --all`).
-    func goOnline() { run("Going online…", ["online", "--all"]) }
 
     /// Runs a CLI command with `label` showing as busy, then re-reads the
     /// info and the summaries it touched. When the binary doesn't know the

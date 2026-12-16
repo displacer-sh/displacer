@@ -460,54 +460,15 @@ struct MenuPanel: View {
 
     // MARK: menu
 
-    /// The menu's items. With machines in the team it offers going offline
-    /// (every project and worktree to this Mac, with its data from the
-    /// servers that answer) or back online, whichever applies now.
+    /// The menu's items. Going offline and back is per project, on the
+    /// project's map in the window, so the menu doesn't offer it.
     private func menu(down: Bool) -> some View {
         VStack(spacing: 0) {
-            if !down, !(model.info?.machines.isEmpty ?? true) {
-                if model.isOffline {
-                    actionItem("online", "Go online", hint: "back to its servers") {
-                        if confirm("Go online?", "Every project and worktree moves back to its servers, with its data from this Mac.", "Go Online") {
-                            model.goOnline()
-                        }
-                    }
-                } else {
-                    actionItem("offline", "Go offline", hint: "everything to this Mac") {
-                        if confirm("Go offline?", "Every project and worktree moves to this Mac, with its data from the servers that answer.", "Go Offline") {
-                            model.goOffline()
-                        }
-                    }
-                }
-                PanelRule()
-            }
             if !down {
                 menuItem("open", "Open Displacer", key: "o") { openUI(nil) }
             }
             menuItem("settings", "Settings…", key: ",") { openUI("/settings") }
             menuItem("quit", "Quit Displacer", key: "q") { AppQuit.all() }
-        }
-    }
-
-    /// Asks before a move that touches every project: Cancel is the default,
-    /// so a stray click or Return does nothing.
-    private func confirm(_ title: String, _ detail: String, _ verb: String) -> Bool {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = detail
-        alert.addButton(withTitle: "Cancel").keyEquivalent = "\r"
-        alert.addButton(withTitle: verb).keyEquivalent = ""
-        NSApp.activate()
-        return alert.runModal() == .alertSecondButtonReturn
-    }
-
-    /// A menu row that runs a CLI action: greyed while another one runs.
-    private func actionItem(_ id: String, _ title: String, hint: String, action: @escaping () -> Void) -> some View {
-        let enabled = model.busy == nil
-        return PanelRow(id: "mi:" + id, panel: panel, height: 28, action: { if enabled { action() } }) {
-            Text(title).foregroundStyle(enabled ? H.text : H.text2)
-            Spacer()
-            Text(hint).font(.system(size: 12)).foregroundStyle(H.text2)
         }
     }
 

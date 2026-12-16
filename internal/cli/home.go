@@ -14,9 +14,14 @@ import (
 func newOfflineCmd(e *env) *cobra.Command {
 	return homeCmd(e, false, &cobra.Command{
 		Use:   "offline",
-		Short: "Bring every service to this machine",
-		Long: `Move every service of this project and its worktrees to this machine, with
-their data. Run it before you lose the network, or after.
+		Short: "Bring a project's services to this machine",
+		Long: `Move this project's services to this machine, with their data. Run it before
+you lose the network, or after. Other projects stay where they are.
+
+When the project's worktrees run forks of their own, offline asks what should
+come: the base only, the base and this worktree, or every worktree. Each
+choice says how many containers it brings and their memory limits. --scope
+chooses without asking: base, worktree or all.
 
 A server that doesn't answer keeps its data. Its services start here on this
 machine's volumes, or on empty ones. A volume already here is kept as
@@ -26,7 +31,9 @@ On a team's base, your own base starts here with a copy of main's Postgres
 databases. Use --empty to skip the copy.
 
   displacer offline
-  displacer offline --all`,
+  displacer offline --scope base
+  displacer offline --project shop --scope all
+  displacer offline --all          every project, every worktree`,
 	})
 }
 
@@ -35,8 +42,8 @@ func newOnlineCmd(e *env) *cobra.Command {
 	return homeCmd(e, true, &cobra.Command{
 		Use:   "online",
 		Short: "Send services back to their servers",
-		Long: `Move each service that offline brought here back to its server, with this
-machine's data. The server's copy is kept as <volume>_before_<date>. If a
+		Long: `Move each service of this project that offline brought here back to its
+server, with this machine's data. The server's copy is kept as <volume>_before_<date>. If a
 server still doesn't answer, its services stay here. Run online again later.
 
   displacer online
@@ -47,7 +54,7 @@ server still doesn't answer, its services stay here. Run online again later.
 // homeCmd fills in cmd as offline, or online when online is set: its
 // flags, and a run that moves the project, or every project with --all.
 func homeCmd(e *env, online bool, cmd *cobra.Command) *cobra.Command {
-	var name string
+	var name, scope string
 	var all, empty bool
 	cmd.Args = cobra.NoArgs
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
@@ -61,16 +68,24 @@ func homeCmd(e *env, online bool, cmd *cobra.Command) *cobra.Command {
 				return err
 			}
 		}
-		what := name
-		if all {
+		if !online && !all {
+			if scope, err = homeScope(ctx, cl, name, scope); err != nil {
+				return err
+			}
+		}
+		what, _, _ := strings.Cut(name, ".")
+		switch {
+		case all:
 			what = "every project"
+		case scope != "":
+			what += " (" + scope + ")"
 		}
 		if online {
 			fmt.Printf("sending %s back to its servers…\n", what)
 		} else {
 			fmt.Printf("bringing %s to this machine…\n", what)
 		}
-		rs, err := cl.Home(ctx, name, all, online, controller.HomeOptions{Empty: empty})
+		rs, err := cl.Home(ctx, name, all, online, controller.HomeOptions{Empty: empty, Scope: scope})
 		if err != nil {
 			return err
 		}
@@ -80,9 +95,11 @@ func homeCmd(e *env, online bool, cmd *cobra.Command) *cobra.Command {
 		return nil
 	}
 	cmd.Flags().StringVar(&name, "project", "", "project ID (default: the project in this directory)")
-	cmd.Flags().BoolVar(&all, "all", false, "every project")
+	cmd.Flags().BoolVar(&all, "all", false, "every project and every worktree")
 	if !online {
 		cmd.Flags().BoolVar(&empty, "empty", false, "on a team's base, don't copy main's databases")
+		cmd.Flags().StringVar(&scope, "scope", "", "what comes when worktrees run forks: base, worktree or all (default: ask)")
+		cmd.MarkFlagsMutuallyExclusive("all", "scope")
 	}
 	return cmd
 }

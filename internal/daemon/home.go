@@ -112,12 +112,18 @@ func (d *Daemon) nodeConnected(n string) bool {
 }
 
 // Home brings instances to this machine (or, with undo, sends them back):
-// instance id's project, its base and every worktree overlay, or with all
-// every project. Bases go first: overlays lean on them.
+// instance id's project, its base and the worktree overlays o.Scope names
+// (see HomePlan), or with all every project. Bases go first: overlays
+// lean on them.
 func (d *Daemon) Home(ctx context.Context, id string, all, undo bool, o controller.HomeOptions) ([]controller.HomeResult, error) {
 	targets, err := d.homeTargets(id, all)
 	if err != nil {
 		return nil, err
+	}
+	if !all {
+		if targets, err = scoped(targets, id, o.Scope); err != nil {
+			return nil, err
+		}
 	}
 	var out []controller.HomeResult
 	for _, t := range targets {

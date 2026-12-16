@@ -21,6 +21,7 @@ type World interface {
 	Unfork(ctx context.Context, id, svc string) error
 	Sync(ctx context.Context, id string) (controller.SyncResult, error)
 	Home(ctx context.Context, id string, all, undo bool, o controller.HomeOptions) ([]controller.HomeResult, error)
+	HomePlan(ctx context.Context, id string) (daemon.HomePlan, error)
 	Logs(ctx context.Context, id, svc string, tail int) (string, error)
 	Subscribe(project string) (<-chan controller.Event, func())
 	RecentEvents(project string) []controller.Event

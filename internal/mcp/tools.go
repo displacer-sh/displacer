@@ -7,6 +7,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/daemon"
 )
 
@@ -37,6 +38,11 @@ type forkArgs struct {
 type logsArgs struct {
 	Service string `json:"service" jsonschema:"Service name from the compose file."`
 	Tail    int    `json:"tail,omitempty" jsonschema:"Lines to return (default 200)."`
+}
+
+// offlineArgs are displacer_offline's arguments. Scope is optional.
+type offlineArgs struct {
+	Scope string `json:"scope,omitempty" jsonschema:"What comes when worktrees run forks: base (the base only), worktree (the base and this worktree) or all (every worktree). Leave it out to get the choices and what each brings."`
 }
 
 // tools holds what every tool handler needs.
@@ -78,15 +84,19 @@ func addTools(s *mcp.Server, t tools) {
 	}, handler(t, t.place))
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "displacer_offline",
-		Description: "Bring every service of this project and of all its worktrees to this machine, e.g. when the " +
-			"user is about to go offline or a server stopped answering. Servers that answer hand services over " +
-			"with their data; services on servers that don't answer start here on this machine's copy of their " +
-			"volumes, or empty ones (their data stays on the server). Addresses don't change. Reports what moved.",
+		Description: "Bring this project's services to this machine, e.g. when the user is about to go offline " +
+			"or a server stopped answering. Other projects stay where they are. When the project's worktrees run " +
+			"forks of their own, a call without scope moves nothing and returns the choices (base, worktree, all), " +
+			"each with the containers and memory limits it would bring here: ask the user, then call again with " +
+			"their scope. Servers that answer hand services over with their data; services on servers that don't " +
+			"answer start here on this machine's copy of their volumes, or empty ones (their data stays on the " +
+			"server). Addresses don't change. Reports what moved.",
+		InputSchema: offlineSchema(),
 		Annotations: everything,
 	}, handler(t, t.offline))
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "displacer_online",
-		Description: "Send each service that displacer_offline brought to this machine back to the server it came " +
+		Description: "Send each of this project's services that displacer_offline brought to this machine back to the server it came " +
 			"from, taking this machine's (newer) data; the server's older copy is kept. Servers that still don't " +
 			"answer keep their services here. Reports what moved.",
 		Annotations: everything,
@@ -151,6 +161,16 @@ func placementSchema[T any]() *jsonschema.Schema {
 	p := s.Properties["placement"]
 	p.Pattern = "^[a-z0-9-]+$"
 	p.Description = "A node name from displacer_status (`local` is this machine, `remote` the project's default server)."
+	return s
+}
+
+// offlineSchema is displacer_offline's arguments, with the scopes listed.
+func offlineSchema() *jsonschema.Schema {
+	s, err := jsonschema.For[offlineArgs](nil)
+	if err != nil {
+		panic(err)
+	}
+	s.Properties["scope"].Enum = []any{controller.HomeBase, controller.HomeWorktree, controller.HomeAll}
 	return s
 }
 

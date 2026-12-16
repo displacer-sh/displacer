@@ -24,16 +24,29 @@ func (t tools) place(ctx context.Context, proj string, a placeArgs) (string, err
 	return jsonText(r), nil
 }
 
-// offline brings every service home, the way `displacer offline` does.
-func (t tools) offline(ctx context.Context, proj string, _ statusArgs) (string, error) {
-	r, err := t.cl.Home(ctx, proj, false, false, controller.HomeOptions{})
+// offline brings the project's services home, the way `displacer offline`
+// does. When its worktrees run forks and no scope is given, it moves
+// nothing and reports the choices, with what each would bring here.
+func (t tools) offline(ctx context.Context, proj string, a offlineArgs) (string, error) {
+	if a.Scope == "" {
+		plan, err := t.cl.HomePlan(ctx, proj)
+		if err != nil {
+			return "", err
+		}
+		if plan.Ask {
+			return "Nothing moved: " + plan.Project + "'s worktrees run forks of their own. Ask the user which " +
+				"should come to this machine, then call displacer_offline again with that scope:\n" + jsonText(plan.Choices), nil
+		}
+	}
+	r, err := t.cl.Home(ctx, proj, false, false, controller.HomeOptions{Scope: a.Scope})
 	if err != nil {
 		return "", err
 	}
 	return jsonText(r), nil
 }
 
-// online sends the services offline brought home back to their servers.
+// online sends the project's services offline brought home back to their
+// servers.
 func (t tools) online(ctx context.Context, proj string, _ statusArgs) (string, error) {
 	r, err := t.cl.Home(ctx, proj, false, true, controller.HomeOptions{})
 	if err != nil {

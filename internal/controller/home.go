@@ -54,7 +54,17 @@ type HomeOptions struct {
 	// Empty: leaving a team's base, don't copy main's databases; the
 	// person's own start from this machine's volumes or empty.
 	Empty bool `json:"empty,omitempty"`
+	// Scope is which of a project's instances go: HomeBase, HomeWorktree
+	// (the base and the instance asked from) or HomeAll, the default.
+	Scope string `json:"scope,omitempty"`
 }
+
+// The scopes of going home: which of a project's instances come here.
+const (
+	HomeBase     = "base"
+	HomeWorktree = "worktree"
+	HomeAll      = "all"
+)
 
 // HomeWith is Home with options.
 func (c *Controller) HomeWith(ctx context.Context, o HomeOptions) HomeResult {

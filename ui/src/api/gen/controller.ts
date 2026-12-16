@@ -483,11 +483,53 @@ export interface HomeOptions {
    * person's own start from this machine's volumes or empty.
    */
   empty?: boolean;
+  /**
+   * Scope is which of a project's instances go: HomeBase, HomeWorktree
+   * (the base and the instance asked from) or HomeAll, the default.
+   */
+  scope?: string;
 }
+/**
+ * The scopes of going home: which of a project's instances come here.
+ */
+export const HomeBase = "base";
+/**
+ * The scopes of going home: which of a project's instances come here.
+ */
+export const HomeWorktree = "worktree";
+/**
+ * The scopes of going home: which of a project's instances come here.
+ */
+export const HomeAll = "all";
 
 //////////
 // source: home_aside.go
 
+
+//////////
+// source: home_cost.go
+
+/**
+ * HomeCost is what bringing an instance to this machine would add here:
+ * the services now on other nodes that would come home, and the memory
+ * their limits add up to. It's an estimate: a service that names no
+ * limit counts as a container with no figure, in Unlimited.
+ */
+export interface HomeCost {
+  instance: string;
+  /**
+   * Services is the services that would come here, in name order.
+   */
+  services?: string[];
+  /**
+   * Memory is the sum of those services' memory limits, in bytes.
+   */
+  memory: number /* int64 */;
+  /**
+   * Unlimited is how many of them name no memory limit.
+   */
+  unlimited?: number /* int */;
+}
 
 //////////
 // source: hostnames.go
