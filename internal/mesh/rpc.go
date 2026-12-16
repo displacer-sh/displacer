@@ -3,6 +3,7 @@ package mesh
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net"
 	"slices"
 	"time"
@@ -23,10 +24,24 @@ type RPC struct {
 	// mesh, for a method that reports on the mesh itself, such as a hub's
 	// status. A build's RPCs are made before its mesh, so it's passed in.
 	ServeMesh func(ctx context.Context, m *Mesh, p *tunnel.Peer, params json.RawMessage) (any, error)
+	// Timeout bounds one call; 0 is rpcTimeout.
+	Timeout time.Duration
 }
 
-// rpcTimeout bounds one extra RPC.
+// rpcTimeout bounds one extra RPC unless it sets its own.
 const rpcTimeout = 30 * time.Second
+
+// AfterReply is a result with something to do once the caller has read
+// it, such as restarting the process: closing at once could drop the
+// reply before it's delivered. Serve returns it in place of the result.
+type AfterReply struct {
+	Result any
+	Then   func()
+}
+
+// replyReadWait is how long an AfterReply waits for the caller to close
+// the stream once it has read the reply.
+const replyReadWait = 10 * time.Second
 
 // extraRPC returns the RPC for h, if this node answers it for p.
 func (m *Mesh) extraRPC(p *tunnel.Peer, h wire.Header) (RPC, bool) {
@@ -39,8 +54,11 @@ func (m *Mesh) extraRPC(p *tunnel.Peer, h wire.Header) (RPC, bool) {
 
 // serveRPC answers one extra RPC on c.
 func (m *Mesh) serveRPC(r RPC, p *tunnel.Peer, h wire.Header, c net.Conn) {
-	defer func() { _ = c.Close() }()
-	ctx, cancel := context.WithTimeout(m.ctx, rpcTimeout)
+	timeout := r.Timeout
+	if timeout <= 0 {
+		timeout = rpcTimeout
+	}
+	ctx, cancel := context.WithTimeout(m.ctx, timeout)
 	defer cancel()
 	var res any
 	var err error
@@ -49,7 +67,19 @@ func (m *Mesh) serveRPC(r RPC, p *tunnel.Peer, h wire.Header, c net.Conn) {
 	} else {
 		res, err = r.Serve(ctx, p, h.Params)
 	}
-	tunnel.Reply(c, res, err)
+	after, ok := res.(AfterReply)
+	if !ok {
+		tunnel.Reply(c, res, err)
+		_ = c.Close()
+		return
+	}
+	tunnel.Reply(c, after.Result, err)
+	_ = c.SetReadDeadline(time.Now().Add(replyReadWait))
+	_, _ = io.Copy(io.Discard, c)
+	_ = c.Close()
+	if after.Then != nil {
+		after.Then()
+	}
 }
 
 // hasRPC reports whether this node answers h for p as an extra RPC.

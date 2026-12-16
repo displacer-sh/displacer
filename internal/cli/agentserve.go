@@ -22,7 +22,7 @@ import (
 // channel. A --listen of none, as DISPLACER_AGENT_LISTEN=none can say,
 // means no listener. The team's shared servers on this agent belong to
 // the team this machine is in.
-func serveAgent(ctx context.Context, e *env, o agentOpts, up *agentUpdates, ready func()) error {
+func serveAgent(ctx context.Context, e *env, o agentOpts, up *selfUpdates, ready func()) error {
 	if o.listen == "none" {
 		o.listen = ""
 	}
@@ -89,7 +89,7 @@ func serveAgent(ctx context.Context, e *env, o agentOpts, up *agentUpdates, read
 // Its containers are owned per person, since several people's laptops may
 // share the agent. *m is the agent's mesh, set once the runtime's handler
 // is in it: the runtime reaches other nodes and their sessions through it.
-func agentRuntime(e *env, o agentOpts, eng engine.Engine, mach *machine.Machine, teams *team.Store, up *agentUpdates, m **mesh.Mesh) *node.Runtime {
+func agentRuntime(e *env, o agentOpts, eng engine.Engine, mach *machine.Machine, teams *team.Store, up *selfUpdates, m **mesh.Mesh) *node.Runtime {
 	update, release := up.hooks(mach.MinBuild)
 	a := e.cfg.Agent
 	dial := func(ctx context.Context, peer, owner, project, service string, port int) (net.Conn, error) {

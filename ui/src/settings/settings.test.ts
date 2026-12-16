@@ -65,4 +65,28 @@ describe("hubOf", () => {
       ["devbox", "direct"],
     ]);
   });
+
+  it.each([
+    { name: "an admin", admin: true, connected: true, want: { to: "0.3.0", why: "" } },
+    {
+      name: "a member",
+      admin: false,
+      connected: true,
+      want: { to: "0.3.0", why: "Only the team's owners and admins update the hub" },
+    },
+    {
+      name: "a hub that's down",
+      admin: true,
+      connected: false,
+      want: { to: "0.3.0", why: "hub has to be connected to update" },
+    },
+  ])("offers the hub's newer release to $name", ({ admin, connected, want }) => {
+    const release = { offered: "0.3.0", newer: true, checked: "" };
+    expect(hubOf([agent("hub (hub)", { connected, release })], admin)?.update).toEqual(want);
+  });
+
+  it("offers nothing the hub wouldn't take", () => {
+    const release = { offered: "0.2.0", newer: false, checked: "" };
+    expect(hubOf([agent("hub (hub)", { release })], true)?.update).toBeUndefined();
+  });
 });

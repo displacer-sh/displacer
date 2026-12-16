@@ -59,6 +59,7 @@ const (
 	FeatNetworkOf      = "networkOf"      // ServiceSpec.NetworkOf
 	FeatBench          = "bench"          // OpBench
 	FeatVolumeZstd     = "volumeZstd"     // VolumeParams.Encoding, VolumeCopied.Wire
+	FeatHubUpdate      = "hubUpdate"      // MHubUpdate, MHubRelease: hubs
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -95,6 +96,7 @@ var Features = []Feature{
 	{FeatNetworkOf, 1, "0.2.0", "run a service in another's network (network_mode: service:X)", ""},
 	{FeatBench, 1, "0.2.0", "measure the link to it (machine bench)", ""},
 	{FeatVolumeZstd, 1, "0.2.0", "take volumes compressed", ""},
+	{FeatHubUpdate, 1, "0.3.0", "update itself when asked (hub update)", ""},
 }
 
 // LookupFeature returns the feature named name.

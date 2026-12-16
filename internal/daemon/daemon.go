@@ -37,6 +37,7 @@ type Daemon struct {
 	identity *tunnel.Identity
 	mesh     *mesh.Mesh      // set by Run
 	dev      *device.Device  // this laptop in its team; set by Run
+	hubRel   hubRelease      // the joined hub's release, as the stats round read it (hubupdate.go)
 	ctx      context.Context // lives as long as the daemon
 	stop     context.CancelFunc
 	wg       sync.WaitGroup // goroutines Run waits for

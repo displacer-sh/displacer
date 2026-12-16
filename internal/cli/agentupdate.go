@@ -113,13 +113,28 @@ func runAgentUpdate(ctx context.Context, e *env, stateDir, url string, check boo
 
 // holdReason is why this agent leaves its updates to something else, or
 // empty when it replaces itself: in Kubernetes its image is what gets
-// deployed, and a binary a package manager installed is that manager's.
+// deployed, and otherwise as for any server process (selfHold).
 func holdReason(e *env) string {
 	if e.cfg.Agent.Engine == "kubernetes" {
 		return "it runs in Kubernetes, where its image is what gets deployed, so update its image"
 	}
+	return selfHold()
+}
+
+// selfHold is why this process, an agent or a hub, can't replace its own
+// binary, or empty when it can: a binary a package manager installed is
+// that manager's, and one in a directory this process can't write (a hub
+// run as a systemd dynamic user) is someone else's.
+func selfHold() string {
 	if m := selfupdate.ManagedBy(""); m != "" {
 		return m + " installed it, so update it with " + selfupdate.UpgradeHint(m)
+	}
+	exe, err := selfupdate.Exe()
+	if err != nil {
+		return err.Error()
+	}
+	if err := selfupdate.CanReplace(exe); err != nil {
+		return err.Error() + ", so it can't replace its binary: run it as root (the hub's unit in deploy/linux does) or update it by hand"
 	}
 	return ""
 }
@@ -138,17 +153,18 @@ func agentUpdater(e *env, stateDir, url string) (*selfupdate.Updater, error) {
 		Preflight: func(ctx context.Context, bin string) (string, error) { return selfupdate.Preflight(ctx, bin, extra...) }})
 }
 
-// startAgentUpdates runs the agent's update checks under wg when a channel
-// is set, until ctx ends. restart ends the agent after an install. The
-// agentUpdates it returns answers the updates people ask for; it's nil
-// with no channel.
-func startAgentUpdates(ctx context.Context, e *env, stateDir string, wg *sync.WaitGroup, restart func()) *agentUpdates {
+// startUpdates runs a server process's update checks under wg when a
+// channel is set, until ctx ends: an agent's or a hub's (what). hold is
+// why it leaves installs to something else (holdReason, selfHold), empty
+// when it replaces itself. restart ends the process after an install. The
+// selfUpdates it returns answers the updates people ask for; it's nil with
+// no channel.
+func startUpdates(ctx context.Context, e *env, what, stateDir, hold string, wg *sync.WaitGroup, restart func()) *selfUpdates {
 	if e.cfg.Update.URL == "" {
 		return nil
 	}
-	hold := holdReason(e)
 	install := hold == ""
-	up := &agentUpdates{hold: hold, restart: restart, log: e.log}
+	up := &selfUpdates{what: what, hold: hold, restart: restart, log: e.log}
 	u, err := agentUpdater(e, stateDir, e.cfg.Update.URL)
 	if err != nil {
 		e.log.Error("update: off", "err", err)
@@ -157,7 +173,7 @@ func startAgentUpdates(ctx context.Context, e *env, stateDir string, wg *sync.Wa
 	}
 	up.u = u
 	if !install {
-		e.log.Info("update: this agent reports new releases and never replaces itself", "why", hold)
+		e.log.Info("update: this "+what+" reports new releases and never replaces itself", "why", hold)
 	}
 	now := make(chan struct{}, 1)
 	sig := make(chan os.Signal, 1)
@@ -184,6 +200,30 @@ func startAgentUpdates(ctx context.Context, e *env, stateDir string, wg *sync.Wa
 		})
 	})
 	return up
+}
+
+// restartWhenReplaced ends a server process (restart) when its binary is
+// replaced under it, under wg until ctx ends, so it starts the new build:
+// a hub and an agent on one server may share /usr/local/bin/displacer, and
+// whichever updates it, the other follows. It watches only under init
+// (parent PID 1, as systemd runs a unit), where something starts it again;
+// run by hand or in a container it leaves the process alone.
+func restartWhenReplaced(ctx context.Context, e *env, what string, wg *sync.WaitGroup, restart func()) {
+	if os.Getppid() != 1 {
+		return
+	}
+	exe, err := selfupdate.Exe()
+	if err != nil {
+		e.log.Warn("update: can't watch this binary for a new build", "err", err)
+		return
+	}
+	wg.Go(func() {
+		selfupdate.WatchExe(ctx, exe, selfupdate.WatchEvery, func() {
+			e.log.Info("update: the binary was replaced, by an update or by hand; exiting so the new build starts",
+				"what", what, "exe", exe, "version", version.Version)
+			restart()
+		})
+	})
 }
 
 // confirmUpdate marks a new build healthy once the agent has run

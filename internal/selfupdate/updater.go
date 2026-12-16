@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -43,9 +43,10 @@ type Updater struct {
 	client *http.Client
 	log    *slog.Logger
 
-	mu   sync.Mutex // one check or install at a time: the timer's or a person's (Now)
-	smu  sync.Mutex // guards last
-	last Status
+	mu    sync.Mutex // one check or install at a time: the timer's or a person's (Now)
+	smu   sync.Mutex // guards last
+	last  Status
+	start fs.FileInfo // the binary at Exe when the Updater was made: ErrExeReplaced
 }
 
 // New returns an Updater for o, or why o can't work.
@@ -60,13 +61,11 @@ func New(o Options) (*Updater, error) {
 		return nil, errors.New("selfupdate: no state directory")
 	}
 	if o.Exe == "" {
-		exe, err := os.Executable()
+		exe, err := Exe()
 		if err != nil {
-			return nil, fmt.Errorf("selfupdate: find this binary: %w", err)
+			return nil, fmt.Errorf("selfupdate: %w", err)
 		}
-		if o.Exe, err = filepath.EvalSymlinks(exe); err != nil {
-			return nil, fmt.Errorf("selfupdate: resolve %s: %w", exe, err)
-		}
+		o.Exe = exe
 	}
 	if o.Version == "" {
 		o.Version = version.Version
@@ -87,7 +86,7 @@ func New(o Options) (*Updater, error) {
 	if c == nil {
 		c = &http.Client{Timeout: 10 * time.Minute}
 	}
-	return &Updater{o: o, client: c, log: o.Log}, nil
+	return &Updater{o: o, client: c, log: o.Log, start: exeID(o.Exe)}, nil
 }
 
 // Plan is a verified release this agent should install.
@@ -169,6 +168,9 @@ func (u *Updater) Apply(ctx context.Context, p Plan) error {
 	st, err := loadState(u.o.StateDir)
 	if err != nil {
 		return err
+	}
+	if replaced(u.o.Exe, u.start) {
+		return fmt.Errorf("%w: restart onto it rather than install over it", ErrExeReplaced)
 	}
 	prev := u.o.Exe + ".prev"
 	st.Pending = &Pending{From: u.o.Version, To: to, Exe: u.o.Exe, Prev: prev, At: time.Now().UTC()}

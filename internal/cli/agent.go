@@ -112,7 +112,11 @@ func runAgent(ctx context.Context, e *env, o agentOpts) error {
 	defer wg.Wait()
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	up := startAgentUpdates(ctx, e, o.stateDir, &wg, func() { stop(errRestart) })
+	restart := func() { stop(errRestart) }
+	up := startUpdates(ctx, e, "agent", o.stateDir, holdReason(e), &wg, restart)
+	if e.cfg.Agent.Engine != "kubernetes" {
+		restartWhenReplaced(ctx, e, "agent", &wg, restart)
+	}
 	err = serveAgent(ctx, e, o, up, func() { confirmUpdate(ctx, e, trial, &wg) })
 	if errors.Is(context.Cause(ctx), errRestart) {
 		return errRestart

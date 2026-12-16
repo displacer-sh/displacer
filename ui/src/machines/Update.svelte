@@ -1,6 +1,6 @@
 <script lang="ts">
   // A machine's Update button, on its page while its channel offers a
-  // newer release. It first asks what the update would do; a sheet says
+  // newer release, or the hub's on the Team page (hub). It first asks what the update would do; a sheet says
   // so, and while the update runs it waits there until the machine is
   // back on the new build. What came of it is a toast.
   import type { MachineUpdate } from "../api/gen/daemon";
@@ -9,7 +9,7 @@
   import { askUpdate, update, updated } from "./actions";
   import type { Update } from "./model";
 
-  let { name, shown, u }: { name: string; shown: string; u: Update } = $props();
+  let { name, shown, u, hub = false }: { name: string; shown: string; u: Update; hub?: boolean } = $props();
 
   let sheet = $state<HTMLDialogElement>();
   let plan = $state<MachineUpdate>();
@@ -18,7 +18,7 @@
   async function check() {
     phase = "checking";
     try {
-      const r = await askUpdate(name, true);
+      const r = await askUpdate(name, true, hub);
       if (r.outcome === "available") {
         plan = r;
         sheet?.showModal();
@@ -34,7 +34,7 @@
 
   async function run() {
     phase = "updating";
-    const d = await update(name, shown);
+    const d = await update(name, shown, hub);
     phase = "";
     sheet?.close();
     toast(d.ok ? "ok" : "bad", d.text, d.notes);
@@ -66,10 +66,17 @@
       {@html trail(true)}<span>Installing {plan?.offered ?? u.to} and waiting for {shown} to come back on it.</span>
     </p>
   {:else}
-    <p>
-      It runs {plan?.from}. Its agent installs {plan?.offered ?? u.to} and restarts. Its containers keep running, and connections
-      through it pause until it is back.
-    </p>
+    {#if hub}
+      <p>
+        It runs {plan?.from}. The hub installs {plan?.offered ?? u.to} and restarts. Links relayed through it pause until
+        it is back.
+      </p>
+    {:else}
+      <p>
+        It runs {plan?.from}. Its agent installs {plan?.offered ?? u.to} and restarts. Its containers keep running, and connections
+        through it pause until it is back.
+      </p>
+    {/if}
   {/if}
   <div class="sheet-acts">
     <button class="btn" type="button" disabled={phase === "updating"} onclick={() => sheet?.close()}>Cancel</button>

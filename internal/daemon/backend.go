@@ -67,6 +67,8 @@ type Backend interface {
 	AppUpdate(ctx context.Context, app string, check bool) AppUpdate
 	// UpdateMachine asks a machine to update itself now (update.go).
 	UpdateMachine(ctx context.Context, machine string, in MachineUpdateRequest) (MachineUpdate, error)
+	// UpdateHub asks the joined hub to update itself now (hubupdate.go).
+	UpdateHub(ctx context.Context, in MachineUpdateRequest) (MachineUpdate, error)
 	// EventHistory is a page of past events (history.go).
 	EventHistory(q HistoryQuery) (EventPage, error)
 }
@@ -129,6 +131,7 @@ func Routes(mux *http.ServeMux, b Backend) {
 	})
 	machineRoutes(mux, b)
 	updateRoutes(mux, b)
+	hubUpdateRoutes(mux, b)
 	mux.HandleFunc("GET /v1/stats", func(w http.ResponseWriter, r *http.Request) {
 		last, _ := strconv.Atoi(r.URL.Query().Get("last"))
 		writeJSON(w, b.Stats().Last(last), nil)

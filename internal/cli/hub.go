@@ -2,7 +2,9 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"path/filepath"
 	"sync"
@@ -10,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"displacer.sh/displacer/internal/mesh"
+	"displacer.sh/displacer/internal/selfupdate"
 	"displacer.sh/displacer/internal/tunnel"
 	"displacer.sh/displacer/internal/version"
 	"displacer.sh/displacer/internal/wire"
@@ -33,9 +36,12 @@ func newHubCmd(e *env) *cobra.Command {
 join with the hub's token. The hub relays traffic between them, encrypted end
 to end, and answers STUN so they can connect directly. It runs no containers.
 
-displacer hub join joins a hub from your machine. The other subcommands manage
-the hub's tokens and pinned names: run them on the hub's machine as the hub's
-user.`,
+displacer hub join joins a hub from your machine, and displacer hub update
+tells the joined hub to update itself. The other subcommands manage the hub's
+tokens and pinned names: run them on the hub's machine as the hub's user.
+
+With a release channel in DISPLACER_UPDATE_URL the hub updates itself as an
+agent does: it checks every DISPLACER_UPDATE_EVERY, and on SIGUSR1.`,
 		Args: cobra.NoArgs,
 		PreRun: func(cmd *cobra.Command, _ []string) {
 			defaultString(cmd, "listen", &o.listen, e.cfg.Hub.Listen)
@@ -58,14 +64,36 @@ user.`,
 		defaultString(c, "state", &o.stateDir, e.cfg.Hub.StateDir)
 		return nil
 	}
-	cmd.AddCommand(newHubJoinCmd(e), newHubForgetCmd(&o.stateDir), newHubTokenCmd(&o.stateDir))
+	cmd.AddCommand(newHubJoinCmd(e), newHubUpdateCmd(e), newHubForgetCmd(&o.stateDir), newHubTokenCmd(&o.stateDir))
 	return cmd
 }
 
-// runHub runs the hub until ctx ends: the mesh's relay on o.listen, STUN
-// on o.stun, and its RPCs, the build's (hubRPCs) and the one-time node
-// tokens it mints for `displacer machine new`. It prints how to join it.
+// runHub runs the hub until ctx ends, or until it installs an update, rolls
+// one back or finds its binary replaced (errRestart): the mesh's relay on
+// o.listen, STUN on o.stun, and its RPCs, the build's (hubRPCs), the
+// one-time node tokens it mints for `displacer machine new` and its
+// updates (hubUpdateRPCs). It prints how to join it.
 func runHub(ctx context.Context, e *env, o hubOpts) error {
+	trial, err := selfupdate.Startup(o.stateDir, version.Version, e.log)
+	if errors.Is(err, selfupdate.ErrRolledBack) {
+		e.log.Error("update: exiting so the old build starts", "err", err)
+		return errRestart
+	}
+	if err != nil {
+		e.log.Warn("update: read the update state", "err", err)
+	}
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	err = serveHub(ctx, e, o, trial, func() { stop(errRestart) })
+	if errors.Is(context.Cause(ctx), errRestart) {
+		return errRestart
+	}
+	return err
+}
+
+// serveHub is runHub once its update state is settled. restart ends it so
+// its supervisor starts the binary now in place.
+func serveHub(ctx context.Context, e *env, o hubOpts, trial *selfupdate.Trial, restart func()) error {
 	id, err := tunnel.LoadOrCreateIdentity(o.stateDir)
 	if err != nil {
 		return err
@@ -91,12 +119,17 @@ func runHub(ctx context.Context, e *env, o hubOpts) error {
 	pins := mesh.NewFilePins(filepath.Join(o.stateDir, "pins.json"))
 	nodeTokens := mesh.NewFileNodeTokens(filepath.Join(o.stateDir, nodeTokensFile))
 	rpcs[wire.MHubNodeToken] = hubNodeTokenRPC(o.name, nodeTokens, pins)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	ctx, cancel := context.WithCancel(ctx) // ends the updates' goroutines however Listen returns
+	defer cancel()
+	up := startUpdates(ctx, e, "hub", o.stateDir, selfHold(), &wg, restart)
+	restartWhenReplaced(ctx, e, "hub", &wg, restart)
+	maps.Copy(rpcs, hubUpdateRPCs(up, nodeTokens))
 	m = mesh.New(ctx, mesh.Config{Name: o.name, Identity: id, Role: mesh.RoleHub, Token: token,
 		Pins: pins, NodeTokens: nodeTokens, STUNPort: stunPort, RPCs: rpcs, Log: e.log})
 	defer m.Close()
 	defer stopExt()
-	var wg sync.WaitGroup
-	defer wg.Wait()
 	sctx, stopSTUN := context.WithCancel(ctx)
 	defer stopSTUN()
 	wg.Go(func() {
@@ -107,6 +140,7 @@ func runHub(ctx context.Context, e *env, o hubOpts) error {
 	e.log.Info("displacer hub starting", "version", version.String(), "name", o.name, "listen", o.listen,
 		"stun", o.stun, "fingerprint", id.Fingerprint)
 	printHubJoin(o, id, token)
+	confirmUpdate(ctx, e, trial, &wg)
 	return m.Listen(ctx, ln)
 }
 

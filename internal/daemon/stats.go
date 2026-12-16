@@ -114,6 +114,7 @@ func (d *Daemon) sampleStats(ctx context.Context) {
 	for i, c := range ctls {
 		wg.Go(func() { ts[i], _ = c.Traffic(ctx) })
 	}
+	wg.Go(func() { d.sampleHubRelease(ctx) })
 	wg.Wait()
 	now := time.Now()
 	if ms[0].err == nil {

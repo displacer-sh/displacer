@@ -41,7 +41,7 @@ unless you add --allow-downgrade.
 			if err != nil {
 				return err
 			}
-			msg, ok := describeUpdate(res, in)
+			msg, ok := describeUpdate(res, in, "displacer machine update "+res.Machine, "displacer-agent")
 			fmt.Println(msg)
 			if !ok {
 				return errSilent
@@ -58,19 +58,20 @@ unless you add --allow-downgrade.
 }
 
 // describeUpdate is what came of update in in words, and whether it went
-// as asked.
-func describeUpdate(r daemon.MachineUpdate, in daemon.MachineUpdateRequest) (string, bool) {
+// as asked. cmd installs what's offered, and unit is the systemd unit
+// whose log says why a new build didn't stay up.
+func describeUpdate(r daemon.MachineUpdate, in daemon.MachineUpdateRequest, cmd, unit string) (string, bool) {
 	switch r.Outcome {
 	case wire.UpdateCurrent:
 		return fmt.Sprintf("%s is up to date: it runs %s, and its channel offers %s.", r.Machine, r.From, r.Offered), true
 	case wire.UpdateAvailable:
-		return fmt.Sprintf("%s runs %s. Its channel offers %s, signed by a trusted key: `displacer machine update %s` installs it.",
-			r.Machine, r.From, r.Offered, r.Machine), true
+		return fmt.Sprintf("%s runs %s. Its channel offers %s, signed by a trusted key: `%s` installs it.",
+			r.Machine, r.From, r.Offered, cmd), true
 	case daemon.UpdateDone:
 		return fmt.Sprintf("%s updated from %s to %s. It confirms the new build once it has run for a minute.", r.Machine, r.From, r.To), true
 	case daemon.UpdateRolledBack:
-		return fmt.Sprintf("%s installed %s but came back running %s: the new build didn't stay up, so it rolled back. See its log (journalctl -u displacer-agent).",
-			r.Machine, r.Offered, r.To), false
+		return fmt.Sprintf("%s installed %s but came back running %s: the new build didn't stay up, so it rolled back. See its log (journalctl -u %s).",
+			r.Machine, r.Offered, r.To, unit), false
 	case wire.UpdateRefused:
 		msg := fmt.Sprintf("%s won't update: %s.", r.Machine, r.Reason)
 		asked := in.Version == "" || version.Compare(in.Version, r.Offered) == 0

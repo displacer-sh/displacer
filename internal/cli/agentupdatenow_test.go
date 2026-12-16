@@ -44,11 +44,11 @@ func TestUpdateResult_Outcomes_ForTheWire(t *testing.T) {
 
 func TestAgentUpdates_NoChannel_NoHooks(t *testing.T) {
 	t.Parallel()
-	var up *agentUpdates
+	var up *selfUpdates
 	if u, r := up.hooks(func() string { return "" }); u != nil || r != nil {
 		t.Fatal("hooks with no channel; the runtime must say there's none")
 	}
-	broken := &agentUpdates{broken: release.ErrNoKeys}
+	broken := &selfUpdates{what: "agent", broken: release.ErrNoKeys}
 	if _, _, err := broken.now(t.Context(), wire.UpdateParams{}, ""); !errors.Is(err, release.ErrNoKeys) {
 		t.Fatalf("now = %v, want why the channel doesn't work", err)
 	}

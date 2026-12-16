@@ -77,7 +77,7 @@ func (d *Daemon) UpdateMachine(ctx context.Context, machine string, in MachineUp
 	case machine == d.nodeName || machine == "local":
 		return out, fmt.Errorf("%s is this computer: update displacer here through the app or Homebrew", d.nodeName)
 	case isHubAgent(machine):
-		return out, errors.New("a hub isn't updated from here: update it on its own machine")
+		return out, errors.New("a hub is updated with displacer hub update, not machine update")
 	}
 	if err := (nodes{d}).Ensure(ctx, machine); err != nil {
 		return out, err
@@ -85,7 +85,7 @@ func (d *Daemon) UpdateMachine(ctx context.Context, machine string, in MachineUp
 	res, peer, err := controller.NewRemoteNode(machine, d.mesh.Peer).Update(ctx,
 		wire.UpdateParams{Version: in.Version, AllowDowngrade: in.AllowDowngrade, Check: in.Check})
 	if err != nil && peer != nil && !in.Check && closed(peer) {
-		if back, werr := d.awaitRestart(ctx, machine, peer, wait); werr == nil && back.Version.Build != peer.Version.Build {
+		if back, werr := d.awaitRestart(ctx, machine, peer, wait, "displacer-agent"); werr == nil && back.Version.Build != peer.Version.Build {
 			return MachineUpdate{Machine: machine, Outcome: UpdateDone, From: peer.Version.Build, To: back.Version.Build}, nil
 		}
 	}
@@ -97,7 +97,7 @@ func (d *Daemon) UpdateMachine(ctx context.Context, machine string, in MachineUp
 	if res.Outcome != wire.UpdateInstalling {
 		return out, nil
 	}
-	back, err := d.awaitRestart(ctx, machine, peer, wait)
+	back, err := d.awaitRestart(ctx, machine, peer, wait, "displacer-agent")
 	if err != nil {
 		return out, fmt.Errorf("%s installed %s and is restarting into it, but %w", machine, res.Offered, err)
 	}
@@ -111,10 +111,11 @@ func (d *Daemon) UpdateMachine(ctx context.Context, machine string, in MachineUp
 }
 
 // awaitRestart waits for machine's session old to end and a session from
-// the restarted agent to come up, at most wait. A session on the old build
+// the restarted agent or hub to come up, at most wait. unit is its systemd
+// unit, for where to read why it didn't. A session on the old build
 // is a rollback, or another session of the old process that hasn't closed
 // yet: it gets stalePeerGrace to close before it counts.
-func (d *Daemon) awaitRestart(ctx context.Context, machine string, old *tunnel.Peer, wait time.Duration) (*tunnel.Peer, error) {
+func (d *Daemon) awaitRestart(ctx context.Context, machine string, old *tunnel.Peer, wait time.Duration, unit string) (*tunnel.Peer, error) {
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	select {
@@ -140,7 +141,7 @@ func (d *Daemon) awaitRestart(ctx context.Context, machine string, old *tunnel.P
 		select {
 		case <-t.C:
 		case <-ctx.Done():
-			return nil, fmt.Errorf("it hasn't come back after %s: see its log (journalctl -u displacer-agent)", wait)
+			return nil, fmt.Errorf("it hasn't come back after %s: see its log (journalctl -u %s)", wait, unit)
 		}
 	}
 }

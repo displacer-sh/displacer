@@ -32,7 +32,7 @@ func TestDescribeUpdate_Outcomes_Worded(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			msg, ok := describeUpdate(tt.r, tt.in)
+			msg, ok := describeUpdate(tt.r, tt.in, "displacer machine update "+tt.r.Machine, "displacer-agent")
 			if ok != tt.ok || !strings.Contains(msg, tt.mention) || strings.Contains(msg, "--allow-downgrade") != tt.hint {
 				t.Fatalf("describeUpdate = %q, %v; want %v, %q, hint %v", msg, ok, tt.ok, tt.mention, tt.hint)
 			}

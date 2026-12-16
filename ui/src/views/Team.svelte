@@ -18,6 +18,7 @@
   import Frame from "../settings/Frame.svelte";
   import { hubOf } from "../settings/hub";
   import JoinSheets from "../settings/JoinSheets.svelte";
+  import Update from "../machines/Update.svelte";
   import Me from "../settings/Me.svelte";
 
   let { place }: { place: Place } = $props();
@@ -27,7 +28,7 @@
   $effect(() => team.start());
 
   const t = $derived(team.value);
-  const hub = $derived(hubOf(fleet.info.value?.agents ?? []));
+  const hub = $derived(hubOf(fleet.info.value?.agents ?? [], !!t?.admin));
   const bases = $derived(basesOf(fleet.statuses.value?.statuses ?? {}, link.now));
 
   let confirm: Confirm;
@@ -228,6 +229,15 @@
           <div class="r">
             <span class="l">Fingerprint</span>
             <span class="v"><span class="mono s">{hub.fingerprint}</span></span>
+          </div>
+        {/if}
+        {#if hub.version.text}
+          <div class="r" data-testid="hub-version">
+            <span class="l">Version</span>
+            <span class="v">
+              <span class="mono s" title={hub.version.note}>{hub.version.text}</span>
+              {#if hub.update}<Update name={hub.name} shown={`The hub ${hub.name}`} u={hub.update} hub />{/if}
+            </span>
           </div>
         {/if}
         {#if hub.links.length}

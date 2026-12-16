@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/daemon"
@@ -36,6 +37,7 @@ func printInfo(ctx context.Context, cl *daemon.Client) error {
 	printPendingWhy(pending)
 	printWhyDown(in.Agents)
 	printCompat(in.Agents)
+	printReleases(in.Agents)
 	fmt.Println()
 	projects := newTable("ID", "INSTANCE", "BRANCH", "STATE", "REMOTE", "DIRECTORY")
 	var waiting []daemon.ProjectInfo
@@ -83,6 +85,29 @@ func versionCell(build string, legacy bool, c *wire.Compat) string {
 		build += " (" + c.State + ")"
 	}
 	return build
+}
+
+// printReleases says, under the nodes table, which nodes' channels offer
+// a newer release they'd take, and the command that installs it.
+func printReleases(agents []daemon.AgentInfo) {
+	for _, a := range agents {
+		if line := releaseLine(a); line != "" {
+			fmt.Printf("\n%s\n", line)
+		}
+	}
+}
+
+// releaseLine is a's newer release in words, or "" when it has none.
+func releaseLine(a daemon.AgentInfo) string {
+	r := a.Release
+	if r == nil || !r.Newer || r.Offered == "" {
+		return ""
+	}
+	name, cmd := a.Name, "displacer machine update "+a.Name
+	if hub, ok := strings.CutSuffix(a.Name, " (hub)"); ok {
+		name, cmd = "the hub "+hub, "displacer hub update"
+	}
+	return fmt.Sprintf("%s: displacer %s is available (`%s` installs it)", name, r.Offered, cmd)
 }
 
 // printCompat says, under the nodes table, how each node whose build

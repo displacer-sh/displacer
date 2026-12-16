@@ -140,3 +140,30 @@ func (d *Daemon) UpdateMachine(ctx context.Context, machine string, in daemon.Ma
 	out.Outcome = wire.UpdateCurrent
 	return out, nil
 }
+
+// hubVersion is the hub's build and release: 0.9.2, and its channel
+// offers 0.9.3, which it would take.
+func hubVersion(a *daemon.AgentInfo) {
+	this := wire.Version{Build: "0.9.3", Proto: 1, MinProto: 1}
+	peer := wire.Version{Build: "0.9.2", Proto: 1, MinProto: 1, Features: []string{wire.FeatHubUpdate}}
+	c := wire.Compare(localNode, this, "hub", peer, nil, true)
+	a.Build, a.Proto, a.Features, a.Compat = peer.Build, peer.Proto, peer.Features, &c
+	a.Release = &wire.ReleaseStatus{Offered: "0.9.3", Newer: true, Checked: time.Now().Add(-9 * time.Minute)}
+}
+
+// UpdateHub answers as the hub would: it takes 0.9.3 after a moment's
+// restart when it is not only a check.
+func (d *Daemon) UpdateHub(ctx context.Context, in daemon.MachineUpdateRequest) (daemon.MachineUpdate, error) {
+	out := daemon.MachineUpdate{Machine: "hub", From: "0.9.2", Offered: "0.9.3", To: "0.9.3"}
+	if in.Check {
+		out.Outcome = wire.UpdateAvailable
+		return out, nil
+	}
+	select {
+	case <-time.After(3 * time.Second):
+	case <-ctx.Done():
+		return out, ctx.Err()
+	}
+	out.Outcome = daemon.UpdateDone
+	return out, nil
+}

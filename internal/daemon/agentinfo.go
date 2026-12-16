@@ -46,9 +46,10 @@ type AgentInfo struct {
 	Legacy   bool         `json:"legacy,omitempty"`
 	Compat   *wire.Compat `json:"compat,omitempty"`
 	// Release is what the machine's release channel offered at its last
-	// check, from its stats: offered is the newest release, and newer says
-	// it would take it (an update is available). Left out when it has no
-	// channel, hasn't checked yet, or predates feature updateNow.
+	// check, from its stats (the hub's from its hubRelease): offered is the
+	// newest release, and newer says it would take it (an update is
+	// available). Left out when it has no channel, hasn't checked yet, or
+	// predates feature updateNow (hubUpdate for the hub).
 	Release *wire.ReleaseStatus `json:"release,omitempty"`
 }
 
@@ -105,6 +106,7 @@ func (d *Daemon) agentInfo() []AgentInfo {
 			Path: string(l.Path), On: hubOn(h.Addr, agents, links),
 			Fingerprint: h.Fingerprint, DownSince: l.DownSince, WasUp: l.WasUp, Why: why, Attempts: l.Attempts}
 		d.versionInfo(&ai, h.Name, l)
+		ai.Release = d.hubRel.get()
 		out = append(out, ai)
 	}
 	return out

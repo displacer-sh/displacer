@@ -78,9 +78,10 @@ export interface AgentInfo {
   compat?: wire.Compat;
   /**
    * Release is what the machine's release channel offered at its last
-   * check, from its stats: offered is the newest release, and newer says
-   * it would take it (an update is available). Left out when it has no
-   * channel, hasn't checked yet, or predates feature updateNow.
+   * check, from its stats (the hub's from its hubRelease): offered is the
+   * newest release, and newer says it would take it (an update is
+   * available). Left out when it has no channel, hasn't checked yet, or
+   * predates feature updateNow (hubUpdate for the hub).
    */
   release?: wire.ReleaseStatus;
 }
@@ -409,6 +410,10 @@ export interface HomeChoice {
    */
   cost: string;
 }
+
+//////////
+// source: hubupdate.go
+
 
 //////////
 // source: info.go

@@ -106,8 +106,8 @@ export function updateOf(a: AgentInfo, admin: boolean, down: boolean, wait: bool
   const r = a.release;
   if (!r?.newer || !r.offered) return undefined;
   let why = "";
-  if (!admin) why = "Only the team's owners and admins update machines";
-  else if (down || wait) why = `${a.name} has to be connected to update`;
+  if (!admin) why = `Only the team's owners and admins update ${isHub(a.name) ? "the hub" : "machines"}`;
+  else if (down || wait) why = `${a.name.replace(/ \(hub\)$/, "")} has to be connected to update`;
   return { to: r.offered, why };
 }
 

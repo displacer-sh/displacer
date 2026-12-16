@@ -66,9 +66,12 @@ export const cancel = (name: string): Promise<unknown> => post("/v1/machines/can
 /** tagsOf splits "gpu, env:dev" into tags. */
 export const tagsOf = (s: string): string[] => s.split(/[\s,]+/).filter(Boolean);
 
-/** askUpdate asks a machine to update now, or with check only what it would do. Its agent restarts, so this can take minutes. */
-export const askUpdate = (name: string, check: boolean): Promise<MachineUpdate> =>
-  post<MachineUpdate>(`/v1/machines/${encodeURIComponent(name)}/update`, { check });
+/**
+ * askUpdate asks a machine, or with hub the joined hub, to update now, or with check only what it would do. It
+ * restarts, so this can take minutes.
+ */
+export const askUpdate = (name: string, check: boolean, hub = false): Promise<MachineUpdate> =>
+  post<MachineUpdate>(hub ? "/v1/hub/update" : `/v1/machines/${encodeURIComponent(name)}/update`, { check });
 
 /** updated says what came of an update, shown as the machine is named. */
 export function updated(r: MachineUpdate, shown: string): Done {
@@ -90,9 +93,9 @@ export function updated(r: MachineUpdate, shown: string): Done {
 }
 
 /** update asks for the update and says what came of it. */
-export async function update(name: string, shown: string): Promise<Done> {
+export async function update(name: string, shown: string, hub = false): Promise<Done> {
   try {
-    return updated(await askUpdate(name, false), shown);
+    return updated(await askUpdate(name, false, hub), shown);
   } catch (e) {
     return failed(e);
   }

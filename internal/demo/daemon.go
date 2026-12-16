@@ -74,6 +74,7 @@ func (d *Daemon) build() {
 		d.info.Agents = append(d.info.Agents, a)
 	}
 	hub := daemon.AgentInfo{Name: "hub (hub)", Addr: "hub.acme.dev:7600", Connected: true, Path: "direct"}
+	hubVersion(&hub)
 	if d.scenario == HubDown {
 		hub = daemon.AgentInfo{Name: hub.Name, Addr: hub.Addr, WasUp: true, DownSince: d.started.Add(-6 * time.Minute),
 			Why: "no answer from hub.acme.dev:7600", Fix: "check the hub's server is on"}

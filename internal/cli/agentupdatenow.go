@@ -12,12 +12,14 @@ import (
 	"displacer.sh/displacer/internal/wire"
 )
 
-// agentUpdates answers the updates people ask of this agent from their
-// laptops (wire.MUpdate): its own channel and keys, checked now.
-type agentUpdates struct {
+// selfUpdates answers the updates people ask of this agent or hub from
+// their laptops (wire.MUpdate, wire.MHubUpdate): its own channel and keys,
+// checked now.
+type selfUpdates struct {
+	what    string              // "agent" or "hub", for messages
 	u       *selfupdate.Updater // nil when broken
 	broken  error               // why a channel that is set can't work
-	hold    string              // why something else updates this agent (holdReason); empty when it replaces itself
+	hold    string              // why something else updates it (holdReason, selfHold); empty when it replaces itself
 	restart func()
 	log     *slog.Logger
 }
@@ -25,7 +27,7 @@ type agentUpdates struct {
 // hooks are node.Options.Update and Release for this agent: nil for both
 // with no channel, so the runtime says there's none. minBuild reads the
 // team's minimum build at the time of each ask.
-func (a *agentUpdates) hooks(minBuild func() string) (
+func (a *selfUpdates) hooks(minBuild func() string) (
 	func(context.Context, wire.UpdateParams) (wire.UpdateResult, func(), error), func() *wire.ReleaseStatus) {
 	if a == nil {
 		return nil, nil
@@ -38,9 +40,9 @@ func (a *agentUpdates) hooks(minBuild func() string) (
 // now runs the update p asks for. It never goes below minBuild, the team's
 // minimum. After an install it leaves the restart to the func it returns,
 // which runs once the reply is out.
-func (a *agentUpdates) now(ctx context.Context, p wire.UpdateParams, minBuild string) (wire.UpdateResult, func(), error) {
+func (a *selfUpdates) now(ctx context.Context, p wire.UpdateParams, minBuild string) (wire.UpdateResult, func(), error) {
 	if a.u == nil {
-		return wire.UpdateResult{}, nil, fmt.Errorf("this agent's release channel doesn't work: %w", a.broken)
+		return wire.UpdateResult{}, nil, fmt.Errorf("this %s's release channel doesn't work: %w", a.what, a.broken)
 	}
 	a.log.Info("update: asked for", "version", p.Version, "allow_downgrade", p.AllowDowngrade, "check", p.Check, "min_build", minBuild)
 	ask := release.Ask{Version: p.Version, AllowDowngrade: p.AllowDowngrade, MinBuild: minBuild}
@@ -52,7 +54,7 @@ func (a *agentUpdates) now(ctx context.Context, p wire.UpdateParams, minBuild st
 		return res, nil, err
 	case res.Outcome == wire.UpdateAvailable && a.hold != "" && !p.Check:
 		res.Outcome = wire.UpdateRefused
-		res.Reason = "this agent doesn't replace itself: " + a.hold + " (to " + res.Offered + ")"
+		res.Reason = "this " + a.what + " doesn't replace itself: " + a.hold + " (to " + res.Offered + ")"
 	case res.Outcome == wire.UpdateAvailable && !p.Check:
 		res.Outcome = wire.UpdateInstalling
 		to := res.Offered
@@ -83,7 +85,7 @@ func updateResult(p selfupdate.Plan, err error) (wire.UpdateResult, error) {
 
 // status is what the channel offered at the last check, for the agent's
 // stats; nil before the first.
-func (a *agentUpdates) status() *wire.ReleaseStatus {
+func (a *selfUpdates) status() *wire.ReleaseStatus {
 	if a.u == nil {
 		return &wire.ReleaseStatus{Error: a.broken.Error()}
 	}

@@ -17,6 +17,7 @@ type machineAdmin interface {
 	CancelMachine(name string)
 	RemoveMachine(ctx context.Context, name string) error
 	UpdateMachine(ctx context.Context, machine string, in daemon.MachineUpdateRequest) (daemon.MachineUpdate, error)
+	UpdateHub(ctx context.Context, in daemon.MachineUpdateRequest) (daemon.MachineUpdate, error)
 }
 
 // admin is the world's machineAdmin, or nil if it has none.
@@ -56,6 +57,15 @@ func (b *Backend) RemoveMachine(ctx context.Context, name string) error {
 		return a.RemoveMachine(ctx, name)
 	}
 	return errDemo
+}
+
+// UpdateHub says what the hub's update would do, or that it was done;
+// nothing changes.
+func (b *Backend) UpdateHub(ctx context.Context, in daemon.MachineUpdateRequest) (daemon.MachineUpdate, error) {
+	if a := b.admin(); a != nil {
+		return a.UpdateHub(ctx, in)
+	}
+	return daemon.MachineUpdate{}, errDemo
 }
 
 // UpdateMachine says what an update would do, or that it was done;

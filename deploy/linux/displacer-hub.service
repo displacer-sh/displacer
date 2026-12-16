@@ -6,20 +6,52 @@
 #   sudo systemctl enable --now displacer-hub
 #   sudo journalctl -u displacer-hub      # prints the join command
 #   sudo cat /var/lib/displacer-hub/token # the token it takes (not logged)
+#
+# To have the hub update itself, name a release channel in
+# /etc/displacer/hub.env (mode 600):
+#
+#   DISPLACER_UPDATE_URL=https://github.com/displacer-sh/displacer/releases/latest/download/manifest.json
+#
+# It checks every 6h (DISPLACER_UPDATE_EVERY), verifies the release's
+# signature and sha256, replaces /usr/local/bin/displacer and exits with
+# status 75 for systemd to start the new build. A new build that fails to
+# start three times is rolled back. `displacer hub update` on a laptop that
+# joined it asks it to update now; `sudo systemctl kill -s USR1
+# displacer-hub` makes it check now. An agent on the same machine that runs
+# the same binary restarts onto whatever either of them installs.
+#
+# It runs as root so it can replace its own binary, and with no
+# capabilities and a read-only system but for /usr/local/bin and its state.
 [Unit]
 Description=displacer hub
 After=network-online.target
 Wants=network-online.target
+# Room for an update's trial starts and a rollback without systemd giving up.
+StartLimitIntervalSec=60
+StartLimitBurst=10
 
 [Service]
-# Its own config directory: the default may be an agent's on the same box,
-# which this unit's user can't read.
+# Its own config directory: the default may be an agent's on the same box.
 Environment=DISPLACER_CONFIG_DIR=/var/lib/displacer-hub
+EnvironmentFile=-/etc/displacer/hub.env
 ExecStart=/usr/local/bin/displacer hub --listen :7443 --stun :3478 --state /var/lib/displacer-hub
 Restart=always
 RestartSec=2
-DynamicUser=yes
 StateDirectory=displacer-hub
+StateDirectoryMode=0700
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 
 [Install]
 WantedBy=multi-user.target
