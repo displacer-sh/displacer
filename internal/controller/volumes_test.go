@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/node"
@@ -25,6 +26,7 @@ type recNode struct {
 	engine  string
 	volumes map[string]wire.VolumeState // what Volumes reports
 	failOn  string                      // a call name that fails
+	failFor int                         // if set, failOn fails only this many times
 	noVols  bool                        // answers like an agent from before volumes moved
 	gone    bool                        // unreachable: every call is ErrNotConnected
 	noWarm  bool                        // answers like an agent from before warming
@@ -59,6 +61,12 @@ func (n *recNode) do(call string) error {
 	}
 	n.log.add(n.name + ":" + call)
 	if n.failOn != "" && strings.HasPrefix(call, n.failOn) {
+		if n.failFor > 0 {
+			n.failFor--
+			if n.failFor == 0 {
+				n.failOn = ""
+			}
+		}
 		return errors.New(call + " failed")
 	}
 	return nil
@@ -163,6 +171,7 @@ func moveSetup(t *testing.T) (*Controller, *callLog, map[string]*recNode) {
 	p.Services["db"].Image = "postgres:17"
 	p.Services["db"].Volumes = []compose.Volume{{Source: "dbdata", Target: "/var/lib/postgresql/data"}}
 	c := New(Deps{Project: p, Nodes: recNodes{nodes}})
+	c.leftoverWait = 50 * time.Millisecond
 	c.placement = map[string]string{"db": "laptop", "api": "laptop"}
 	c.running = map[string]bool{"laptop/db": true, "laptop/api": true}
 	c.used = map[string]bool{"laptop": true}
@@ -273,6 +282,24 @@ func TestPlace_VolumeMoveCopyFails_GoesBackWithSourceData(t *testing.T) {
 	}
 	if c.placementOf("db") != "laptop" || c.holding["db"] != nil {
 		t.Errorf("placement %s, holding %v", c.placementOf("db"), c.holding)
+	}
+}
+
+// TestPlace_VolumeMoveCopyFails_LeftoverRemovedOnceFreed is the copy
+// failing while the target still holds its partial volume: the undo tries
+// again until the volume is free, rather than leaving it to block the next
+// move there.
+func TestPlace_VolumeMoveCopyFails_LeftoverRemovedOnceFreed(t *testing.T) {
+	t.Parallel()
+	c, log, nodes := moveSetup(t)
+	nodes["laptop"].failOn = "send"
+	nodes["box"].failOn, nodes["box"].failFor = "rmvol", 2 // in use twice, then free
+	if _, err := c.Place(context.Background(), "db", "box"); err == nil {
+		t.Fatal("want an error")
+	}
+	calls := strings.Join(log.calls, "\n")
+	if n := strings.Count(calls, "box:rmvol dx_demo_dbdata"); n != 3 {
+		t.Errorf("box:rmvol tried %d times, want 3 (two refusals, then removed):\n%s", n, calls)
 	}
 }
 

@@ -109,8 +109,18 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
     nonisolated private static func forward(socketPath: String, method: String, target: String, body: Data?) -> Reply {
         do {
             // A machine's update waits for its agent to restart (up to
-            // the daemon's three minutes); everything else answers quickly.
-            let wait: TimeInterval = target.hasPrefix("/v1/machines/") && target.hasSuffix("/update") ? 240 : 30
+            // the daemon's three minutes). A project's actions (a move with
+            // its data, a fork, a sync) take as long as their copies, so
+            // they get what DaemonModel gives them: hanging up early would
+            // show a move that is still going as failed.
+            let wait: TimeInterval
+            if target.hasPrefix("/v1/machines/") && target.hasSuffix("/update") {
+                wait = 240
+            } else if method == "POST" && target.hasPrefix("/v1/projects/") {
+                wait = 900
+            } else {
+                wait = 30
+            }
             let r = try UnixHTTP(socketPath: socketPath).request(method, target, body: body, timeout: wait)
             return Reply(status: r.status,
                          headers: ["Content-Type": r.headers["content-type"] ?? "application/json", "Cache-Control": "no-store"],

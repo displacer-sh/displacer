@@ -108,14 +108,14 @@ func (c *Controller) rollback(ctx context.Context, m *volumeMove, stage string, 
 	if err := c.nodeFor(m.to).RemoveService(ctx, wire.Ref{Project: c.id, Service: m.svc}); err != nil {
 		c.say(Event{Service: m.svc, To: m.to, Outcome: OutcomeFailed, Error: err.Error()}, "%s: removing it from %s: %v", m.svc, m.to, err)
 	}
-	for _, n := range c.removeVolumes(ctx, m.to, m.volumes) {
+	for _, n := range c.removeLeftovers(ctx, m.to, m.volumes) {
 		c.event("%s: %s", m.svc, n)
 	}
 	c.mu.Lock()
 	c.placement[m.svc] = m.from
 	delete(c.running, slot(m.to, m.svc))
 	c.mu.Unlock()
-	if err := c.reconcile(ctx); err != nil {
+	if err := c.retrying(ctx, func() error { return c.reconcile(ctx) }); err != nil {
 		c.say(Event{Service: m.svc, To: m.from, Outcome: OutcomeFailed, Error: err.Error()}, "%s: restoring it on %s: %v", m.svc, m.from, err)
 	}
 	c.release(ctx, m.svc)
@@ -190,5 +190,41 @@ func (c *Controller) waitHeld(ctx context.Context, svc string) {
 	case <-ch:
 	case <-t.C:
 	case <-ctx.Done():
+	}
+}
+
+// removeLeftovers removes a failed move's partial copies from node n. The
+// copy may have failed on the sending side while the receiving side still
+// holds the volume, so a refusal is tried again for up to leftoverWait;
+// one left behind would make the next move there refuse, taking it for
+// data someone put there.
+func (c *Controller) removeLeftovers(ctx context.Context, n string, volumes []string) []string {
+	var notes []string
+	for _, v := range volumes {
+		err := c.retrying(ctx, func() error {
+			return c.nodeFor(n).RemoveVolume(ctx, wire.VolumeParams{Project: c.id, Volume: v})
+		})
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("couldn't remove volume %s from %s: %v", v, n, err))
+		}
+	}
+	return notes
+}
+
+// retrying runs f until it succeeds or leftoverWait has passed, a second
+// apart (or a tenth of the wait, when that is shorter).
+func (c *Controller) retrying(ctx context.Context, f func() error) error {
+	every := min(time.Second, c.leftoverWait/10)
+	deadline := time.Now().Add(c.leftoverWait)
+	for {
+		err := f()
+		if err == nil || time.Now().Add(every).After(deadline) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(every):
+		}
 	}
 }

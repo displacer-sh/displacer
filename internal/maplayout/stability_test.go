@@ -114,8 +114,10 @@ func TestLayout_AddHost_ExistingHostsKept(t *testing.T) {
 	}
 }
 
-func TestLayout_RingGrowth_WholeRings(t *testing.T) {
-	tests := []struct{ n, rings, slots int }{{0, 0, 1}, {1, 0, 1}, {2, 1, 7}, {7, 1, 7}, {8, 2, 19}, {19, 2, 19}, {20, 3, 37}, {100, 6, 127}}
+// TestLayout_RingGrowth_WholeRingsWithAFreeSlot: a territory grows by
+// whole rings and always keeps a slot free, so a drag always has a place.
+func TestLayout_RingGrowth_WholeRingsWithAFreeSlot(t *testing.T) {
+	tests := []struct{ n, rings, slots int }{{0, 0, 1}, {1, 1, 7}, {6, 1, 7}, {7, 2, 19}, {18, 2, 19}, {19, 3, 37}, {100, 6, 127}}
 	for _, tt := range tests {
 		in := Input{Hosts: []Host{hMac}}
 		for i := range tt.n {
@@ -130,11 +132,11 @@ func TestLayout_RingGrowth_WholeRings(t *testing.T) {
 
 func TestLayout_LeaveOuterRing_TerritoryKeptOnlyWithPrevious(t *testing.T) {
 	in := Input{Hosts: []Host{hMac, hNas}}
-	for i := range 8 { // the eighth fills slot 7, the first of ring 2
+	for i := range 7 { // the seventh fills ring 1, so ring 2 opens for a free slot
 		in.Containers = append(in.Containers, c("s"+itoa(i), "main", "mac"))
 	}
 	base := Layout(in, Options{})
-	in.Containers[7].Host = "nas"
+	in.Containers[6].Host = "nas"
 	tests := []struct {
 		name  string
 		prev  *Placement

@@ -32,21 +32,11 @@ func newHubHost(id string, o Options) *host {
 	return &host{Host: Host{ID: id}, rad: o.HubRadius, hub: true}
 }
 
-// loneInradius is the inradius of a territory of one slot that holds a
-// container. Rings+Margin would put its edges' corners on the slot's own
-// gutter spokes, so every gutter would leave it through a corner; at this
-// size the gutters beyond the spokes cross its edges clear of the corners,
-// and it stays smaller than a ring's. An empty host keeps Rings+Margin:
-// small, its bands leaving by its corners (see portsOf).
-const loneInradius = 1.2
-
-// newHost sizes a host's territory for its rings. A one-slot host that
-// isn't empty gets at least loneInradius.
-func newHost(h Host, rings int, empty bool, o Options) *host {
+// newHost sizes a host's territory for its rings. Only an empty host has
+// a single slot (see hostRings): small, its bands leaving by its corners
+// (see portsOf).
+func newHost(h Host, rings int, o Options) *host {
 	inr := float64(rings) + o.Margin
-	if rings == 0 && !empty {
-		inr = max(inr, loneInradius)
-	}
 	return &host{Host: h, rings: rings, inr: inr, rad: inr / cos30}
 }
 

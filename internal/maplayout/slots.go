@@ -86,16 +86,18 @@ func assignSlots(cs []Container, prev *Placement) map[string]int {
 }
 
 // hostRings is the ring count a host needs for its highest slot index,
-// and never fewer than it had in prev: a container leaving the outer ring
-// leaves a hole rather than shrinking the territory under the others.
+// with more slots than it has containers, and never fewer than it had in prev: a container
+// leaving the outer ring leaves a hole rather than shrinking the territory
+// under the others. The slot more means a host always has a free one, so
+// a container can be dragged onto any machine it could be moved to.
 func hostRings(cs []Container, slot map[string]int, host string, prev *Placement) int {
-	top := 0
+	top, count := 0, 0
 	for _, c := range cs {
-		if c.Host == host && slot[c.ID] > top {
-			top = slot[c.ID]
+		if c.Host == host {
+			top, count = max(top, slot[c.ID]), count+1
 		}
 	}
-	n := ringsFor(top + 1)
+	n := max(ringsFor(top+1), ringsFor(count+1))
 	if prev != nil {
 		n = max(n, prev.Hosts[host].Rings)
 	}

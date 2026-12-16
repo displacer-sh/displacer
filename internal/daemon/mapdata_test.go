@@ -183,6 +183,32 @@ func TestBuildMap_MidMove_StandsOnItsTarget(t *testing.T) {
 	}
 }
 
+// TestBuildMap_MissingInAnUpInstance_StandsDown is a service whose
+// container is gone (a move that failed to restore it): attention calls
+// it down, so the map shows it down where it belongs, with its card to
+// start or move it again. In an instance that isn't up it stays off.
+func TestBuildMap_MissingInAnUpInstance_StandsDown(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		state string
+		shown bool
+	}{{controller.StateUp, true}, {controller.StateDown, false}} {
+		src := mapWorld()
+		src.base.State = tt.state
+		src.base.Services = append(src.base.Services, controller.ServiceStatus{Service: "postgres", Placement: "pg", State: "missing"})
+		in, d := buildMap(src)
+		on := ""
+		for _, c := range in.Containers {
+			if c.ID == "postgres" {
+				on = c.Host
+			}
+		}
+		if (on != "") != tt.shown || tt.shown && (on != "pg" || d.Containers["postgres"].OK) {
+			t.Errorf("%s: on %q, ok %v; want shown %v on pg, not ok", tt.state, on, d.Containers["postgres"].OK, tt.shown)
+		}
+	}
+}
+
 func TestMapContainerOf_Fixed_SaysWhyItCannotMove(t *testing.T) {
 	tests := []struct {
 		name string

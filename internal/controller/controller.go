@@ -45,12 +45,16 @@ type Deps struct {
 // Controller owns one project's placements, host routes and events. The
 // daemon owns the connections; a controller only uses them.
 type Controller struct {
-	proj   *compose.Project
-	ident  instance.Identity
-	id     string      // runtime name: "<project>" or "<project>.<instance>"
-	base   *Controller // set for an overlay
-	nodes  Nodes
-	remote string // what "remote" means
+	proj  *compose.Project
+	ident instance.Identity
+	id    string      // runtime name: "<project>" or "<project>.<instance>"
+	base  *Controller // set for an overlay
+	// leftoverWait is how long a failed move keeps trying to undo itself:
+	// the receiving side may hold its partial copy a moment longer, and
+	// the link to the source may be coming back.
+	leftoverWait time.Duration
+	nodes        Nodes
+	remote       string // what "remote" means
 	// Going home (home.go, reach.go): nodes found not answering, nodes owed changes
 	// made while they couldn't be reached, and where each service that came
 	// to this machine came from.
@@ -189,7 +193,7 @@ func New(d Deps) *Controller {
 		hostPorts: map[string]int{}, running: map[string]bool{}, foreign: map[string]bool{},
 		down: map[string]bool{}, teamSvcs: map[string]bool{}, owed: map[string]bool{}, away: map[string]Away{},
 		applied: map[string]string{}, used: map[string]bool{}, overlays: map[*Controller]bool{}, shared: map[string]wire.SharedServer{}, own: map[string]bool{},
-		needs: map[string]Need{}, routerPort: d.RouterPort, env: append([]EnvContributor{EnvContributorFunc(databaseEnvVars)}, d.Env...)}
+		leftoverWait: 30 * time.Second, needs: map[string]Need{}, routerPort: d.RouterPort, env: append([]EnvContributor{EnvContributorFunc(databaseEnvVars)}, d.Env...)}
 }
 
 // ID is the instance's runtime name.

@@ -211,7 +211,9 @@ function endMove(S: Scene, landed: boolean): void {
   c.el.style.opacity = "";
   S.els.targets.replaceChildren();
   for (const e of S.trail) if (e.tl === null) e.tl = S.clock + (e.n2 - 0.5) * 0.35 + (landed ? 0.3 : 0);
-  S.recent[mv.id] = landed ? { word: "serve", until: S.clock + 2.5 } : { word: "fail", until: Infinity, why: mv.why };
+  S.recent[mv.id] = landed
+    ? { word: "serve", until: S.clock + 2.5 }
+    : { word: "fail", until: Infinity, why: mv.why, to: mv.to };
   const data = mv.landed ?? S.pending;
   const before = new Map(S.lines.map((l) => [l.key, l.d]));
   if (landed && data) {

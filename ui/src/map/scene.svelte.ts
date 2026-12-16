@@ -145,6 +145,8 @@ export interface Recent {
   word: Step;
   until: number;
   why?: string;
+  /** to is where a failed move was going: a map from the daemon showing the container there clears the failure. */
+  to?: string;
   gone?: boolean;
 }
 

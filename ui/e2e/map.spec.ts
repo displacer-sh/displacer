@@ -26,7 +26,11 @@ test("a project's map draws its machines and containers", async ({ page }) => {
       .first()
       .evaluate((e) => getComputedStyle(e).strokeDasharray);
   expect(await gap("p2p")).not.toEqual(await gap("direct"));
-  expect((await map.locator("path.grid").getAttribute("d"))?.length).toBeGreaterThan(1000);
+  // the dotted ground: one rect round the view with each machine's territory
+  // cut out of it, so at least as many subpaths as labels (the hub's label
+  // has no territory, and the rect takes its place in the count)
+  const ground = (await map.locator("path.grid").getAttribute("d")) ?? "";
+  expect(ground.split("M").length - 1).toBeGreaterThanOrEqual(await map.locator(".tl").count());
   await expect(map.locator(".mcard.wcard")).toContainText("15 services");
 
   await map

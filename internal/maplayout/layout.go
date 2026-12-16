@@ -28,7 +28,7 @@ func Layout(in Input, opt Options) Result {
 		held[c.Host] = true
 	}
 	for _, h := range in.Hosts {
-		hh := newHost(h, hostRings(in.Containers, slot, h.ID, in.Previous), !held[h.ID], o)
+		hh := newHost(h, hostRings(in.Containers, slot, h.ID, in.Previous), o)
 		s.hosts = append(s.hosts, hh)
 		s.byID[h.ID] = hh
 	}

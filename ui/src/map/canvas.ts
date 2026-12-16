@@ -40,6 +40,10 @@ export function draw(S: Scene, d: MapView): void {
   const prev = S.D;
   S.D = d;
   S.pending = null;
+  for (const c of d.layout.containers ?? []) {
+    const r = S.recent[c.id];
+    if (r?.word === "fail" && r.to === c.host) delete S.recent[c.id]; // it got there after all
+  }
   const u = d.layout.units;
   const P = px([1, 0])[0];
   S.HR = u.tileRadius * P;

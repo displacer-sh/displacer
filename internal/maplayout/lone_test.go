@@ -54,14 +54,19 @@ func TestLayout_OneSlotHosts_BandsRunOnGutters(t *testing.T) {
 	}
 }
 
-func TestLayout_OneSlotHost_SmallerThanARing(t *testing.T) {
+// TestLayout_EveryHost_HasAFreeSlot: a machine with one container gets a
+// ring, not a slot it fills, and a full ring opens the next; only an empty
+// one stays a single (free) slot.
+func TestLayout_EveryHost_HasAFreeSlot(t *testing.T) {
 	r := Layout(loneInput(true), Options{})
-	h := hostByID(r)
-	if h["edge"].Rings != 0 || h["edge"].Inradius >= h["mac"].Inradius {
-		t.Errorf("edge: rings %d inradius %v; mac inradius %v", h["edge"].Rings, h["edge"].Inradius, h["mac"].Inradius)
+	for _, h := range r.Hosts {
+		if held(r, h.ID) >= len(h.Slots) {
+			t.Errorf("%s: %d containers in %d slots", h.ID, held(r, h.ID), len(h.Slots))
+		}
 	}
-	if h["box"].Inradius != DefaultOptions().Margin || h["box"].Inradius >= h["edge"].Inradius {
-		t.Errorf("empty box: inradius %v, want %v, under edge's %v", h["box"].Inradius, DefaultOptions().Margin, h["edge"].Inradius)
+	h := hostByID(r)
+	if h["edge"].Rings != 1 || h["box"].Rings != 0 || h["box"].Inradius != DefaultOptions().Margin {
+		t.Errorf("edge rings %d; empty box rings %d inradius %v", h["edge"].Rings, h["box"].Rings, h["box"].Inradius)
 	}
 }
 

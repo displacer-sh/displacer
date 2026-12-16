@@ -67,7 +67,7 @@ func buildMap(src mapInputs) (maplayout.Input, MapDecor) {
 	d := &b.d
 	machines := mapMachines(src)
 	for _, svc := range src.base.Services {
-		b.add(svc, src.base.ID, mapMain, cmp.Or(src.base.Branch, "main"), src.base.Databases)
+		b.add(svc, src.base.ID, mapMain, cmp.Or(src.base.Branch, "main"), src.base.Databases, src.base.State == controller.StateUp)
 	}
 	agents := agentsByInstance(src.in.CodingAgents)
 	main := MapWorktree{Key: mapMain, Instance: src.base.ID, Branch: cmp.Or(src.base.Branch, "main"), Hue: "wt-main", Main: true}
@@ -111,11 +111,13 @@ func buildMap(src mapInputs) (maplayout.Input, MapDecor) {
 }
 
 // add puts a service of instance inst on the map, in worktree wt, with
-// the database branch keeps on it. A missing container is left out unless
-// it is on its way somewhere (moving, starting): then it stands where it
-// is going.
-func (b *mapBuild) add(svc controller.ServiceStatus, inst, wt, branch string, dbs []controller.DatabaseStatus) {
-	if svc.Placement == "" || (svc.State == "missing" && svc.Busy == "") {
+// the database branch keeps on it. A missing container stands where it is
+// going when it is on its way somewhere (moving, starting), and where it
+// belongs, down, when its instance is up: attention counts it as down
+// there, and its card is how to start or move it again. Otherwise (the
+// instance isn't up) it is left out.
+func (b *mapBuild) add(svc controller.ServiceStatus, inst, wt, branch string, dbs []controller.DatabaseStatus, up bool) {
+	if svc.Placement == "" || (svc.State == "missing" && svc.Busy == "" && !up) {
 		return
 	}
 	id := containerID(svc.Service, wt)
@@ -143,7 +145,7 @@ func (b *mapBuild) worktree(ov controller.Status, hue string, agents []MapAgent)
 	for _, svc := range ov.Services {
 		if svc.Forked {
 			forked[svc.Service] = true
-			b.add(svc, ov.ID, wt, row.Branch, ov.Databases)
+			b.add(svc, ov.ID, wt, row.Branch, ov.Databases, ov.State == controller.StateUp)
 		}
 	}
 	for _, db := range ov.Databases {
