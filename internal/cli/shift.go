@@ -13,7 +13,7 @@ import (
 )
 
 func newShiftCmd(e *env) *cobra.Command {
-	var fresh, save bool
+	var fresh, keepAside, save bool
 	cmd := projectCmd(e, &cobra.Command{
 		Use:   "shift SERVICE NODE",
 		Short: "Move a service to another node",
@@ -22,7 +22,9 @@ default server, or a team machine's name. Its name and ports don't change.
 Placing a service where it already runs rebuilds it.
 
 Named volumes move with the service, and callers wait while the data copies.
-Use --fresh to skip the copy and use the volumes already on NODE.
+Use --fresh to skip the copy and use the volumes already on NODE. If NODE
+has data of its own in them, the move stops; --keep-aside moves anyway and
+keeps that data under a dated name.
 
 The placement is saved in .displacer/ and isn't committed. Use --save to also
 write it to .displacer.yaml.
@@ -33,9 +35,10 @@ In a worktree, shift moves forks. Use displacer fork to make one.
   displacer shift api local --save`,
 		Args: cobra.ExactArgs(2),
 	}, func(ctx context.Context, cl *daemon.Client, project string, args []string) error {
-		return placeService(ctx, cl, project, args[0], args[1], controller.PlaceOptions{Fresh: fresh}, save)
+		return placeService(ctx, cl, project, args[0], args[1], controller.PlaceOptions{Fresh: fresh, KeepAside: keepAside}, save)
 	})
 	cmd.Flags().BoolVar(&fresh, "fresh", false, "don't copy volumes; use the ones on NODE")
+	cmd.Flags().BoolVar(&keepAside, "keep-aside", false, "if NODE has data of its own in the volumes, keep it under a dated name and copy over it")
 	cmd.Flags().BoolVar(&save, "save", false, "also write the placement to .displacer.yaml")
 	return cmd
 }

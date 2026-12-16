@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"displacer.sh/displacer/internal/wire"
@@ -195,8 +196,9 @@ func (c *Controller) waitHeld(ctx context.Context, svc string) {
 
 // removeLeftovers removes a failed move's partial copies from node n. The
 // copy may have failed on the sending side while the receiving side still
-// holds the volume, so a refusal is tried again for up to leftoverWait;
-// one left behind would make the next move there refuse, taking it for
+// holds the volume, so a refusal is tried again for up to leftoverWait.
+// One that still can't go is remembered as displacer's own (leftovers),
+// so the next move there clears it rather than refusing, taking it for
 // data someone put there.
 func (c *Controller) removeLeftovers(ctx context.Context, n string, volumes []string) []string {
 	var notes []string
@@ -205,10 +207,46 @@ func (c *Controller) removeLeftovers(ctx context.Context, n string, volumes []st
 			return c.nodeFor(n).RemoveVolume(ctx, wire.VolumeParams{Project: c.id, Volume: v})
 		})
 		if err != nil {
-			notes = append(notes, fmt.Sprintf("couldn't remove volume %s from %s: %v", v, n, err))
+			notes = append(notes, fmt.Sprintf("couldn't remove volume %s from %s yet: %v; the next move there clears it", v, n, err))
+			c.mu.Lock()
+			if !slices.Contains(c.leftovers[n], v) {
+				c.leftovers[n] = append(c.leftovers[n], v)
+			}
+			c.mu.Unlock()
+		}
+	}
+	if len(notes) > 0 {
+		if err := c.saveState(); err != nil {
+			notes = append(notes, fmt.Sprintf("couldn't save state: %v", err))
 		}
 	}
 	return notes
+}
+
+// clearLeftovers removes the partial copies failed moves left on node n,
+// before a move there checks n for data of its own. They're displacer's
+// own, so they go without asking; one that can't go stops the move.
+func (c *Controller) clearLeftovers(ctx context.Context, n string) error {
+	c.mu.RLock()
+	vs := slices.Clone(c.leftovers[n])
+	c.mu.RUnlock()
+	if len(vs) == 0 {
+		return nil
+	}
+	for _, v := range vs {
+		err := c.nodeFor(n).RemoveVolume(ctx, wire.VolumeParams{Project: c.id, Volume: v})
+		if err != nil { // one already gone is no error
+			return fmt.Errorf("clear the partial copy of %s a failed move left on %s: %w", v, n, err)
+		}
+		c.event("removed the partial copy of %s a failed move left on %s", v, n)
+		c.mu.Lock()
+		c.leftovers[n] = slices.DeleteFunc(c.leftovers[n], func(x string) bool { return x == v })
+		if len(c.leftovers[n]) == 0 {
+			delete(c.leftovers, n)
+		}
+		c.mu.Unlock()
+	}
+	return c.saveState()
 }
 
 // retrying runs f until it succeeds or leftoverWait has passed, a second

@@ -30,6 +30,9 @@ type Deps struct {
 	// Home starts services placed on servers that don't answer on this
 	// machine instead, as `displacer offline` would have (home.go).
 	Home bool
+	// Former are names this machine ran as before it was renamed: a
+	// placement that names one means this machine (daemon/nodename.go).
+	Former []string
 	// TemplateMaxAge is how old a base database's snapshot may be when an
 	// overlay's copy is made from it; older ones are refreshed first.
 	TemplateMaxAge time.Duration
@@ -61,6 +64,9 @@ type Controller struct {
 	down map[string]bool
 	owed map[string]bool
 	away map[string]Away
+	// leftovers are partial copies of volumes a failed move couldn't
+	// remove, by node (see state.Leftovers).
+	leftovers map[string][]string
 	// noRemote is why remote is "", for the error of a service placed there.
 	noRemote string
 	reset    bool
@@ -68,6 +74,7 @@ type Controller struct {
 	roles    map[string]string
 	origin   map[string]origin // service -> its default placement, and where it came from
 	home     bool              // see Deps.Home
+	former   []string          // see Deps.Former
 	// templateMaxAge: see Deps.TemplateMaxAge.
 	templateMaxAge time.Duration
 	onEvent        func(Event)
@@ -187,13 +194,13 @@ func New(d Deps) *Controller {
 		d.Log = slog.Default()
 	}
 	return &Controller{proj: d.Project, ident: id, id: id.ID(), base: d.Base,
-		nodes: d.Nodes, remote: d.Remote, noRemote: d.NoRemote, reset: d.Reset, defaults: d.Defaults, roles: d.Roles, origin: map[string]origin{}, home: d.Home, templateMaxAge: d.TemplateMaxAge, dbs: map[string]string{}, onEvent: d.OnEvent, log: d.Log.With("instance", id.ID()),
+		nodes: d.Nodes, remote: d.Remote, noRemote: d.NoRemote, reset: d.Reset, defaults: d.Defaults, roles: d.Roles, origin: map[string]origin{}, home: d.Home, former: d.Former, templateMaxAge: d.TemplateMaxAge, dbs: map[string]string{}, onEvent: d.OnEvent, log: d.Log.With("instance", id.ID()),
 		placement: map[string]string{}, busy: map[string]string{}, holding: map[string]chan struct{}{}, routes: map[string]net.Listener{},
 		forks: map[string]bool{}, pinned: map[string]bool{}, built: map[string]string{},
 		hostPorts: map[string]int{}, running: map[string]bool{}, foreign: map[string]bool{},
 		down: map[string]bool{}, teamSvcs: map[string]bool{}, owed: map[string]bool{}, away: map[string]Away{},
 		applied: map[string]string{}, used: map[string]bool{}, overlays: map[*Controller]bool{}, shared: map[string]wire.SharedServer{}, own: map[string]bool{},
-		leftoverWait: 30 * time.Second, needs: map[string]Need{}, routerPort: d.RouterPort, env: append([]EnvContributor{EnvContributorFunc(databaseEnvVars)}, d.Env...)}
+		leftoverWait: 30 * time.Second, leftovers: map[string][]string{}, needs: map[string]Need{}, routerPort: d.RouterPort, env: append([]EnvContributor{EnvContributorFunc(databaseEnvVars)}, d.Env...)}
 }
 
 // ID is the instance's runtime name.

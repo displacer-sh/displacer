@@ -150,10 +150,10 @@ func Routes(mux *http.ServeMux, b Backend) {
 		writeJSON(w, st, err)
 	})
 	projectPost(mux, "place", func(ctx context.Context, id string, req struct {
-		Service, Placement string
-		Fresh, Own, Shared bool
+		Service, Placement            string
+		Fresh, Own, Shared, KeepAside bool
 	}) (any, error) {
-		return b.PlaceWith(ctx, id, req.Service, req.Placement, controller.PlaceOptions{Fresh: req.Fresh, Own: req.Own, Shared: req.Shared})
+		return b.PlaceWith(ctx, id, req.Service, req.Placement, controller.PlaceOptions{Fresh: req.Fresh, Own: req.Own, Shared: req.Shared, KeepAside: req.KeepAside})
 	})
 	projectPost(mux, "fork", func(ctx context.Context, id string, req struct{ Service, Placement string }) (any, error) {
 		return b.Fork(ctx, id, req.Service, req.Placement)

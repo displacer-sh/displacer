@@ -17,13 +17,14 @@ type settingDef struct {
 // daemon doesn't use them.
 //
 // A setting here must not be able to leave the app with no daemon to fix
-// it from. So DISPLACER_NODE and DISPLACER_CONFIG_DIR are left out: the
-// node name is this machine's identity (placements, containers and
-// volumes carry it, and the team knows the machine by it), and the config
-// directory holds the socket the app finds the daemon by, and all its
-// state. A DOCKER_HOST is tried before it is saved (WriteSettings), since
-// the daemon doesn't start without Docker.
+// it from. So DISPLACER_CONFIG_DIR is left out: it holds the socket the
+// app finds the daemon by, and all its state. A DOCKER_HOST is tried
+// before it is saved, and a node name a team machine has is refused
+// (WriteSettings). A new node name is safe: the daemon remembers the name
+// it ran as and takes over what it made under the old one at its next
+// start (nodename.go). The team knows this machine by its certificate.
 var settingDefs = []settingDef{
+	{env: "DISPLACER_NODE", label: "Node name", desc: "Empty uses the name saved when you joined a hub. A new name applies at the next start, and this computer's services start again under it.", section: "general", group: "This computer", kind: "text"},
 	{env: "DISPLACER_CONNECT_TIMEOUT", label: "Connect timeout", desc: "How long to wait for a server when starting a project.", section: "machines", group: "Connections", kind: "short"},
 	{env: "DISPLACER_STATS_EVERY", label: "Sample machines every", section: "machines", group: "Connections", kind: "short"},
 	{env: "DISPLACER_MEMORY_PRESSURE", label: "Advise moves above", section: "projects", group: "Placement", kind: "short", unit: "% memory"},

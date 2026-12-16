@@ -36,7 +36,7 @@ func (cl *Client) Place(ctx context.Context, project, svc, placement string) (co
 func (cl *Client) PlaceWith(ctx context.Context, project, svc, placement string, o controller.PlaceOptions) (controller.PlaceResult, error) {
 	var r controller.PlaceResult
 	return r, cl.do(ctx, "POST", "/v1/projects/"+url.PathEscape(project)+"/place",
-		map[string]any{"service": svc, "placement": placement, "fresh": o.Fresh, "own": o.Own, "shared": o.Shared}, &r)
+		map[string]any{"service": svc, "placement": placement, "fresh": o.Fresh, "own": o.Own, "shared": o.Shared, "keepAside": o.KeepAside}, &r)
 }
 
 // Home brings a project and its worktrees' overlays to this machine, or

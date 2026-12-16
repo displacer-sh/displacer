@@ -16,7 +16,7 @@ test("settings list each variable with where its value comes from", async ({ pag
   const seen = errors(page);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("General");
-  await expect(row(page, "DISPLACER_NODE")).toHaveCount(0); // identity, not a setting
+  await expect(row(page, "DISPLACER_NODE").locator(".src")).toHaveText("env file");
   await expect(page.getByRole("button", { name: "System" })).toBeVisible();
 
   await page.getByRole("link", { name: "Advanced" }).click();

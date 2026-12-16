@@ -33,8 +33,14 @@ func (d *Daemon) Settings() SettingsState {
 // WriteSettings sets variables in the env file; they apply at the next
 // start. A new Docker socket is tried first: the daemon doesn't start
 // without Docker, and then the app would have nothing to change it back
-// with.
+// with. A node name a team machine has is refused: this machine would
+// stand in for it.
 func (d *Daemon) WriteSettings(set map[string]string) error {
+	if name := set["DISPLACER_NODE"]; name != "" && name != d.nodeName {
+		if _, ok, _ := d.server(name); ok {
+			return fmt.Errorf("not saved: %s is a team machine's name; give this computer another", name)
+		}
+	}
 	if host, ok := set["DOCKER_HOST"]; ok {
 		if err := tryDocker(host); err != nil {
 			return fmt.Errorf("not saved: Docker doesn't answer at %s, and the daemon can't start without it: %w", cmp.Or(host, "any of the usual sockets"), err)

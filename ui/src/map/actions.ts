@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { post, get } from "../api/client";
+import { ApiError, post, get } from "../api/client";
 import type { HomeResult, PlaceResult, SyncResult } from "../api/gen/controller";
 import { homed, placed, synced } from "./format";
 
@@ -14,15 +14,31 @@ export interface Done {
   ok: boolean;
   text: string;
   notes?: string[];
+  /** taken: a move refused because its target has data of its own (place's keepAside moves anyway). */
+  taken?: boolean;
 }
 
 const proj = (inst: string) => `/v1/projects/${encodeURIComponent(inst)}`;
-const failed = (e: unknown): Done => ({ ok: false, text: e instanceof Error ? e.message : String(e) });
+const failed = (e: unknown): Done => ({
+  ok: false,
+  text: e instanceof Error ? e.message : String(e),
+  taken: e instanceof ApiError && e.code === "taken",
+});
 
-/** place runs service on machine: a move, or a restart where it is. */
-export async function place(inst: string, service: string, machine: string, verb = "moved"): Promise<Done> {
+/**
+ * place runs service on machine: a move, or a restart where it is. With
+ * keepAside, a target with data of its own keeps it under a dated name and
+ * the move goes ahead (without it, the move is refused as `taken`).
+ */
+export async function place(
+  inst: string,
+  service: string,
+  machine: string,
+  verb = "moved",
+  keepAside = false,
+): Promise<Done> {
   try {
-    const r = await post<PlaceResult>(proj(inst) + "/place", { service, placement: machine });
+    const r = await post<PlaceResult>(proj(inst) + "/place", { service, placement: machine, keepAside });
     return { ok: true, text: placed(r, verb), notes: r.notes };
   } catch (e) {
     return failed(e);

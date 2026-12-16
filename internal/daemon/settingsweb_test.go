@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"displacer.sh/displacer/internal/daemon"
@@ -60,20 +61,37 @@ func TestSettings_Get_SourcesDefaultsAndPending(t *testing.T) {
 	}
 }
 
-// TestSettings_Put_IdentityAndHome_Refused: the node name and the config
-// directory would leave the daemon a stranger to its own containers, or
-// out of the app's reach, so Settings neither shows nor writes them.
-func TestSettings_Put_IdentityAndHome_Refused(t *testing.T) {
-	ts := demoServer(t, demo.Default)
-	for _, env := range []string{"DISPLACER_NODE", "DISPLACER_CONFIG_DIR"} {
-		var res daemon.SettingsResult
-		putJSON(t, ts.URL+"/app/v1/settings", daemon.SettingsRequest{Set: map[string]string{env: "elsewhere"}}, &res)
-		if len(res.Saved) != 0 || len(res.Errors) != 1 || res.Errors[0].Var != env {
-			t.Errorf("%s: saved %v, errors %v; want refused", env, res.Saved, res.Errors)
-		}
-		if settingOf(res.Settings, env).Env != "" {
-			t.Errorf("%s is shown", env)
-		}
+// TestSettings_Put_NodeNameSaved_HomeRefused: a new node name is saved for
+// the next start, which takes over what this machine made under the old
+// one; the config directory would leave the daemon out of the app's reach,
+// so Settings neither shows nor writes it.
+func TestSettings_Put_NodeNameSaved_HomeRefused(t *testing.T) {
+	tests := []struct {
+		env       string
+		wantSaved bool
+	}{
+		{"DISPLACER_NODE", true},
+		{"DISPLACER_CONFIG_DIR", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.env, func(t *testing.T) {
+			ts := demoServer(t, demo.Default)
+			var res daemon.SettingsResult
+			putJSON(t, ts.URL+"/app/v1/settings", daemon.SettingsRequest{Set: map[string]string{tt.env: "elsewhere"}}, &res)
+			if tt.wantSaved {
+				v := settingOf(res.Settings, tt.env)
+				if len(res.Errors) != 0 || !slices.Equal(res.Saved, []string{tt.env}) || v.File != "elsewhere" || !v.Pending {
+					t.Errorf("saved %v, errors %v, setting %+v; want saved, waiting for a restart", res.Saved, res.Errors, v)
+				}
+				return
+			}
+			if len(res.Saved) != 0 || len(res.Errors) != 1 || res.Errors[0].Var != tt.env {
+				t.Errorf("saved %v, errors %v; want refused", res.Saved, res.Errors)
+			}
+			if settingOf(res.Settings, tt.env).Env != "" {
+				t.Errorf("%s is shown", tt.env)
+			}
+		})
 	}
 }
 

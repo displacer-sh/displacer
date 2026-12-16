@@ -121,6 +121,13 @@ export interface MoveOpts {
   dry?: boolean;
   dryMs?: number;
   external?: boolean;
+  /** keepAside: the target's own data in the volumes is kept under a dated name and the move goes ahead. */
+  keepAside?: boolean;
+}
+
+/** machineName is how the map names machine h: "This Mac", or its name. */
+function machineName(S: Scene, h: string): string {
+  return S.H[h]?.name || h;
 }
 
 /**
@@ -165,7 +172,7 @@ export function startMove(
   render(S);
   if (o.dry) setTimeout(() => S.move === mv && (mv.ok = true), o.dryMs ?? 3000);
   else if (!o.external)
-    void placeOn(c.instance, c.service, to).then((r) => {
+    void placeOn(c.instance, c.service, to, "moved", !!o.keepAside).then((r) => {
       if (S.move !== mv) return;
       if (r.ok) {
         if (mv.ok === null) mv.ok = true;
@@ -173,7 +180,12 @@ export function startMove(
       } else {
         mv.ok = false;
         mv.why = r.text;
-        toast("bad", r.text);
+        // the target has data of its own: offer to move anyway, keeping it aside
+        const again = {
+          label: `Move anyway, keep ${machineName(S, to)}'s copy`,
+          run: () => startMove(S, id, to, undefined, null, { keepAside: true }),
+        };
+        toast("bad", r.text, [], r.taken ? again : undefined);
       }
     });
   return true;

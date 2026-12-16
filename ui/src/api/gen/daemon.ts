@@ -86,6 +86,16 @@ export interface AgentInfo {
 }
 
 //////////
+// source: api.go
+
+/**
+ * ErrCodeTaken is an error's "code" when a move was refused because the
+ * target has data of its own in the service's volumes (409): sent again
+ * with keepAside, it moves anyway and keeps that data under a dated name.
+ */
+export const ErrCodeTaken = "taken";
+
+//////////
 // source: approutes.go
 
 /**
@@ -682,6 +692,10 @@ export interface PendingView {
   PendingMachine: any /* device.PendingMachine */;
   why?: string;
 }
+
+//////////
+// source: nodename.go
+
 
 //////////
 // source: prefs.go

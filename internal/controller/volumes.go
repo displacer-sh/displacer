@@ -184,7 +184,7 @@ func decideVolumes(svc, from, to string, src, dst wire.VolumesInfo, notes []stri
 	}
 	if len(taken) > 0 {
 		return nil, notes, &takenError{volumes: taken, msg: fmt.Sprintf("%s already has data in %s (from before volumes moved, or put there by hand), and moving %s would overwrite it; "+
-			"`shift --fresh` uses %s's copy as it is, or remove the volume there to move %s's", to, strings.Join(taken, ", "), svc, to, from)}
+			"`shift --keep-aside` moves %s's and keeps %s's under a dated name, or `shift --fresh` uses %s's as it is", to, strings.Join(taken, ", "), svc, from, to, to)}
 	}
 	if len(m.volumes) == 0 {
 		return nil, notes, nil

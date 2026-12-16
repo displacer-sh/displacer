@@ -99,6 +99,11 @@ func (c *Controller) place(ctx context.Context, svc, to string, opts PlaceOption
 				"%s: not moving to %s: %v", svc, to, err)
 			return res, err
 		}
+		if err := c.clearLeftovers(ctx, to); err != nil {
+			c.say(Event{Kind: KindMove, Service: svc, From: from, To: to, Outcome: OutcomeFailed, Error: err.Error()},
+				"%s: not moving to %s: %v", svc, to, err)
+			return res, err
+		}
 		m, notes, err := c.planVolumes(ctx, svc, from, to, opts.Fresh)
 		if te := (*takenError)(nil); opts.KeepAside && errors.As(err, &te) {
 			var more []string

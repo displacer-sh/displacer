@@ -14,17 +14,32 @@ export interface Toast {
   kind: ToastKind;
   text: string;
   notes: string[];
+  action?: ToastAction;
+}
+
+/** ToastAction is a way out a failure offers: a button that runs it and closes the toast. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 class Toasts {
   list = $state<Toast[]>([]);
   private next = 0;
 
-  /** show puts up a toast for 6 seconds, or 12 for a failure. */
-  show(kind: ToastKind, text: string, notes: string[] = []): void {
+  /** show puts up a toast for 6 seconds, 12 for a failure, or 30 for one with an action. */
+  show(kind: ToastKind, text: string, notes: string[] = [], action?: ToastAction): void {
     const id = ++this.next;
-    this.list.push({ id, kind, text, notes });
-    setTimeout(() => (this.list = this.list.filter((t) => t.id !== id)), kind === "bad" ? 12_000 : 6_000);
+    this.list.push({ id, kind, text, notes, action });
+    setTimeout(() => this.close(id), action ? 30_000 : kind === "bad" ? 12_000 : 6_000);
+  }
+  /** act runs a toast's action and closes it. */
+  act(t: Toast): void {
+    this.close(t.id);
+    t.action?.run();
+  }
+  private close(id: number): void {
+    this.list = this.list.filter((t) => t.id !== id);
   }
 }
 
@@ -32,4 +47,5 @@ class Toasts {
 export const toasts = new Toasts();
 
 /** toast puts up a toast. */
-export const toast = (kind: ToastKind, text: string, notes?: string[]) => toasts.show(kind, text, notes);
+export const toast = (kind: ToastKind, text: string, notes?: string[], action?: ToastAction) =>
+  toasts.show(kind, text, notes, action);

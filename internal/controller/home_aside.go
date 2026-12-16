@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -43,6 +44,14 @@ type takenError struct {
 }
 
 func (e *takenError) Error() string { return e.msg }
+
+// IsTaken says err is a move refused because the target has data of its
+// own in the service's volumes: PlaceOptions.KeepAside moves anyway,
+// keeping that data under a dated name.
+func IsTaken(err error) bool {
+	var te *takenError
+	return errors.As(err, &te)
+}
 
 // keepTaken keeps the target's own data in volumes under dated names, so
 // a move can copy over them. Callers hold placeMu.

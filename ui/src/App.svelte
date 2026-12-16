@@ -169,6 +169,7 @@
       {#if t.notes.length}<ul>
           {#each t.notes as n (n)}<li>{n}</li>{/each}
         </ul>{/if}
+      {#if t.action}<button type="button" class="toast-act" onclick={() => toasts.act(t)}>{t.action.label}</button>{/if}
     </div>
   {/each}
 </div>

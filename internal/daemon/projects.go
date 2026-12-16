@@ -144,7 +144,7 @@ func (d *Daemon) newController(p *project, ident instance.Identity, proj *compos
 		d.mu.Unlock()
 	}
 	ctl := controller.New(controller.Deps{Project: proj, Identity: ident, Base: base, Nodes: nodes{d},
-		Remote: remote, NoRemote: noRemote, Reset: o.reset, Defaults: defs, Roles: d.resolveRoles(roles), Home: o.home,
+		Remote: remote, NoRemote: noRemote, Reset: o.reset, Defaults: defs, Roles: d.resolveRoles(roles), Home: o.home, Former: d.former,
 		TemplateMaxAge: d.cfg.Daemon.DBTemplateMaxAge, OnEvent: d.publish, Log: d.log, RouterPort: d.routerPort()})
 	d.mu.Lock()
 	p.ctl = ctl

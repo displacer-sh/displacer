@@ -229,6 +229,9 @@ svg.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
   box-shadow: var(--pop-shadow); }
 .toast.bad { color: var(--bad); }
 .toast ul { margin: 4px 0 0 16px; color: var(--text-secondary); }
+.toast-act { display: block; margin-top: 8px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--pop-edge); background: transparent;
+  color: var(--text); font: inherit; cursor: pointer; }
+.toast-act:hover { background: var(--hover); }
 .ag .agmark { display: contents; }
 .ag .agmark svg { width: 13px; height: 13px; }
 

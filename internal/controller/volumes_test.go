@@ -127,7 +127,11 @@ func (n *recNode) SendVolume(ctx context.Context, t wire.VolumeTransfer, _ node.
 	return wire.VolumeCopied{Bytes: 1000}, nil
 }
 func (n *recNode) RemoveVolume(_ context.Context, p wire.VolumeParams) error {
-	return n.do("rmvol " + p.Volume)
+	if err := n.do("rmvol " + p.Volume); err != nil {
+		return err
+	}
+	delete(n.volumes, p.Volume)
+	return nil
 }
 func (n *recNode) Status(context.Context, string) ([]wire.ContainerState, error) {
 	return nil, n.do("status")
@@ -285,6 +289,35 @@ func TestPlace_VolumeMoveCopyFails_GoesBackWithSourceData(t *testing.T) {
 	}
 }
 
+// TestPlace_LeftoverStuck_NextMoveClearsItNotRefuses is a partial copy
+// the undo couldn't remove at all: it's remembered as displacer's own, so
+// moving there again removes it and goes ahead instead of taking it for
+// someone's data.
+func TestPlace_LeftoverStuck_NextMoveClearsItNotRefuses(t *testing.T) {
+	t.Parallel()
+	c, log, nodes := moveSetup(t)
+	nodes["laptop"].failOn, nodes["laptop"].failFor = "send", 1
+	nodes["box"].failOn = "rmvol" // held for longer than the undo waits
+	if _, err := c.Place(context.Background(), "db", "box"); err == nil {
+		t.Fatal("want the first move to fail")
+	}
+	if got := c.leftovers["box"]; len(got) != 1 || got[0] != "dx_demo_dbdata" {
+		t.Fatalf("leftovers = %v, want box's partial dx_demo_dbdata", c.leftovers)
+	}
+	// the partial copy is still on box, as the guard would see it
+	nodes["box"].failOn = ""
+	nodes["box"].volumes = map[string]wire.VolumeState{"dx_demo_dbdata": {Exists: true, Size: 2000}}
+	log.mu.Lock()
+	log.calls = nil
+	log.mu.Unlock()
+	if _, err := c.Place(context.Background(), "db", "box"); err != nil {
+		t.Fatalf("second move: %v", err)
+	}
+	if c.placementOf("db") != "box" || len(c.leftovers) != 0 {
+		t.Errorf("db on %s, leftovers %v", c.placementOf("db"), c.leftovers)
+	}
+}
+
 // TestPlace_VolumeMoveCopyFails_LeftoverRemovedOnceFreed is the copy
 // failing while the target still holds its partial volume: the undo tries
 // again until the volume is free, rather than leaving it to block the next
@@ -308,11 +341,19 @@ func TestPlace_VolumeMoveTargetHasData_RefusesBeforeStopping(t *testing.T) {
 	c, log, nodes := moveSetup(t)
 	nodes["box"].volumes["dx_demo_dbdata"] = wire.VolumeState{Exists: true}
 	_, err := c.Place(context.Background(), "db", "box")
-	if err == nil || !strings.Contains(err.Error(), "--fresh") {
-		t.Fatalf("err = %v", err)
+	if err == nil || !strings.Contains(err.Error(), "--keep-aside") || !IsTaken(err) {
+		t.Fatalf("err = %v, taken %v", err, IsTaken(err))
 	}
 	if len(log.calls) != 0 || c.placementOf("db") != "laptop" {
 		t.Errorf("calls %q, placement %s", log.calls, c.placementOf("db"))
+	}
+	// KeepAside, the way out the app and `shift --keep-aside` offer: box's
+	// data is kept under a dated name and the move goes ahead
+	if _, err := c.PlaceWith(context.Background(), "db", "box", PlaceOptions{KeepAside: true}); err != nil {
+		t.Fatalf("keep aside: %v", err)
+	}
+	if c.placementOf("db") != "box" || !strings.Contains(strings.Join(log.calls, "\n"), "box:rename dx_demo_dbdata") {
+		t.Errorf("placement %s, calls:\n%s", c.placementOf("db"), strings.Join(log.calls, "\n"))
 	}
 }
 

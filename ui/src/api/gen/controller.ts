@@ -140,6 +140,11 @@ export interface Deps {
    */
   Home: boolean;
   /**
+   * Former are names this machine ran as before it was renamed: a
+   * placement that names one means this machine (daemon/nodename.go).
+   */
+  Former: string[];
+  /**
    * TemplateMaxAge is how old a base database's snapshot may be when an
    * overlay's copy is made from it; older ones are refreshed first.
    */

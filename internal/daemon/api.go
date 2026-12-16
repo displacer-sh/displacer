@@ -144,17 +144,28 @@ func (d *Daemon) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ErrCodeTaken is an error's "code" when a move was refused because the
+// target has data of its own in the service's volumes (409): sent again
+// with keepAside, it moves anyway and keeps that data under a dated name.
+const ErrCodeTaken = "taken"
+
 // writeJSON answers with v as JSON, or with err as {"error": ...}: 404 for
-// ErrNotFound and 400 for anything else.
+// ErrNotFound, 409 with "code" ErrCodeTaken for a move refused over the
+// target's own data, and 400 for anything else.
 func writeJSON(w http.ResponseWriter, v any, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
-		code := http.StatusBadRequest
-		if errors.Is(err, ErrNotFound) {
+		code, body := http.StatusBadRequest, map[string]string{"error": err.Error()}
+		switch {
+		case errors.Is(err, ErrNotFound):
 			code = http.StatusNotFound
+		case controller.IsTaken(err):
+			// the target has data of its own: a client can offer to move
+			// anyway with keepAside
+			code, body["code"] = http.StatusConflict, ErrCodeTaken
 		}
 		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		_ = json.NewEncoder(w).Encode(body)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(v)

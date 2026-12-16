@@ -9,10 +9,14 @@
 
 /** ApiError is the daemon's refusal, or a failure to reach it. */
 export class ApiError extends Error {
-  /** @param status - The HTTP status, or 0 when the daemon couldn't be reached. */
+  /**
+   * @param status - The HTTP status, or 0 when the daemon couldn't be reached.
+   * @param code - The daemon's name for the refusal, when it gives one ("taken": a move's target has data of its own).
+   */
   constructor(
     readonly status: number,
     message: string,
+    readonly code = "",
   ) {
     super(message);
     this.name = "ApiError";
@@ -38,8 +42,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(res.status, `${method} ${path}: not JSON (${res.status})`);
   }
   if (!res.ok) {
-    const msg = (data as { error?: string } | undefined)?.error ?? `${method} ${path}: ${res.status}`;
-    throw new ApiError(res.status, msg);
+    const d = data as { error?: string; code?: string } | undefined;
+    throw new ApiError(res.status, d?.error ?? `${method} ${path}: ${res.status}`, d?.code ?? "");
   }
   return data as T;
 }

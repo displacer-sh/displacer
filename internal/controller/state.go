@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/statefile"
@@ -22,12 +23,15 @@ type state struct {
 	Own       []string          `json:"own,omitempty"`       // base only: team-shared services run as this person's own
 	OwnBase   bool              `json:"ownBase,omitempty"`   // base only: this person's own base, not the team's
 	Needs     map[string]Need   `json:"needs,omitempty"`     // services someone is working on, and how to undo
+	// Leftovers are partial copies a failed move couldn't remove, by node:
+	// displacer's own, so the next move there clears them, not refuses.
+	Leftovers map[string][]string `json:"leftovers,omitempty"`
 }
 
 // loadState sets placements from the defaults (defaults.go), then from
-// the saved state unless reset. A saved placement on a node that no longer
-// exists (removed from the team, or this machine under another name) gives way to the
-// default, with an event.
+// the saved state unless reset. A placement on a name this machine ran as
+// before it was renamed is this machine's. One on a node that no longer
+// exists (removed from the team) gives way to the default, with an event.
 func (c *Controller) loadState() error {
 	if err := c.startingPlacements(); err != nil {
 		return err
@@ -73,12 +77,18 @@ func (c *Controller) loadState() error {
 	c.ownBase = st.OwnBase && !c.IsOverlay()
 	for svc, n := range st.Needs {
 		if _, ok := c.proj.Services[svc]; ok {
+			n.Was = c.renamed(n.Was)
 			c.needs[svc] = n
 		}
 	}
 	for _, n := range st.Owed {
-		if c.nodes.Known(n) {
+		if c.nodes.Known(n) && c.renamed(n) == n {
 			c.owed[n] = true
+		}
+	}
+	for n, vs := range st.Leftovers {
+		if c.nodes.Known(n) && len(vs) > 0 {
+			c.leftovers[n] = vs
 		}
 	}
 	if c.IsOverlay() {
@@ -111,6 +121,9 @@ func (c *Controller) saveState() error {
 	}
 	if len(c.needs) > 0 {
 		st.Needs = c.needs
+	}
+	if len(c.leftovers) > 0 {
+		st.Leftovers = c.leftovers
 	}
 	if c.IsOverlay() {
 		st.Forks = sortedKeys(c.forks)
@@ -155,9 +168,18 @@ func (c *Controller) resolve(pl string) (string, error) {
 		return c.remote, nil
 	}
 	if n := c.roleMap()[pl]; n != "" {
-		return n, nil
+		return c.renamed(n), nil
 	}
-	return pl, nil
+	return c.renamed(pl), nil
+}
+
+// renamed is n, or this machine's name when n is one this machine ran as
+// before it was renamed (Deps.Former).
+func (c *Controller) renamed(n string) string {
+	if slices.Contains(c.former, n) {
+		return c.localName()
+	}
+	return n
 }
 
 func (c *Controller) localName() string { return c.nodes.Local().Name() }

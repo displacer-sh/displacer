@@ -30,6 +30,7 @@ type Daemon struct {
 	pairs    pairing.Store
 	log      *slog.Logger
 	nodeName string
+	former   []string  // names this machine ran as before (nodename.go); set before any project starts
 	envFile  string    // the env file Settings writes (SetEnvFile)
 	started  time.Time // when New made it
 	rt       *node.Runtime
@@ -113,6 +114,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 	d.dev.Start()
 	d.linkAll()
 	d.goTracked(func() { d.relinkLoop(ctx) })
+	d.takeOverRename(ctx)
 	srv, err := d.serve()
 	if err != nil {
 		return err

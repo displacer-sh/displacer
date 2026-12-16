@@ -13,8 +13,10 @@ func TestLoadState_SavedPlacements_UnknownNodesFallBack(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name       string
-		saved      string // state.json
+		saved      string   // state.json
+		former     []string // names this machine ran as before
 		want       map[string]string
+		wantWas    string // the need on api: where it ran before
 		wantEvents int
 	}{
 		{
@@ -27,6 +29,13 @@ func TestLoadState_SavedPlacements_UnknownNodesFallBack(t *testing.T) {
 			saved:      `{"placement":{"api":"old-laptop","db":"box"}}`,
 			want:       map[string]string{"api": "laptop", "db": "devbox"},
 			wantEvents: 2,
+		},
+		{
+			name:    "this machine under a former name is this machine",
+			saved:   `{"placement":{"api":"old-laptop","db":"older"},"needs":{"api":{"intent":"edit","was":"old-laptop"}}}`,
+			former:  []string{"old-laptop", "older"},
+			want:    map[string]string{"api": "laptop", "db": "laptop"},
+			wantWas: "laptop",
 		},
 		{
 			name:  "aliases resolve",
@@ -51,7 +60,7 @@ func TestLoadState_SavedPlacements_UnknownNodesFallBack(t *testing.T) {
 			p := testProject("api", "db")
 			p.Dir = dir
 			p.Services["db"].Placement = compose.PlacementRemote
-			c := New(Deps{Project: p, Nodes: fakeNodes{local: "laptop", paired: []string{"devbox"}}, Remote: "devbox"})
+			c := New(Deps{Project: p, Nodes: fakeNodes{local: "laptop", paired: []string{"devbox"}}, Remote: "devbox", Former: tt.former})
 			if err := c.loadState(); err != nil {
 				t.Fatal(err)
 			}
@@ -59,6 +68,9 @@ func TestLoadState_SavedPlacements_UnknownNodesFallBack(t *testing.T) {
 				if got := c.placementOf(svc); got != want {
 					t.Errorf("%s on %q, want %q", svc, got, want)
 				}
+			}
+			if got := c.needs["api"].Was; got != tt.wantWas {
+				t.Errorf("api's need was on %q, want %q", got, tt.wantWas)
 			}
 			var n int
 			for _, e := range c.events {
