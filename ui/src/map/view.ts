@@ -42,12 +42,33 @@ export function applyView(S: Scene): void {
     t.style.setProperty("--lt", Math.max(1, Math.min(0.88 / v.s, fit)).toFixed(4));
   }
   for (const l of S.bands) fitChip(S, l);
+  fitGround(S);
+}
+
+/**
+ * fitGround lays the ground's dots over what the canvas shows, a screen's
+ * width and height more on every side so a pan doesn't outrun it, with the
+ * territories cut out. The dots come from a pattern anchored at the map's
+ * origin, so they hold still as the rect moves. Chrome stops drawing a
+ * pattern over a rect far bigger than the screen, so the rect follows the
+ * view instead of reaching past every view.
+ */
+export function fitGround(S: Scene): void {
+  const v = S.view;
+  const c = S.els.canvas;
+  if (!c) return;
+  const w = c.clientWidth / v.s;
+  const h = c.clientHeight / v.s;
+  const x0 = -v.tx / v.s - w;
+  const y0 = -v.ty / v.s - h;
+  const r = (n: number) => n.toFixed(0);
+  S.els.grid.setAttribute("d", `M${r(x0)} ${r(y0)}h${r(3 * w)}v${r(3 * h)}h${r(-3 * w)}Z` + S.terr);
 }
 
 /** zoomAt zooms to scale s2, keeping the screen point under it still. */
 export function zoomAt(S: Scene, s2: number, [cx, cy]: XY): void {
   const v = S.view;
-  s2 = Math.min(SMAX, Math.max(SMIN, s2));
+  s2 = Math.min(SMAX, Math.max(minZoom(S), s2));
   const wx = (cx - v.tx) / v.s;
   const wy = (cy - v.ty) / v.s;
   v.s = s2;
@@ -91,7 +112,33 @@ export function stopAnim(): void {
  * past FITMAX, so a tile stays a tile.
  */
 export function fitView(S: Scene, now = false): void {
-  if (!S.D) return;
+  const f = fitOf(S);
+  if (!f) return;
+  const { x0, x1, y0, y1, cw } = f;
+  const s2 = Math.min(FITMAX, f.s);
+  const to = { s: s2, tx: (cw - (x1 - x0) * s2) / 2 - x0 * s2, ty: (S.CH - (y1 - y0) * s2) / 2 - y0 * s2 };
+  if (now) {
+    Object.assign(S.view, to);
+    applyView(S);
+  } else animateTo(S, to);
+}
+
+/** OUT is the most the Map zooms out to, unless it needs less to show every machine. */
+const OUT = 0.6;
+
+/**
+ * minZoom is how far the Map zooms out: OUT, or a little past the zoom that
+ * fits every machine when that's less. Past it there's nothing more to see,
+ * only more ground.
+ */
+export function minZoom(S: Scene): number {
+  const f = fitOf(S);
+  return f ? Math.max(SMIN, Math.min(OUT, f.s * 0.8)) : OUT;
+}
+
+/** fitOf is the extent fitView fits (the hosts, the hub, a ghost, the bands), the canvas width it has and the zoom that fits it. */
+function fitOf(S: Scene): { x0: number; x1: number; y0: number; y1: number; cw: number; s: number } | null {
+  if (!S.D) return null;
   const xs: number[] = [];
   const ys: number[] = [];
   for (const h of Object.values(S.H))
@@ -113,7 +160,7 @@ export function fitView(S: Scene, now = false): void {
       xs.push(x);
       ys.push(y);
     }
-  if (!xs.length) return;
+  if (!xs.length) return null;
   const x0 = Math.min(...xs);
   const x1 = Math.max(...xs);
   const y0 = Math.min(...ys) - 34;
@@ -123,18 +170,14 @@ export function fitView(S: Scene, now = false): void {
     (c) => !c.hidden && c.offsetParent,
   );
   const cw = S.CW - (cardOpen && S.CW > 900 ? 264 : 0);
-  const s2 = Math.min(FITMAX, Math.max(SMIN, Math.min((cw - 2 * pad) / (x1 - x0), (S.CH - 2 * pad) / (y1 - y0))));
-  const to = { s: s2, tx: (cw - (x1 - x0) * s2) / 2 - x0 * s2, ty: (S.CH - (y1 - y0) * s2) / 2 - y0 * s2 };
-  if (now) {
-    Object.assign(S.view, to);
-    applyView(S);
-  } else animateTo(S, to);
+  const s = Math.max(SMIN, Math.min((cw - 2 * pad) / (x1 - x0), (S.CH - 2 * pad) / (y1 - y0)));
+  return { x0, x1, y0, y1, cw, s };
 }
 
 /** zoomBy zooms by factor f about the canvas's centre. */
 export function zoomBy(S: Scene, f: number): void {
   const v = S.view;
-  const s2 = Math.min(SMAX, Math.max(SMIN, v.s * f));
+  const s2 = Math.min(SMAX, Math.max(minZoom(S), v.s * f));
   const cx = S.CW / 2;
   const cy = S.CH / 2;
   animateTo(S, { s: s2, tx: cx - ((cx - v.tx) / v.s) * s2, ty: cy - ((cy - v.ty) / v.s) * s2 }, 180);

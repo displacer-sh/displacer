@@ -40,7 +40,7 @@ func (s *Store) AppendRecord(ctx context.Context, team string, seq uint64, hash,
 		return fmt.Errorf("%w: nil record", ErrInvalid)
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		headSeq, headHash, ok, err := head(ctx, tx, team)
+		headSeq, headHash, ok, err := s.head(ctx, tx, team)
 		if err != nil {
 			return err
 		}
@@ -57,8 +57,12 @@ func (s *Store) AppendRecord(ctx context.Context, team string, seq uint64, hash,
 			prevHash = []byte{}
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO records (team, seq, hash, prev_hash, raw) VALUES (?, ?, ?, ?, ?)`,
+			s.Rebind(`INSERT INTO records (team, seq, hash, prev_hash, raw) VALUES (?, ?, ?, ?, ?)`),
 			team, int64(seq), hash, prevHash, raw); err != nil {
+			if IsUniqueViolation(err) {
+				// Another appender took seq between our read and write.
+				return fmt.Errorf("%w: seq %d was taken", ErrConflict, seq)
+			}
 			return fmt.Errorf("insert record: %w", err)
 		}
 		return nil
@@ -72,9 +76,9 @@ func (s *Store) Records(ctx context.Context, team string, afterSeq uint64, limit
 		return nil, nil
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT seq, hash, prev_hash, raw FROM records
-		 WHERE team = ? AND seq > ? ORDER BY seq LIMIT ?`,
-		team, int64(afterSeq), sqlLimit(limit))
+		s.Rebind(`SELECT seq, hash, prev_hash, raw FROM records
+		 WHERE team = ? AND seq > ? ORDER BY seq LIMIT ?`),
+		team, int64(afterSeq), s.limit(limit))
 	if err != nil {
 		return nil, fmt.Errorf("query records: %w", err)
 	}
@@ -98,7 +102,21 @@ func (s *Store) Records(ctx context.Context, team string, afterSeq uint64, limit
 // Head returns the seq and hash of team's last record; ok is false when
 // the team has none.
 func (s *Store) Head(ctx context.Context, team string) (seq uint64, hash []byte, ok bool, err error) {
-	return head(ctx, s.db, team)
+	return s.head(ctx, s.db, team)
+}
+
+// DeleteTeam removes everything the store holds for team except its
+// audit entries: its records, envelopes, invites and enrollments, in one
+// transaction. The audit stays, as the record of who deleted it.
+func (s *Store) DeleteTeam(ctx context.Context, team string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		for _, table := range []string{"records", "envelopes", "invites", "enrollments"} {
+			if _, err := tx.ExecContext(ctx, s.Rebind(`DELETE FROM `+table+` WHERE team = ?`), team); err != nil {
+				return fmt.Errorf("delete %s: %w", table, err)
+			}
+		}
+		return nil
+	})
 }
 
 // Teams lists the teams that have at least one record, sorted.
@@ -129,11 +147,11 @@ type querier interface {
 
 // head is [Store.Head] through q, so AppendRecord can read the head in
 // its own transaction.
-func head(ctx context.Context, q querier, team string) (uint64, []byte, bool, error) {
+func (s *Store) head(ctx context.Context, q querier, team string) (uint64, []byte, bool, error) {
 	var seq int64
 	var hash []byte
 	err := q.QueryRowContext(ctx,
-		`SELECT seq, hash FROM records WHERE team = ? ORDER BY seq DESC LIMIT 1`, team).
+		s.Rebind(`SELECT seq, hash FROM records WHERE team = ? ORDER BY seq DESC LIMIT 1`), team).
 		Scan(&seq, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil, false, nil

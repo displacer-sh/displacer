@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"displacer.sh/displacer/internal/sealed"
+	"displacer.sh/displacer/internal/trust"
 )
 
 func TestRemoveMachine_SealedToIt_ResealedWithoutIt(t *testing.T) {
@@ -58,6 +59,50 @@ func TestRemoveMachine_SealedToIt_ResealedWithoutIt(t *testing.T) {
 	}
 	if vals, err := d.EnvValues(t.Context(), "dev"); err != nil || vals["API_KEY"] != "s3cret" {
 		t.Errorf("values after the re-seal: %v", err)
+	}
+}
+
+func TestAddAdminKey_EnvSetBefore_ResealedToTheKey(t *testing.T) {
+	t.Parallel()
+	d := soloDevice(t, newPushes())
+	before, err := d.SetEnv(t.Context(), EnvChange{Name: "dev", Set: map[string]string{"API_KEY": "s3cret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser, err := trust.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, _ := d.State()
+	owner := st.People()[0].ID
+
+	if err := d.AddAdminKey(t.Context(), owner, browser.Public()); err != nil {
+		t.Fatal(err)
+	}
+
+	st, _ = d.State()
+	after, _ := st.Env("dev")
+	if after.Version != before.Version+1 || !slices.Contains(after.Recipients, browser.ID()) {
+		t.Fatalf("dev after admin.add: version %d -> %d, recipients %v", before.Version, after.Version, after.Recipients)
+	}
+	l, _ := d.teamLog()
+	ce, err := d.envelope(t.Context(), l, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env sealed.Envelope
+	if err := json.Unmarshal(ce.Envelope, &env); err != nil {
+		t.Fatal(err)
+	}
+	if vals, err := sealed.Open(env, browser.BoxPrivate()); err != nil || vals["API_KEY"] != "s3cret" {
+		t.Errorf("the new key opens the envelope: %v, %v", vals, err)
+	}
+
+	if err := d.AddAdminKey(t.Context(), owner, browser.Public()); err == nil {
+		st, _ = d.State()
+		if again, _ := st.Env("dev"); again.Version != after.Version {
+			t.Errorf("re-sealed an environment already sealed to the key: version %d -> %d", after.Version, again.Version)
+		}
 	}
 }
 

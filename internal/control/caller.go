@@ -31,6 +31,9 @@ type Who struct {
 	device  *trust.Device
 	person  trust.Person
 	machine *trust.Machine
+	// web is set by PersonWho: person acts through something other than
+	// a device, and device is nil.
+	web bool
 }
 
 // identify finds fp among st's current devices (whose person is current)
@@ -64,7 +67,7 @@ func (c Who) Admin() bool {
 // machine's name, or the start of an unknown certificate's fingerprint.
 func (c Who) Actor() string {
 	switch {
-	case c.device != nil:
+	case c.device != nil, c.web:
 		return c.person.Identity
 	case c.machine != nil:
 		return "machine:" + c.machine.Name

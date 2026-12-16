@@ -94,6 +94,8 @@ func (c Config) validate() []error {
 	c.validateAgentEngine(&p)
 	c.validateUpdateAndHub(&p)
 	c.validateControlAndNames(&p)
+	c.validateBilling(&p)
+	c.validateWeb(&p)
 	return p
 }
 

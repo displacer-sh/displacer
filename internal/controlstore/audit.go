@@ -41,13 +41,13 @@ func (s *Store) Audit(ctx context.Context, e Entry) (int64, error) {
 	if e.Time.IsZero() {
 		e.Time = time.Now()
 	}
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO audit (team, time, actor, action, detail) VALUES (?, ?, ?, ?, ?)`,
-		e.Team, nanos(e.Time), e.Actor, e.Action, detail)
-	if err != nil {
+	var id int64
+	if err := s.db.QueryRowContext(ctx,
+		s.Rebind(`INSERT INTO audit (team, time, actor, action, detail) VALUES (?, ?, ?, ?, ?) RETURNING id`),
+		e.Team, nanos(e.Time), e.Actor, e.Action, detail).Scan(&id); err != nil {
 		return 0, fmt.Errorf("insert audit entry: %w", err)
 	}
-	return res.LastInsertId()
+	return id, nil
 }
 
 // AuditSince returns team's entries at or after since, oldest first, with
@@ -55,9 +55,9 @@ func (s *Store) Audit(ctx context.Context, e Entry) (int64, error) {
 // all of them if limit <= 0.
 func (s *Store) AuditSince(ctx context.Context, team string, since time.Time, limit int) ([]Entry, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, time, actor, action, detail FROM audit
-		 WHERE team = ? AND time >= ? ORDER BY time, id LIMIT ?`,
-		team, nanos(since), sqlLimit(limit))
+		s.Rebind(`SELECT id, time, actor, action, detail FROM audit
+		 WHERE team = ? AND time >= ? ORDER BY time, id LIMIT ?`),
+		team, nanos(since), s.limit(limit))
 	if err != nil {
 		return nil, fmt.Errorf("query audit: %w", err)
 	}
@@ -85,7 +85,7 @@ func (s *Store) AuditSince(ctx context.Context, team string, since time.Time, li
 // PruneAudit deletes team's entries older than before and reports how many.
 func (s *Store) PruneAudit(ctx context.Context, team string, before time.Time) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM audit WHERE team = ? AND time < ?`, team, nanos(before))
+		s.Rebind(`DELETE FROM audit WHERE team = ? AND time < ?`), team, nanos(before))
 	if err != nil {
 		return 0, fmt.Errorf("prune audit: %w", err)
 	}

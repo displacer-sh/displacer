@@ -219,6 +219,8 @@ export class Scene {
   CH = 600;
   field: Field | null = null;
   fieldKey = "";
+  /** terr is the territories' outlines as path data, which the ground leaves to the inner grid. */
+  terr = "";
   road: ((from: string, to: string) => Laid | null) | null = null;
   trail: TrailDot[] = [];
   swaps: { ln: Line; t0: number; pts: XY[]; rev: boolean; full: string }[] = [];

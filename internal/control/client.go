@@ -121,3 +121,10 @@ func (c Client) AuditList(ctx context.Context, p wire.CtlAuditListParams) ([]wir
 	var out []wire.CtlAuditEntry
 	return out, c.C.Call(ctx, wire.MCtlAuditList, p, &out)
 }
+
+// BrowserKeys returns team's browser keys waiting for admin.add (admins).
+// A control plane without a web app answers it as an unknown method.
+func (c Client) BrowserKeys(ctx context.Context, team string) ([]wire.CtlBrowserKey, error) {
+	var out []wire.CtlBrowserKey
+	return out, c.C.Call(ctx, wire.MCtlBrowserKeys, wire.CtlTeamParams{Team: team}, &out)
+}

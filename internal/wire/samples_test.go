@@ -35,8 +35,9 @@ var sampleTypes = []any{
 	CtlEnrollResult{}, CtlEnrollStatusParams{}, CtlEnrollStatus{}, CtlEnrollment{},
 	CtlResolveParams{}, CtlInviteParams{}, CtlInvite{}, CtlEnvGetParams{},
 	CtlEnvelope{}, CtlEnvPutParams{}, CtlAuditAddParams{}, CtlAuditListParams{},
-	CtlAuditEntry{}, UpdateParams{}, UpdateResult{}, ReleaseStatus{},
+	CtlAuditEntry{}, CtlBrowserKey{}, UpdateParams{}, UpdateResult{}, ReleaseStatus{},
 	AgentLogsParams{}, LogRecord{}, LogAttr{}, HubNodeTokenParams{}, HubNodeToken{},
+	HubStatus{}, HubNode{}, HubRelay{}, GitHubStatus{}, GitHubGrant{}, GitHubDelivery{},
 }
 
 func registry() map[string]reflect.Type {

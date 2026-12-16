@@ -50,7 +50,7 @@ func (m *Mesh) attach(ctx context.Context, p *tunnel.Peer, path Path, via string
 		l = &link{spec: LinkSpec{Name: p.Name, Kind: p.Auth.Kind, Fingerprint: p.Fingerprint}, downSince: time.Now()}
 		m.links[p.Name] = l
 	}
-	s := &session{peer: p, path: path, via: via}
+	s := &session{peer: p, path: path, via: via, since: time.Now()}
 	l.sessions = append(l.sessions, s)
 	l.last = p
 	l.sortSessions()

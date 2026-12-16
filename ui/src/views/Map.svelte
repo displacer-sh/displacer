@@ -88,7 +88,7 @@ skips one whose version it has drawn.
     <div class="world" bind:this={els.world}>
       <svg class="layer" aria-hidden="true" bind:this={els.layer}>
         <defs bind:this={els.defs}></defs>
-        <path class="grid" bind:this={els.grid} />
+        <path class="ground" fill="url(#gpat-out)" fill-rule="evenodd" bind:this={els.grid} />
         <g class="bands" bind:this={els.bands}></g>
         <path class="terr" bind:this={els.terr} />
         <rect class="gridr-in" fill="url(#gpat-in)" clip-path="url(#tclip)" bind:this={els.gridIn} />

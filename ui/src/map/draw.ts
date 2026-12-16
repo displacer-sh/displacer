@@ -8,11 +8,32 @@
  */
 import { icon, svcmark } from "../icons/icons";
 import { ALERT, prism, put, svgEl } from "./dom";
-import { fieldOf, ground } from "./field";
+import { fieldOf } from "./field";
 import { downFor } from "./format";
 import { W, RR, dpath, esc, hexd, polyd, px, type XY } from "./geom";
 import { wireBand, wireLabel, wireTile } from "./pointer";
+import { fitGround } from "./view";
 import { slotKey, type Box, type Scene } from "./scene.svelte";
+
+/** lattice puts a pattern of the map's dot lattice in defs as id, its dots of radius rad. */
+function lattice(defs: SVGElement, id: string, rad: number, cls: string): void {
+  const pat = svgEl(defs, "pattern", { id, patternUnits: "userSpaceOnUse", width: W, height: (3 * RR).toFixed(4) });
+  let s = "";
+  for (const [q, r] of [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [-1, 1],
+    [0, 2],
+    [1, 2],
+    [-1, 2],
+  ] as const) {
+    const x = W * (q + r / 2);
+    const y = 1.5 * RR * r;
+    s += `M${(x - rad).toFixed(3)} ${y.toFixed(3)}a${rad} ${rad} 0 1 0 ${2 * rad} 0a${rad} ${rad} 0 1 0 ${-2 * rad} 0`;
+  }
+  svgEl(pat, "path", { d: s, class: cls });
+}
 
 /** drawGround draws the field's dots, the territories, the inner grid, their edges, a down machine's red edge. */
 export function drawGround(S: Scene): void {
@@ -37,32 +58,13 @@ export function drawGround(S: Scene): void {
       top,
     );
     S.fieldKey = key;
-    e.grid.setAttribute("d", ground(S.field));
   }
   const [bx, by, bw, bh] = S.field!.box;
   e.defs.replaceChildren();
-  const pat = svgEl(e.defs, "pattern", {
-    id: "gpat-in",
-    patternUnits: "userSpaceOnUse",
-    width: W,
-    height: (3 * RR).toFixed(4),
-  });
-  const rad = 1.6;
-  let s = "";
-  for (const [q, r] of [
-    [0, 0],
-    [1, 0],
-    [0, 1],
-    [-1, 1],
-    [0, 2],
-    [1, 2],
-    [-1, 2],
-  ] as const) {
-    const x = W * (q + r / 2);
-    const y = 1.5 * RR * r;
-    s += `M${(x - rad).toFixed(3)} ${y.toFixed(3)}a${rad} ${rad} 0 1 0 ${2 * rad} 0a${rad} ${rad} 0 1 0 ${-2 * rad} 0`;
-  }
-  svgEl(pat, "path", { d: s, class: "grid-in" });
+  lattice(e.defs, "gpat-out", 1, "grid");
+  lattice(e.defs, "gpat-in", 1.6, "grid-in");
+  S.terr = terr;
+  fitGround(S);
   const clip = svgEl(e.defs, "clipPath", { id: "tclip" });
   svgEl(clip, "path", { d: terr });
   for (const [a, v] of [

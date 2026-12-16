@@ -7,6 +7,16 @@ import type * as marks from "./marks";
 import type * as release from "./release";
 
 //////////
+// source: adminclient.go
+
+/**
+ * AdminKeyRequest names a key by its trust key ID.
+ */
+export interface AdminKeyRequest {
+  id: string;
+}
+
+//////////
 // source: advice.go
 
 

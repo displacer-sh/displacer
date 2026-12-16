@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"displacer.sh/displacer/internal/sealed"
 	"displacer.sh/displacer/internal/trust"
 )
 
@@ -45,6 +46,33 @@ func (d *Device) resealStale(ctx context.Context) error {
 			continue
 		}
 		d.o.Log.Info("environment re-sealed after a removal", "env", name)
+	}
+	return errors.Join(errs...)
+}
+
+// resealFor seals every environment again that the key with ID id should
+// read but whose envelope doesn't name it. An admin key added after an
+// environment was set is one: without this the browser it belongs to
+// couldn't open the environments it manages until someone ran `displacer
+// env set`. The values stay as they are.
+func (d *Device) resealFor(ctx context.Context, id string) error {
+	st, err := d.State()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, e := range st.Envs() {
+		if slices.Contains(e.Recipients, id) {
+			continue
+		}
+		if !slices.ContainsFunc(recipients(st, envBody(e)), func(r sealed.Recipient) bool { return r.ID == id }) {
+			continue
+		}
+		if _, err := d.SetEnv(ctx, EnvChange{Name: e.Name}); err != nil {
+			errs = append(errs, fmt.Errorf("re-seal %s: %w", e.Name, err))
+			continue
+		}
+		d.o.Log.Info("environment re-sealed to a new key", "env", e.Name, "key", id)
 	}
 	return errors.Join(errs...)
 }

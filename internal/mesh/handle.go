@@ -86,7 +86,9 @@ func (m *Mesh) relay(p *tunnel.Peer, h wire.Header, c net.Conn) {
 	}
 	tunnel.Reply(c, nil, nil)
 	m.cfg.Log.Debug("relaying", "from", p.Name, "to", h.Node)
-	tunnel.Pipe(c, up)
+	r := m.relays.add(p.Name, h.Node)
+	defer m.relays.remove(r)
+	tunnel.Pipe(r.count(c, &r.out), r.count(up, &r.in))
 }
 
 // relayed accepts a session from h.Node arriving through p. The session

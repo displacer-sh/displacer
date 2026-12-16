@@ -78,6 +78,9 @@ type Mesh struct {
 	wg  sync.WaitGroup
 	p2p *p2p
 
+	// relays are the streams this node relays now (relays.go).
+	relays relays
+
 	mu    sync.Mutex
 	links map[string]*link
 	// changed is closed and replaced on every session change.

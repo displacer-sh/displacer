@@ -82,6 +82,8 @@ type session struct {
 	path Path
 	// via is the relay, for PathRelay.
 	via string
+	// since is when the session came up.
+	since time.Time
 	// quiet says a hole-punched session has heard nothing for quietAfter
 	// (watchQuiet), so it ranks behind a relayed one until it hears again.
 	// Mesh.mu guards it.

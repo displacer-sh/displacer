@@ -37,6 +37,8 @@ type Config struct {
 	Daemon  Daemon
 	Runtime Runtime
 	Events  Events
+	Billing Billing
+	Web     Web
 }
 
 // Events is the history of what displacer did, kept in EventsDir as JSON lines.
@@ -202,6 +204,10 @@ type Control struct {
 	StateDir string `env:"DISPLACER_CONTROL_STATE"`
 	// CertTTL is how long the certificates it issues last; at most 25h.
 	CertTTL time.Duration `env:"DISPLACER_CONTROL_CERT_TTL" envDefault:"15m"`
+	// DatabaseURL is a Postgres database (postgres://…) holding the
+	// control plane's store and every table of the cloud's web app. Empty
+	// keeps control.db, SQLite, in StateDir, and serves no web app.
+	DatabaseURL string `env:"DISPLACER_DATABASE_URL"`
 }
 
 // Daemon is `displacer daemon`, the per-user process on a laptop.

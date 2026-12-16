@@ -19,6 +19,10 @@ type RPC struct {
 	// From are the link kinds that may call it, such as KindMember.
 	From  []string
 	Serve func(ctx context.Context, p *tunnel.Peer, params json.RawMessage) (any, error)
+	// ServeMesh, if set, is called in place of Serve with this node's
+	// mesh, for a method that reports on the mesh itself, such as a hub's
+	// status. A build's RPCs are made before its mesh, so it's passed in.
+	ServeMesh func(ctx context.Context, m *Mesh, p *tunnel.Peer, params json.RawMessage) (any, error)
 }
 
 // rpcTimeout bounds one extra RPC.
@@ -30,7 +34,7 @@ func (m *Mesh) extraRPC(p *tunnel.Peer, h wire.Header) (RPC, bool) {
 		return RPC{}, false
 	}
 	r, ok := m.cfg.RPCs[h.Method]
-	return r, ok && r.Serve != nil && slices.Contains(r.From, p.Auth.Kind)
+	return r, ok && (r.Serve != nil || r.ServeMesh != nil) && slices.Contains(r.From, p.Auth.Kind)
 }
 
 // serveRPC answers one extra RPC on c.
@@ -38,7 +42,13 @@ func (m *Mesh) serveRPC(r RPC, p *tunnel.Peer, h wire.Header, c net.Conn) {
 	defer func() { _ = c.Close() }()
 	ctx, cancel := context.WithTimeout(m.ctx, rpcTimeout)
 	defer cancel()
-	res, err := r.Serve(ctx, p, h.Params)
+	var res any
+	var err error
+	if r.ServeMesh != nil {
+		res, err = r.ServeMesh(ctx, m, p, h.Params)
+	} else {
+		res, err = r.Serve(ctx, p, h.Params)
+	}
 	tunnel.Reply(c, res, err)
 }
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MapView, MapWorktree } from "../api/gen/daemon";
-import { FLASH_MS, dot, fieldOf, fnv, ground, landing, sparkAt } from "./field";
+import { DOT, FLASH_MS, dot, fieldOf, fnv, ground, landing, sparkAt } from "./field";
 import { base, count, downFor, elsewhere, landings, movingTo, placed, second, shown, synced } from "./format";
-import { PXU, W, along, cxy, dpath, glide, hexpts, inPoly, pairOf, px, type XY } from "./geom";
+import { PXU, RR, W, along, cxy, dpath, glide, hexpts, inPoly, pairOf, px, type XY } from "./geom";
 import { hash01, offsetPath } from "../../../shared/roads.js";
 
 const wt = (over: Partial<MapWorktree>): MapWorktree => ({
@@ -165,15 +165,11 @@ describe("the field", () => {
     expect(fnv("x|1")).toBe(fnv("x|1"));
     expect(ground(f)).toBe(ground(fieldOf(sq, [sq], 0)));
   });
-  it("fades out by its edge: row -6 along the box's top has no dots, row 4 through its middle has", () => {
-    let edge = 0;
-    let deep = 0;
-    for (let q = -5; q < 8; q++) {
-      edge += dot(f, q + 3, -6);
-      deep += dot(f, q - 2, 4);
-    }
-    expect(edge).toBe(0);
-    expect(deep).toBeGreaterThan(5);
+  it("fills its box to the edge with full dots, and has none past it", () => {
+    const [bx, by, bw, bh] = f.box;
+    for (let r = Math.ceil(by / (1.5 * RR)); r * 1.5 * RR <= by + bh; r++)
+      for (let q = Math.ceil(bx / W - r / 2); W * (q + r / 2) <= bx + bw; q++) expect(dot(f, q, r)).toBe(DOT);
+    expect(dot(f, -40, 0)).toBe(0);
   });
   it("lights a landing nearest first, inside the territories, for 760 ms", () => {
     const sp = landing(f, [50, 50], 10);

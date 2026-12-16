@@ -1,14 +1,14 @@
 /**
- * The Map's ground. The dot field fades out at its edges in a ragged, organic
- * way instead of ending on a rectangle. The pointer's glow swells the dots
- * near it. When a moved container lands, the grid dots around its tile light
- * in tangerine for a moment, nearest first. The fade, the glow's falloff and
- * the noise come from shared/draw.js, so the website's dots match. It's all
- * pure: cells in, dots out.
+ * The Map's ground. Its dots fill the whole view: the app draws them as a
+ * pattern past any edge, and a drawing of a fixed size fills its field's
+ * box. The pointer's glow swells the dots near it. When a moved container
+ * lands, the grid dots around its tile light in tangerine for a moment,
+ * nearest first. The glow's falloff and the noise come from shared/draw.js,
+ * so the website's dots match. It's all pure: cells in, dots out.
  *
  * @module
  */
-import { FADE_FLOOR, GLOW_GROW, GLOW_R as GLOW_AT, HT_SIZES, fade, fnv, glowAt } from "../../../shared/draw.js";
+import { GLOW_GROW, GLOW_R as GLOW_AT, HT_SIZES, fnv, glowAt } from "../../../shared/draw.js";
 import { RR, W, inPoly, type XY } from "./geom";
 
 export { fnv };
@@ -19,7 +19,7 @@ export interface Field {
   polys: XY[][];
 }
 
-/** PAD is how far the field reaches past the map's extent, room for the fade to spend itself. */
+/** PAD is how far the field reaches past the map's extent. */
 export const PAD = 96;
 
 /** fieldOf is the field around points (every territory corner, band point, the hub, the labels' tops). */
@@ -40,12 +40,12 @@ export function depth(f: Field, x: number, y: number): number {
 /** inTerr says whether (x, y) is inside one of the field's territories. */
 export const inTerr = (f: Field, x: number, y: number): boolean => f.polys.some((p) => inPoly(p, x, y));
 
-/** dot is a ground dot's radius at cell (q, r), or 0 where the edge has thinned it out. */
+/** DOT is a ground dot's radius. */
+export const DOT = 1;
+
+/** dot is a ground dot's radius at cell (q, r): DOT inside the field's box, 0 outside it. */
 export function dot(f: Field, q: number, r: number): number {
-  const x = W * (q + r / 2);
-  const y = 1.5 * RR * r;
-  const s = fade(depth(f, x, y), x, y, W, q + "|" + r);
-  return s ? FADE_FLOOR + (1 - FADE_FLOOR) * s : 0;
+  return depth(f, W * (q + r / 2), 1.5 * RR * r) >= 0 ? DOT : 0;
 }
 
 /** ground is every ground dot outside the territories, as one path. */
@@ -81,9 +81,7 @@ export const GLOW_R = GLOW_AT;
 /**
  * glow is the pointer's glow at p. Dots within GLOW_R of it swell and
  * brighten by t = (1 - d / GLOW_R)², to a radius of base + 1.4t. Inside a
- * territory the base is the inner grid's 1.6. Out on the ground a dot glows
- * only where the field drew one, in proportion to its strength, so the glow
- * fades with the field's edge.
+ * territory the base is the inner grid's 1.6, out on the ground it's DOT.
  */
 export function glow(f: Field, p: XY): Lit[] {
   const rs = 1.5 * RR;
@@ -98,13 +96,8 @@ export function glow(f: Field, p: XY): Lit[] {
       const y = r * rs;
       const d = Math.hypot(x - p[0], y - p[1]);
       if (d >= GLOW_R) continue;
-      let t = glowAt(d, GLOW_R);
-      let base = 1.6;
-      if (!inTerr(f, x, y)) {
-        base = dot(f, q, r);
-        if (!base) continue;
-        t *= (base - FADE_FLOOR) / (1 - FADE_FLOOR);
-      }
+      const t = glowAt(d, GLOW_R);
+      const base = inTerr(f, x, y) ? 1.6 : DOT;
       if (t < 0.01) continue;
       out.push({ x, y, r: base + t * GLOW_GROW, o: t });
     }

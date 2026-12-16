@@ -36,7 +36,7 @@ func (s *Store) PutEnvelope(ctx context.Context, team, env string, version uint6
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		var latest sql.NullInt64
 		if err := tx.QueryRowContext(ctx,
-			`SELECT MAX(version) FROM envelopes WHERE team = ? AND env = ?`, team, env).
+			s.Rebind(`SELECT MAX(version) FROM envelopes WHERE team = ? AND env = ?`), team, env).
 			Scan(&latest); err != nil {
 			return fmt.Errorf("query envelope version: %w", err)
 		}
@@ -44,7 +44,7 @@ func (s *Store) PutEnvelope(ctx context.Context, team, env string, version uint6
 			return fmt.Errorf("%w: %d, have %d", ErrStaleVersion, version, latest.Int64)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO envelopes (team, env, version, raw) VALUES (?, ?, ?, ?)`,
+			s.Rebind(`INSERT INTO envelopes (team, env, version, raw) VALUES (?, ?, ?, ?)`),
 			team, env, int64(version), raw); err != nil {
 			return fmt.Errorf("insert envelope: %w", err)
 		}
@@ -57,8 +57,8 @@ func (s *Store) Envelope(ctx context.Context, team, env string) (Envelope, error
 	e := Envelope{Team: team, Env: env}
 	var version int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT version, raw FROM envelopes WHERE team = ? AND env = ?
-		 ORDER BY version DESC LIMIT 1`, team, env).Scan(&version, &e.Raw)
+		s.Rebind(`SELECT version, raw FROM envelopes WHERE team = ? AND env = ?
+		 ORDER BY version DESC LIMIT 1`), team, env).Scan(&version, &e.Raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Envelope{}, ErrNotFound
 	}
@@ -73,7 +73,7 @@ func (s *Store) Envelope(ctx context.Context, team, env string) (Envelope, error
 // many were removed.
 func (s *Store) DeleteEnvelopes(ctx context.Context, team, env string) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM envelopes WHERE team = ? AND env = ?`, team, env)
+		s.Rebind(`DELETE FROM envelopes WHERE team = ? AND env = ?`), team, env)
 	if err != nil {
 		return 0, fmt.Errorf("delete envelopes: %w", err)
 	}
