@@ -63,7 +63,7 @@ type MapContainer struct {
 	OK       bool       `json:"ok"`
 	Busy     string     `json:"busy,omitempty"`
 	Mark     marks.Mark `json:"mark"`
-	Fixed    string     `json:"fixed,omitempty"` // why it can't move: a team's
+	Fixed    string     `json:"fixed,omitempty"` // why it can't move: a team's base or shared server, or bind mounts
 	// URL is the service through the host router (http://svc.project.localhost:7480),
 	// Addrs where this machine reaches its ports: they stay put when it moves.
 	URL   string    `json:"url,omitempty"`

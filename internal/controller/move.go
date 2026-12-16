@@ -100,6 +100,8 @@ func (c *Controller) pauseAndCopy(ctx context.Context, p plan, m *volumeMove, co
 // target back on the source, with the data it left there, and removes the
 // target's partial copies.
 func (c *Controller) rollback(ctx context.Context, m *volumeMove, stage string, cause error) {
+	// The move may have failed because ctx ended; the undo must still run.
+	ctx = context.WithoutCancel(ctx)
 	c.changed(Change{Kind: ChangeMove, Service: m.svc, From: m.from, To: m.to, Outcome: OutcomeFailed, Step: stage,
 		Error: cause.Error()},
 		"%s: move failed (%s): %v; going back to %s", m.svc, stage, cause, m.from)

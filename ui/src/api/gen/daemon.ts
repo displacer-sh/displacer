@@ -572,7 +572,7 @@ export interface MapContainer {
   ok: boolean;
   busy?: string;
   mark: marks.Mark;
-  fixed?: string; // why it can't move: a team's
+  fixed?: string; // why it can't move: a team's base or shared server, or bind mounts
   /**
    * URL is the service through the host router (http://svc.project.localhost:7480),
    * Addrs where this machine reaches its ports: they stay put when it moves.

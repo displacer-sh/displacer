@@ -109,7 +109,10 @@ func (n *recNode) ExpectVolume(_ context.Context, t wire.VolumeTransfer, _ node.
 	n.expects = append(n.expects, t)
 	return n.do("expect " + t.Volume + " from " + t.Peer)
 }
-func (n *recNode) SendVolume(_ context.Context, t wire.VolumeTransfer, _ node.Progress) (wire.VolumeCopied, error) {
+func (n *recNode) SendVolume(ctx context.Context, t wire.VolumeTransfer, _ node.Progress) (wire.VolumeCopied, error) {
+	if err := ctx.Err(); err != nil { // a real copy stops when its context ends
+		return wire.VolumeCopied{}, err
+	}
 	if err := n.do("send " + t.Volume + " to " + t.Peer); err != nil {
 		return wire.VolumeCopied{}, err
 	}
@@ -192,6 +195,21 @@ func TestPlace_VolumeMove_StopsCopiesStartsThenRemovesSource(t *testing.T) {
 	}
 	if c.holding["db"] != nil {
 		t.Error("still holding db")
+	}
+}
+
+// TestPlace_CallerGoneMidMove_MoveStillFinishes is the app's request
+// timing out during a copy: the move must not stop with it.
+func TestPlace_CallerGoneMidMove_MoveStillFinishes(t *testing.T) {
+	t.Parallel()
+	c, _, _ := moveSetup(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Place(ctx, "db", "box"); err != nil {
+		t.Fatal(err)
+	}
+	if c.placementOf("db") != "box" {
+		t.Errorf("db on %s, want box", c.placementOf("db"))
 	}
 }
 

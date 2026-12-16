@@ -182,3 +182,23 @@ func TestBuildMap_MidMove_StandsOnItsTarget(t *testing.T) {
 		t.Errorf("busy = %q, want moving to pg", got)
 	}
 }
+
+func TestMapContainerOf_Fixed_SaysWhyItCannotMove(t *testing.T) {
+	tests := []struct {
+		name string
+		svc  controller.ServiceStatus
+		want string
+	}{
+		{"movable", controller.ServiceStatus{Service: "api"}, ""},
+		{"team base", controller.ServiceStatus{Service: "db", Team: "acme"}, "team acme's base"},
+		{"shared server", controller.ServiceStatus{Service: "db", Shared: "acme"}, "team acme's shared server"},
+		{"bind mounts", controller.ServiceStatus{Service: "docs", BindMounts: true}, "tied to this machine by its bind mounts"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := mapContainerOf(tt.svc, tt.svc.Service, "main", "").Fixed; got != tt.want {
+				t.Errorf("Fixed = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

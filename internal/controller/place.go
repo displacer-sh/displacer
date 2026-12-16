@@ -25,6 +25,10 @@ func (c *Controller) Place(ctx context.Context, svc, pl string) (PlaceResult, er
 // service that leaves the team's server goes to a server of this person's
 // own, with their data.
 func (c *Controller) PlaceWith(ctx context.Context, svc, pl string, opts PlaceOptions) (PlaceResult, error) {
+	// A move belongs to the daemon, not to whoever asked for it: a client
+	// that hangs up (the app's request timing out mid-copy) must not leave
+	// a service half moved, so the move runs to the end or rolls back.
+	ctx = context.WithoutCancel(ctx)
 	if c.proj.Services[svc] == nil {
 		return PlaceResult{}, fmt.Errorf("unknown service %q", svc)
 	}
