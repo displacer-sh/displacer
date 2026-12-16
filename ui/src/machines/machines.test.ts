@@ -4,7 +4,7 @@ import type { AgentInfo, Info, TeamView } from "../api/gen/daemon";
 import type { MachineStats } from "../api/gen/wire";
 import { drained, updated } from "./actions";
 import { shortPrint } from "./detail";
-import { cellOrder, glyphCells } from "./glyph";
+import { cellOrder, glyphCells, glyphCounts } from "./glyph";
 import { afterimage, SIZES } from "./halftone";
 import { cards, gbShort, page, pctShort, segFits, updateOf, versionOf, type In } from "./model";
 
@@ -249,5 +249,17 @@ describe("updated", () => {
     const d = updated({ machine: "edge-fra", ...r }, "edge-fra");
     expect(d.ok).toBe(ok);
     expect(d.text).toBe(text);
+  });
+});
+
+describe("glyphCounts", () => {
+  it.each([
+    ["a 1.9 GB server shows its 3 containers", 1.9, 3, { cells: 3, yours: 3 }],
+    ["more containers than memory cells each get one", 12, 9, { cells: 9, yours: 9 }],
+    ["memory cells beyond your containers stay", 12, 2, { cells: 6, yours: 2 }],
+    ["an empty small machine still shows a cell", 0.5, 0, { cells: 1, yours: 0 }],
+    ["never past the glyph", 512, 50, { cells: glyphCells, yours: glyphCells }],
+  ])("%s", (_name, gb, yours, want) => {
+    expect(glyphCounts(gb, yours)).toEqual(want);
   });
 });

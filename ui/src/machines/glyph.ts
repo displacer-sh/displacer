@@ -60,10 +60,22 @@ const order = cellOrder();
 /** GlyphState is how a capacity glyph is drawn: up, down (outlines, a red edge) or wait (the newest cell edged). */
 export type GlyphState = "" | "down" | "wait";
 
+/**
+ * glyphCounts is how many cells a machine of gb shows and how many of them
+ * are yours. A cell stands for gbPerCell of memory, but every container
+ * you run there gets one, and every machine shows at least one: a small
+ * server (1.9 GB is no whole cell) still shows what it runs.
+ */
+export function glyphCounts(gb: number, yours: number): { cells: number; yours: number } {
+  yours = Math.min(glyphCells, Math.max(0, yours));
+  return { cells: Math.min(glyphCells, Math.max(1, Math.floor(gb / gbPerCell), yours)), yours };
+}
+
 /** capacityGlyph is a machine of gb with yours of its cells lit. */
 export function capacityGlyph(gb: number, yours: number, state: GlyphState = "", size = ""): string {
-  const lit = Math.min(glyphCells, Math.floor(gb / gbPerCell));
-  yours = Math.min(yours, lit);
+  const counts = glyphCounts(gb, yours);
+  const lit = counts.cells;
+  yours = counts.yours;
   const vb = glyphOut + 1.5;
   const cls = ["th", state === "down" ? "down" : "", size].filter(Boolean).join(" ");
   let s =
