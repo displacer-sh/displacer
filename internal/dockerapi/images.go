@@ -8,6 +8,7 @@ import (
 	"github.com/distribution/reference"
 	"github.com/moby/moby/client"
 	"github.com/moby/moby/client/pkg/jsonmessage"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
 	"displacer.sh/displacer/internal/engine"
 )
@@ -26,17 +27,24 @@ func (c *Client) EnsureImagePulled(ctx context.Context, ref string) (pulled bool
 	} else if !errors.Is(err, ErrNotFound) {
 		return false, err
 	}
-	return true, c.PullImage(ctx, ref, "")
+	return true, c.PullImage(ctx, ref, "", "")
 }
 
 // PullImage pulls ref, present or not. auth is Docker's X-Registry-Auth
-// (registry.Login.Header); "" pulls anonymously.
-func (c *Client) PullImage(ctx context.Context, ref, auth string) error {
+// (registry.Login.Header); "" pulls anonymously. platform is
+// "os/arch[/variant]"; "" is the engine's own.
+func (c *Client) PullImage(ctx context.Context, ref, auth, platform string) error {
 	named, err := reference.ParseNormalizedNamed(ref)
 	if err != nil {
 		return err
 	}
-	resp, err := c.api.ImagePull(ctx, reference.TagNameOnly(named).String(), client.ImagePullOptions{RegistryAuth: auth})
+	opts := client.ImagePullOptions{RegistryAuth: auth}
+	if p, err := platformOf(platform); err != nil {
+		return err
+	} else if p != nil {
+		opts.Platforms = []ocispec.Platform{*p}
+	}
+	resp, err := c.api.ImagePull(ctx, reference.TagNameOnly(named).String(), opts)
 	if err != nil {
 		return err
 	}
@@ -76,14 +84,23 @@ func (c *Client) ImageRemove(ctx context.Context, ref string) error {
 	return wrap(err)
 }
 
+// buildOptions is a build as Docker takes it: b.Push is ignored, since a
+// Docker build stays on its engine.
+func buildOptions(b engine.Build) client.ImageBuildOptions {
+	o := client.ImageBuildOptions{Tags: []string{b.Tag}, Dockerfile: b.Dockerfile, Remove: true, Target: b.Target}
+	if len(b.Args) > 0 {
+		o.BuildArgs = map[string]*string{}
+		for k, v := range b.Args {
+			o.BuildArgs[k] = &v
+		}
+	}
+	return o
+}
+
 // ImageBuild builds tag from a tar context stream, returning the first build
 // error.
-func (c *Client) ImageBuild(ctx context.Context, tarCtx io.Reader, tag, dockerfile string) error {
-	res, err := c.api.ImageBuild(ctx, tarCtx, client.ImageBuildOptions{
-		Tags:       []string{tag},
-		Dockerfile: dockerfile,
-		Remove:     true,
-	})
+func (c *Client) ImageBuild(ctx context.Context, tarCtx io.Reader, b engine.Build) error {
+	res, err := c.api.ImageBuild(ctx, tarCtx, buildOptions(b))
 	if err != nil {
 		return err
 	}

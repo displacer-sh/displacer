@@ -23,6 +23,11 @@ func TestCanRun_EngineCaps_RefusesWhatItCantRun(t *testing.T) {
 		{"built where nothing builds", compose.Service{Build: &compose.Build{}}, wire.Caps{Engine: "x", LocalImages: true}, "builds there"},
 		{"named volume, no moves", compose.Service{Volumes: []compose.Volume{{}}}, wire.Caps{Engine: "x"}, "named volumes"},
 		{"bind on a cluster", compose.Service{Volumes: []compose.Volume{{Bind: true}}}, cluster, "bind-mounts"},
+		{"devices on a cluster", compose.Service{Image: "x", Run: &wire.RunOptions{WorkingDir: "/w", Devices: []string{"/dev/fuse"}}},
+			wire.Caps{Engine: "kubernetes", Unsupported: []string{"devices", "init"}}, "sets devices, which kubernetes can't apply"},
+		{"working_dir on a cluster", compose.Service{Image: "x", Run: &wire.RunOptions{WorkingDir: "/w"}},
+			wire.Caps{Engine: "kubernetes", Unsupported: []string{"devices", "init"}}, ""},
+		{"devices on docker", compose.Service{Image: "x", Run: &wire.RunOptions{Devices: []string{"/dev/fuse"}}}, wire.DockerCaps, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

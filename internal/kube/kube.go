@@ -3,6 +3,7 @@ package kube
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -108,11 +109,13 @@ func newWith(cs kubernetes.Interface, addr string) *Engine {
 // Kind names this engine: "kubernetes".
 func (e *Engine) Kind() string { return "kubernetes" }
 
-// Caps reports what this engine can do: volumes move and take sizes, and
-// builds run once BuildKit is set.
+// Caps reports what this engine can do: volumes move and take sizes,
+// builds run once BuildKit is set, and some compose attributes have no
+// equivalent in a pod (podoptions.go).
 func (e *Engine) Caps() engine.Caps {
 	b := e.build.buildkit != ""
-	return engine.Caps{VolumeMoves: true, SizedVolumes: true, Build: b, LocalImages: b}
+	return engine.Caps{VolumeMoves: true, SizedVolumes: true, Build: b, LocalImages: b,
+		Unsupported: slices.Clone(unsupported)}
 }
 
 // Ping checks the agent can reach the API server.
@@ -157,7 +160,7 @@ func (e *Engine) Image(context.Context, string) (engine.ImageInfo, error) {
 }
 
 // PullImage does nothing: the kubelet pulls.
-func (e *Engine) PullImage(context.Context, string, string) error { return nil }
+func (e *Engine) PullImage(context.Context, string, string, string) error { return nil }
 
 // EnsureImage does nothing: the kubelet pulls.
 func (e *Engine) EnsureImage(context.Context, string) error { return nil }

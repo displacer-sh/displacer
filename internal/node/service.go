@@ -52,7 +52,7 @@ func (r *Runtime) RunService(ctx context.Context, s wire.ServiceSpec) error {
 		if err := r.checkNotBuilt(ctx, s.Image); err != nil {
 			return err
 		}
-		if err := r.EnsureImage(ctx, s.Image); err != nil {
+		if err := r.ensureImageFor(ctx, s); err != nil {
 			return fmt.Errorf("image %s: %w", s.Image, err)
 		}
 	}
@@ -115,6 +115,15 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 		Scope: r.netName(s.Project), Aliases: []string{s.Service}, Job: s.Job, Built: !s.Pull,
 		PullAuth: pullAuth, BuildRegistry: buildRegistry,
 	}
+	if s.Run != nil {
+		spec.Options = engine.Options(*s.Run)
+		spec.Options.Labels = nil
+		for k, v := range s.Run.Labels {
+			if _, ok := labels[k]; !ok && !strings.HasPrefix(k, engine.LabelPrefix) {
+				labels[k] = v
+			}
+		}
+	}
 	if h := s.Healthcheck; h != nil {
 		spec.Health = &engine.Healthcheck{Test: h.Test, Interval: time.Duration(h.Interval), Timeout: time.Duration(h.Timeout), Retries: h.Retries}
 	}
@@ -124,6 +133,19 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 	}
 	r.sleep.touch(name, time.Now())
 	return id, r.Engine.Start(ctx, id)
+}
+
+// ensureImageFor is EnsureImage by the service's pull_policy and platform.
+func (r *Runtime) ensureImageFor(ctx context.Context, s wire.ServiceSpec) error {
+	var how pullHow
+	if s.Run != nil {
+		how = pullHow{policy: s.Run.PullPolicy, platform: s.Run.Platform}
+	}
+	_, err := r.pullAs(ctx, s.Image, how)
+	if err == nil {
+		r.touchImage(s.Image, false)
+	}
+	return err
 }
 
 // fitsLocked is fits for a new service container, taking limitMu.
@@ -238,5 +260,5 @@ func (r *Runtime) Exec(ctx context.Context, p wire.ExecParams) (wire.ExecResult,
 func (r *Runtime) Build(ctx context.Context, tarCtx io.Reader, p wire.BuildParams) error {
 	prefix, login := r.buildTarget(ctx)
 	return r.Engine.ImageBuild(ctx, tarCtx, engine.Build{Tag: p.Tag, Dockerfile: p.Dockerfile,
-		Push: prefix, PushAuth: login.Header()})
+		Push: prefix, PushAuth: login.Header(), Args: p.Args, Target: p.Target})
 }

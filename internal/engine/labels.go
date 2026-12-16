@@ -9,6 +9,10 @@ import "strconv"
 // version 1.
 const LabelSchema = "io.displacer.labels"
 
+// LabelPrefix starts every label displacer sets. A service's own labels
+// never carry it.
+const LabelPrefix = "io.displacer."
+
 // SchemaVersion is the label set's version this build writes and knows how
 // to adopt. Raise it only when a label's meaning changes in a way an older
 // build would get wrong; adding a label doesn't need it.

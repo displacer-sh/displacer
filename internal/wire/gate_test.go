@@ -32,6 +32,9 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 		{"nothing, every optional setting", full, none, []string{FeatLimits, FeatIdleSleep, FeatVolumeSizes}, "", nil},
 		{"job on a node without jobs", ServiceSpec{Service: "migrate", Job: true}, but(FeatJobs), nil, FeatJobs, nil},
 		{"environment on a node without them", ServiceSpec{Service: "api", Environment: "staging"}, but(FeatEnvironments), nil, FeatEnvironments, nil},
+		{"run options on a node without them", ServiceSpec{Service: "api", Run: &RunOptions{WorkingDir: "/src"}}, but(FeatRunOptions), nil, FeatRunOptions, nil},
+		{"run options on a node with them", ServiceSpec{Service: "api", Run: &RunOptions{WorkingDir: "/src"}}, all, nil, "", func(s ServiceSpec) bool { return s.Run.WorkingDir == "/src" }},
+		{"empty run options anywhere", ServiceSpec{Service: "api", Run: &RunOptions{PullPolicy: PullMissing}}, none, nil, "", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -41,7 +44,8 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 				if !errors.As(err, &fe) || fe.Feature != tt.refused || !errors.Is(err, ErrNoFeature) {
 					t.Fatalf("err = %v, want a refusal for %s", err, tt.refused)
 				}
-				if !strings.Contains(err.Error(), "pg can't") || !strings.Contains(err.Error(), "needs displacer "+FirstRelease+" or newer") {
+				f, _ := LookupFeature(tt.refused)
+				if !strings.Contains(err.Error(), "pg can't") || !strings.Contains(err.Error(), "needs displacer "+f.Since+" or newer") {
 					t.Errorf("message %q doesn't name the node and release", err)
 				}
 				return
@@ -107,6 +111,35 @@ func TestCompare_Peers_StateAndLacks(t *testing.T) {
 			c := Compare("laptop", this, "pg", tt.peer, tt.shown, tt.probed)
 			if c.State != tt.state || !slices.Equal(c.Lacks, tt.lacks) || c.Note == "" {
 				t.Errorf("Compare = %+v, want %s lacking %v", c, tt.state, tt.lacks)
+			}
+		})
+	}
+}
+
+func TestGateBuild_ArgsAndTarget_RefusedWithoutFeature(t *testing.T) {
+	t.Parallel()
+	all := func(string) bool { return true }
+	none := func(string) bool { return false }
+	for _, tc := range []struct {
+		name    string
+		b       BuildParams
+		has     func(string) bool
+		refused bool
+	}{
+		{"plain build anywhere", BuildParams{Tag: "t"}, none, false},
+		{"args without the feature", BuildParams{Tag: "t", Args: map[string]string{"A": "b"}}, none, true},
+		{"target without the feature", BuildParams{Tag: "t", Target: "dev"}, none, true},
+		{"both with the feature", BuildParams{Tag: "t", Args: map[string]string{"A": "b"}, Target: "dev"}, all, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := GateBuild(tc.b, "api", "pg", Version{Build: "0.1.0", Proto: 1}, tc.has)
+			var fe *FeatureError
+			if got := errors.As(err, &fe) && fe.Feature == FeatBuildArgs; got != tc.refused {
+				t.Fatalf("err = %v, refused %v", err, tc.refused)
+			}
+			if tc.refused && !strings.Contains(err.Error(), "pg can't build api with its build.args") {
+				t.Errorf("message %q", err)
 			}
 		})
 	}

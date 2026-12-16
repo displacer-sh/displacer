@@ -45,7 +45,8 @@ func (e *Engine) Create(ctx context.Context, s engine.Spec) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	pod.Volumes, pod.Containers[0].VolumeMounts = vols, mounts
+	pod.Volumes = append(pod.Volumes, vols...)
+	pod.Containers[0].VolumeMounts = append(pod.Containers[0].VolumeMounts, mounts...)
 	if secret, err := e.pullSecret(ctx, ns, s.Image, s.PullAuth); err != nil {
 		return "", fmt.Errorf("%s: %w", s.Name, err)
 	} else if secret != "" {

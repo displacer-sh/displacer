@@ -27,7 +27,8 @@ type Spec struct {
 	// volumes up front, like Kubernetes, makes a new one that size.
 	// Docker ignores it.
 	VolumeRequests map[string]int64
-	ExtraHosts     []string
+	// Options are the rest of the service's compose settings.
+	Options Options
 	// Scope is where the workload runs, as made by EnsureScope.
 	Scope string
 	// Aliases are the workload's names in Scope.
@@ -62,6 +63,10 @@ type Build struct {
 	Push string
 	// PushAuth is Push's login, in the same form as Spec.PullAuth.
 	PushAuth string
+	// Args are the build's arguments and Target the stage it builds;
+	// empty for none and the last stage.
+	Args   map[string]string
+	Target string
 }
 
 // Healthcheck is a compose healthcheck.

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/spf13/cobra"
 
@@ -70,6 +71,11 @@ func runUp(ctx context.Context, e *env, o upOptions) error {
 	}
 	if !ident.IsOverlay() {
 		warnUnkept(proj)
+	}
+	if o.quiet { // otherwise the daemon's events say them
+		for _, w := range proj.Warnings() {
+			fmt.Fprintln(os.Stderr, "warning: "+w)
+		}
 	}
 	if firstUp(ident.IsOverlay(), proj.Dir, o.reset) && !o.yes && interactive() {
 		p, err := e.newPlan(ctx, proj, proj.Dir, o.remote)

@@ -32,8 +32,9 @@ type fakeDocker struct {
 	pulls      []fakePull                         // every image pull, in order
 }
 
-// fakePull is one image pull: what was asked for, with which X-Registry-Auth.
-type fakePull struct{ Ref, Auth string }
+// fakePull is one image pull: what was asked for, with which X-Registry-Auth,
+// for which platform ("" for the engine's own).
+type fakePull struct{ Ref, Auth, Platform string }
 
 type fakeContainer struct {
 	name, image string
@@ -54,6 +55,10 @@ type fakeCreate struct {
 	Env     []string
 	Labels  map[string]string
 	Restart string // HostConfig.RestartPolicy.Name
+	// WorkingDir, CapAdd and Platform stand for the compose options.
+	WorkingDir string
+	CapAdd     []string
+	Platform   string // the create's platform query
 }
 
 // newFakeDocker serves a fakeDocker and returns it with a client for it.
@@ -105,7 +110,7 @@ func (f *fakeDocker) serve(w http.ResponseWriter, req *http.Request) {
 	case parts[0] == "images" && parts[1] == "create" && req.Method == http.MethodPost:
 		q := req.URL.Query()
 		ref := q.Get("fromImage") + ":" + q.Get("tag")
-		f.pulls = append(f.pulls, fakePull{Ref: ref, Auth: req.Header.Get("X-Registry-Auth")})
+		f.pulls = append(f.pulls, fakePull{Ref: ref, Auth: req.Header.Get("X-Registry-Auth"), Platform: q.Get("platform")})
 		f.images[ref] = true
 		reply(w, map[string]string{"status": "pulled"})
 	case parts[0] == "images" && len(parts) > 2 && parts[len(parts)-1] == "json" && req.Method == http.MethodGet:
@@ -153,13 +158,18 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 			User       string
 			Env        []string
 			Labels     map[string]string
-			HostConfig struct{ RestartPolicy struct{ Name string } }
+			WorkingDir string
+			HostConfig struct {
+				RestartPolicy struct{ Name string }
+				CapAdd        []string
+			}
 		}
 		_ = json.NewDecoder(req.Body).Decode(&body)
 		name := req.URL.Query().Get("name")
 		f.containers[name] = &fakeContainer{name: name, image: body.Image, labels: body.Labels}
 		f.created = append(f.created, fakeCreate{Name: name, User: body.User, Env: body.Env, Labels: body.Labels,
-			Restart: body.HostConfig.RestartPolicy.Name})
+			Restart: body.HostConfig.RestartPolicy.Name, WorkingDir: body.WorkingDir, CapAdd: body.HostConfig.CapAdd,
+			Platform: req.URL.Query().Get("platform")})
 		reply(w, map[string]string{"Id": "id-" + name})
 		return
 	}

@@ -166,7 +166,7 @@ func (e *Engine) ImageBuild(ctx context.Context, tarCtx io.Reader, b engine.Buil
 	}
 	_, err = c.Solve(ctx, nil, bk.SolveOpt{
 		Frontend:      "dockerfile.v0",
-		FrontendAttrs: map[string]string{"filename": dockerfile},
+		FrontendAttrs: frontendAttrs(dockerfile, b),
 		LocalMounts:   map[string]fsutil.FS{"context": fs, "dockerfile": fs},
 		Exports:       []bk.ExportEntry{{Type: bk.ExporterImage, Attrs: attrs}},
 		Session:       session,
@@ -206,4 +206,17 @@ func (e *Engine) builtImage(ctx context.Context, tag, prefix, auth string) (imag
 	}
 	repo, _ := builtRepo(tag)
 	return t.pull + "/" + repo + "@" + d.Digest.String(), t.auth, nil
+}
+
+// frontendAttrs is the Dockerfile frontend's options for b: its file, and
+// its args and target as BuildKit names them.
+func frontendAttrs(dockerfile string, b engine.Build) map[string]string {
+	attrs := map[string]string{"filename": dockerfile}
+	for k, v := range b.Args {
+		attrs["build-arg:"+k] = v
+	}
+	if b.Target != "" {
+		attrs["target"] = b.Target
+	}
+	return attrs
 }

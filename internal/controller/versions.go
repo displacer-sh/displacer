@@ -132,8 +132,13 @@ func (c *Controller) checkSpec(ctx context.Context, svc, n string) error {
 	if err != nil {
 		return err
 	}
-	_, _, err = wire.GateSpec(c.runSpec(svc, n), n, v.Version, v.Has)
-	return err
+	if _, _, err = wire.GateSpec(c.runSpec(svc, n), n, v.Version, v.Has); err != nil {
+		return err
+	}
+	if s := c.proj.Services[svc]; s.Build != nil {
+		return wire.GateBuild(BuildParamsFor(s, ""), svc, n, v.Version, v.Has)
+	}
+	return nil
 }
 
 // specWarnings says which of svc's settings node n's build doesn't honor,

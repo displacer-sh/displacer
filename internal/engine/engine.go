@@ -115,7 +115,7 @@ type Images interface {
 	Image(ctx context.Context, ref string) (ImageInfo, error)
 	// PullImage pulls ref with auth, a login in Docker's X-Registry-Auth
 	// form. An empty auth pulls anonymously.
-	PullImage(ctx context.Context, ref, auth string) error
+	PullImage(ctx context.Context, ref, auth, platform string) error
 	// EnsureImage pulls ref anonymously if it isn't here.
 	EnsureImage(ctx context.Context, ref string) error
 	// ImagesInUse is the IDs of the images every workload was made from.
@@ -180,4 +180,7 @@ type Caps struct {
 	// Kubernetes claim. A move checks its data against the volume's size
 	// first.
 	SizedVolumes bool
+	// Unsupported is the compose attributes, by their names in
+	// wire.RunOptions.Names, that the engine can't apply.
+	Unsupported []string
 }

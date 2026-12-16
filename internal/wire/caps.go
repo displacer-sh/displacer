@@ -11,6 +11,10 @@ type Caps struct {
 	// Added with volume sizes: an older agent leaves it out, and refuses
 	// an oversized volume only once its copy has begun.
 	SizedVolumes bool `json:"sizedVolumes,omitempty"` // a volume's size is fixed when it's made
+	// Unsupported is the compose attributes (RunOptions.Names) its engine
+	// can't apply. Added with FeatRunOptions: a node without that feature
+	// is refused every one of them anyway.
+	Unsupported []string `json:"unsupported,omitempty"`
 }
 
 // DockerCaps is what every node could do before nodes said: a Docker

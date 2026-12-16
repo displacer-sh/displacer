@@ -264,10 +264,19 @@ func unsupported(err error) error {
 }
 
 // Build builds an image on the node from a tar build context.
+// A node that can't build with the args and target asked for is refused.
 func (r *RemoteNode) Build(ctx context.Context, bp wire.BuildParams, t io.Reader) error {
 	p, err := r.get()
 	if err != nil {
 		return err
+	}
+	v, err := r.Version(ctx)
+	if err != nil {
+		return err
+	}
+	var fe *wire.FeatureError
+	if errors.As(wire.GateBuild(bp, bp.Tag, r.name, v.Version, v.Has), &fe) {
+		return featureErr{fe}
 	}
 	return p.Build(ctx, bp, t)
 }

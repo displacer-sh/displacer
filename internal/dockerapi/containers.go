@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net/netip"
 	"strconv"
 	"time"
@@ -59,17 +60,25 @@ func (c *Client) ContainerCreate(ctx context.Context, s ContainerSpec) (string, 
 	if s.Job {
 		restart = container.RestartPolicy{Name: container.RestartPolicyDisabled}
 	}
+	hc := &container.HostConfig{
+		PortBindings:  bindings,
+		Binds:         s.Binds,
+		RestartPolicy: restart,
+		Resources:     container.Resources{Memory: s.Memory, NanoCPUs: s.NanoCPUs},
+	}
+	if err := applyOptions(s.Options, cfg, hc); err != nil {
+		return "", fmt.Errorf("%s: %w", s.Name, err)
+	}
+	platform, err := platformOf(s.Options.Platform)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", s.Name, err)
+	}
 	res, err := c.api.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Name:   s.Name,
-		Config: cfg,
-		HostConfig: &container.HostConfig{
-			PortBindings:  bindings,
-			Binds:         s.Binds,
-			ExtraHosts:    s.ExtraHosts,
-			RestartPolicy: restart,
-			Resources:     container.Resources{Memory: s.Memory, NanoCPUs: s.NanoCPUs},
-		},
+		Name:             s.Name,
+		Config:           cfg,
+		HostConfig:       hc,
 		NetworkingConfig: netCfg,
+		Platform:         platform,
 	})
 	return res.ID, wrap(err)
 }

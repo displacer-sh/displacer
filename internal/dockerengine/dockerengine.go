@@ -55,8 +55,12 @@ func (e *Engine) Create(ctx context.Context, s engine.Spec) (string, error) {
 // Start starts a container.
 func (e *Engine) Start(ctx context.Context, id string) error { return e.D.ContainerStart(ctx, id) }
 
-// Stop stops a container and keeps it.
+// Stop stops a container and keeps it. A container made with its own
+// stop_grace_period gets that instead of timeout.
 func (e *Engine) Stop(ctx context.Context, id string, timeout time.Duration) error {
+	if ci, err := e.D.ContainerInspect(ctx, id); err == nil && ci.Config != nil && ci.Config.StopTimeout != nil {
+		timeout = time.Duration(*ci.Config.StopTimeout) * time.Second
+	}
 	return e.D.ContainerStop(ctx, id, timeout)
 }
 
@@ -153,9 +157,9 @@ func (e *Engine) Image(ctx context.Context, ref string) (engine.ImageInfo, error
 	return e.D.Image(ctx, ref)
 }
 
-// PullImage pulls ref with auth.
-func (e *Engine) PullImage(ctx context.Context, ref, auth string) error {
-	return e.D.PullImage(ctx, ref, auth)
+// PullImage pulls ref with auth, for platform ("" is the engine's own).
+func (e *Engine) PullImage(ctx context.Context, ref, auth, platform string) error {
+	return e.D.PullImage(ctx, ref, auth, platform)
 }
 
 // EnsureImage pulls ref anonymously if it isn't here.
@@ -175,7 +179,7 @@ func (e *Engine) ImageTags(ctx context.Context) ([]string, error) { return e.D.I
 // ImageBuild builds b.Tag on the engine. It ignores b.Push, since a Docker
 // build stays in the engine's own store.
 func (e *Engine) ImageBuild(ctx context.Context, tarCtx io.Reader, b engine.Build) error {
-	return e.D.ImageBuild(ctx, tarCtx, b.Tag, b.Dockerfile)
+	return e.D.ImageBuild(ctx, tarCtx, b)
 }
 
 // Info reports the engine's machine.

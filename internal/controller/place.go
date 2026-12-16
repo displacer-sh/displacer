@@ -187,7 +187,7 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 		Project: id, Service: svc, Image: ImageTag(id, s), Pull: s.Build == nil,
 		Cmd: s.Command, Entrypoint: s.Entrypoint, User: s.User, Env: slices.Clone(s.Env), Ports: s.Ports,
 		DependsOn: s.DependsOn, Sleep: s.Sleep, Memory: s.Memory, NanoCPUs: int64(s.CPUs * 1e9),
-		Job: s.IsJob(),
+		Job: s.IsJob(), Run: s.Run,
 	}
 	for i, v := range s.Volumes {
 		src := v.Source
@@ -225,5 +225,10 @@ func (c *Controller) build(ctx context.Context, n Node, s *compose.Service, tag 
 		return fmt.Errorf("build context for %s: %w", s.Name, err)
 	}
 	defer func() { _ = tarCtx.Close() }()
-	return n.Build(ctx, wire.BuildParams{Tag: tag, Dockerfile: s.Build.Dockerfile}, tarCtx)
+	return n.Build(ctx, BuildParamsFor(s, tag), tarCtx)
+}
+
+// BuildParamsFor is the build of s, tagged tag.
+func BuildParamsFor(s *compose.Service, tag string) wire.BuildParams {
+	return wire.BuildParams{Tag: tag, Dockerfile: s.Build.Dockerfile, Args: s.Build.Args, Target: s.Build.Target}
 }

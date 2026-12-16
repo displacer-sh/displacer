@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
+
+	"displacer.sh/displacer/internal/wire"
 )
 
 // convert turns a compose-go service into a displacer Service.
@@ -25,6 +27,14 @@ func convert(sc types.ServiceConfig) (*Service, error) {
 	if err = getExt(sc.Extensions, &ext); err != nil {
 		return nil, err
 	}
+	if err := refuseUnapplied(sc); err != nil {
+		return nil, err
+	}
+	warn := func(format string, args ...any) { s.Warnings = append(s.Warnings, fmt.Sprintf(format, args...)) }
+	warnUnapplied(sc, warn)
+	if s.Run, err = runOptions(sc, warn); err != nil {
+		return nil, err
+	}
 	if ext.Placement != "" {
 		if !validNodeName(ext.Placement) {
 			return nil, fmt.Errorf("x-displacer.placement must be a node name (or local or remote), got %q", ext.Placement)
@@ -33,7 +43,15 @@ func convert(sc types.ServiceConfig) (*Service, error) {
 	}
 
 	if sc.Build != nil {
-		s.Build = &Build{Context: sc.Build.Context, Dockerfile: sc.Build.Dockerfile}
+		s.Build = &Build{Context: sc.Build.Context, Dockerfile: sc.Build.Dockerfile, Target: sc.Build.Target}
+		for k, v := range sc.Build.Args {
+			if v != nil {
+				if s.Build.Args == nil {
+					s.Build.Args = map[string]string{}
+				}
+				s.Build.Args[k] = *v
+			}
+		}
 	}
 	if s.Image == "" && s.Build == nil {
 		return nil, fmt.Errorf("needs image or build")
@@ -46,13 +64,8 @@ func convert(sc types.ServiceConfig) (*Service, error) {
 	if s.HTTPPort, err = httpPort(s, ext.HTTPPort); err != nil {
 		return nil, err
 	}
-	for _, v := range sc.Volumes {
-		s.Volumes = append(s.Volumes, Volume{
-			Source: v.Source,
-			Target: v.Target,
-			Bind:   v.Type == types.VolumeTypeBind,
-			RO:     v.ReadOnly,
-		})
+	if err := convertVolumes(s, sc.Volumes); err != nil {
+		return nil, err
 	}
 	for d := range sc.DependsOn {
 		s.DependsOn = append(s.DependsOn, d)
@@ -68,6 +81,30 @@ func convert(sc types.ServiceConfig) (*Service, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// convertVolumes fills Volumes from binds and named volumes, and adds
+// tmpfs volumes to the run options' tmpfs.
+func convertVolumes(s *Service, vs []types.ServiceVolumeConfig) error {
+	for _, v := range vs {
+		switch v.Type {
+		case types.VolumeTypeBind, types.VolumeTypeVolume, "":
+			s.Volumes = append(s.Volumes, Volume{
+				Source: v.Source,
+				Target: v.Target,
+				Bind:   v.Type == types.VolumeTypeBind,
+				RO:     v.ReadOnly,
+			})
+		case types.VolumeTypeTmpfs:
+			if s.Run == nil {
+				s.Run = &wire.RunOptions{}
+			}
+			s.Run.Tmpfs = append(s.Run.Tmpfs, tmpfsString(v))
+		default:
+			return fmt.Errorf("volumes %s: type %s isn't supported: use a bind mount or a named volume", v.Target, v.Type)
+		}
+	}
+	return nil
 }
 
 // applyModes checks and sets the x-displacer keys that take one of a few

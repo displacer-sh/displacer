@@ -35,6 +35,10 @@ type ServiceSpec struct {
 	// Job is a one-shot service (compose.Service.Job): it runs with no
 	// restart policy, and RunService returns once it has exited 0.
 	Job bool `json:"job,omitempty"`
+	// Run is the rest of the service's compose settings for its container
+	// (working_dir, cap_add, tmpfs and others): nil sets none. A node
+	// without FeatRunOptions is refused a spec that sets any.
+	Run *RunOptions `json:"run,omitempty"`
 }
 
 // Healthcheck is a service's compose healthcheck. Interval and Timeout are
@@ -99,6 +103,11 @@ type ImageWarmed struct {
 type BuildParams struct {
 	Tag        string `json:"tag"`
 	Dockerfile string `json:"dockerfile,omitempty"`
+	// Args are compose's build.args and Target its build.target. A node
+	// without FeatBuildArgs is refused a build that sets either
+	// (GateBuild): the image would come out wrong.
+	Args   map[string]string `json:"args,omitempty"`
+	Target string            `json:"target,omitempty"`
 }
 
 // ContainerState is one row of a node's status.

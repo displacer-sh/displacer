@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"displacer.sh/displacer/internal/wire"
 )
 
 // Placement aliases a service may use in x-displacer.placement; any other
@@ -73,6 +75,12 @@ type Service struct {
 	// container on a team base each time main moves, once the base's
 	// services are up (the app's migrations).
 	Migrate []string
+	// Run is the rest of the compose settings for how its container runs
+	// (working_dir, cap_add, tmpfs and the like); nil if it sets none.
+	Run *wire.RunOptions
+	// Warnings name the compose attributes the service sets that
+	// displacer reads but doesn't apply (unapplied.go).
+	Warnings []string
 }
 
 // SleepNever is x-displacer.sleep: never.
@@ -88,6 +96,10 @@ const (
 type Build struct {
 	Context    string // absolute
 	Dockerfile string
+	// Args are build.args, resolved; an arg left without a value is
+	// dropped, as Docker drops it. Target is build.target.
+	Args   map[string]string
+	Target string
 }
 
 // PortMapping is one published port.
@@ -124,6 +136,18 @@ func (s *Service) HasBind() bool {
 		}
 	}
 	return false
+}
+
+// Warnings is every service's warnings, each starting with its service's
+// name, in service order.
+func (p *Project) Warnings() []string {
+	var out []string
+	for _, n := range p.SortedNames() {
+		for _, w := range p.Services[n].Warnings {
+			out = append(out, "service "+n+": "+w)
+		}
+	}
+	return out
 }
 
 // SortedNames returns service names in a stable order.

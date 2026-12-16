@@ -47,8 +47,12 @@ func podSpec(s engine.Spec) (corev1.PodSpec, error) {
 		c.SecurityContext = sc
 	}
 	c.ReadinessProbe = probe(s.Health)
-	return corev1.PodSpec{Containers: []corev1.Container{c}, EnableServiceLinks: ptr.To(false),
-		TerminationGracePeriodSeconds: ptr.To[int64](10)}, nil
+	pod := corev1.PodSpec{Containers: []corev1.Container{c}, EnableServiceLinks: ptr.To(false),
+		TerminationGracePeriodSeconds: ptr.To[int64](10)}
+	if err := applyOptions(&pod, s.Options); err != nil {
+		return corev1.PodSpec{}, fmt.Errorf("%s: %w", s.Name, err)
+	}
+	return pod, nil
 }
 
 // securityContext returns compose's user: as a pod needs it, which is

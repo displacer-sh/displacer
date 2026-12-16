@@ -12,6 +12,7 @@ import (
 	"displacer.sh/displacer/internal/policy"
 	"displacer.sh/displacer/internal/registry"
 	"displacer.sh/displacer/internal/statefile"
+	"displacer.sh/displacer/internal/wire"
 )
 
 // privateCheckTTL is how long a successful check of a private image
@@ -33,15 +34,30 @@ type privateBook struct {
 // shows it's public. The package doc's "Private registries" section says
 // which login a pull uses.
 func (r *Runtime) ensurePulled(ctx context.Context, ref string) (bool, error) {
+	return r.pullAs(ctx, ref, pullHow{})
+}
+
+// pullHow is a service's pull_policy and platform.
+type pullHow struct{ policy, platform string }
+
+// pullAs is ensurePulled by a service's pull_policy and platform. Always
+// pulls even when ref is here, as does a platform, since a ref that's here
+// may be another platform's (a pull of what's current costs little). Never
+// pulls nothing and refuses a ref that isn't here.
+func (r *Runtime) pullAs(ctx context.Context, ref string, how pullHow) (bool, error) {
 	present, err := r.HasImage(ctx, ref)
 	if err != nil {
 		return false, err
 	}
 	login := r.login(ctx, ref)
-	if present {
+	force := how.policy == wire.PullAlways || how.platform != ""
+	switch {
+	case how.policy == wire.PullNever && !present:
+		return false, fmt.Errorf("%s isn't on this machine, and its pull_policy is never", ref)
+	case how.policy == wire.PullNever, present && !force:
 		return false, r.mayUse(ctx, ref, login)
 	}
-	if err := r.Engine.PullImage(ctx, ref, login.Header()); err != nil {
+	if err := r.Engine.PullImage(ctx, ref, login.Header(), how.platform); err != nil {
 		if login.Anonymous() {
 			return false, err
 		}

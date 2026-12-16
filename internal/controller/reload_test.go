@@ -126,6 +126,10 @@ func TestReload_Base_StartsOnlyWhatChanged(t *testing.T) {
 			p.Services["db"].Volumes = []compose.Volume{{Source: "data", Target: "/data", Size: 2 << 30}}
 			return p
 		}, []string{"laptop:run db"}, ReloadResult{Restarted: []string{"db"}}},
+		{"working_dir changed", func(p *compose.Project) *compose.Project {
+			p.Services["api"].Run = &wire.RunOptions{WorkingDir: "/srv"}
+			return p
+		}, []string{"laptop:run api"}, ReloadResult{Restarted: []string{"api"}}},
 		{"service added", func(p *compose.Project) *compose.Project {
 			p.Services["web"] = &compose.Service{Name: "web", Image: "img/web"}
 			return p

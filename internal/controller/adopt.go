@@ -54,6 +54,13 @@ func (c *Controller) fingerprintOf(svc string, spec wire.ServiceSpec) string {
 			return ""
 		}
 		src = "dockerfile=" + s.Build.Dockerfile + "\x00" + h
+		if len(s.Build.Args) > 0 || s.Build.Target != "" { // a build without them hashes as it did before
+			b, _ := json.Marshal(struct {
+				Args   map[string]string
+				Target string
+			}{s.Build.Args, s.Build.Target})
+			src += "\x00" + string(b)
+		}
 	}
 	return specFingerprint(spec, src)
 }

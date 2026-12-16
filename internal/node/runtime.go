@@ -231,5 +231,6 @@ func (r *Runtime) Teardown(ctx context.Context, project string) error {
 func (r *Runtime) Caps() wire.Caps {
 	c := r.Engine.Caps()
 	return wire.Caps{Engine: r.Engine.Kind(), BindMounts: c.BindMounts, Build: c.Build,
-		LocalImages: c.LocalImages, VolumeMoves: c.VolumeMoves, SizedVolumes: c.SizedVolumes}
+		LocalImages: c.LocalImages, VolumeMoves: c.VolumeMoves, SizedVolumes: c.SizedVolumes,
+		Unsupported: c.Unsupported}
 }

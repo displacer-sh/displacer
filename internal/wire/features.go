@@ -54,6 +54,8 @@ const (
 	FeatAgentLogs      = "agentLogs"      // OpAgentLogs
 	FeatHubNodeTokens  = "hubNodeTokens"  // MHubNodeToken: hubs
 	FeatHubStatus      = "hubStatus"      // MHubStatus, MGitHubStatus: hubs
+	FeatRunOptions     = "runOptions"     // ServiceSpec.Run, Caps.Unsupported
+	FeatBuildArgs      = "buildArgs"      // BuildParams.Args and Target
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -85,6 +87,8 @@ var Features = []Feature{
 	{FeatAgentLogs, 1, FirstRelease, "show its own log", ""},
 	{FeatHubNodeTokens, 1, FirstRelease, "make one-time tokens for new servers (machine new)", ""},
 	{FeatHubStatus, 1, "0.2.0", "report its links, relays and GitHub App to a control plane", ""},
+	{FeatRunOptions, 1, "0.2.0", "run a service with compose's working_dir, cap_add, tmpfs and the like", ""},
+	{FeatBuildArgs, 1, "0.2.0", "build with compose's build.args and build.target", ""},
 }
 
 // LookupFeature returns the feature named name.

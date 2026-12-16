@@ -3,6 +3,7 @@ package wire
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // ErrNoFeature is wrapped by every FeatureError.
@@ -79,6 +80,9 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 	if s.Environment != "" && !has(FeatEnvironments) {
 		return refuse(FeatEnvironments, "give "+s.Service+" environment "+s.Environment+"'s secrets")
 	}
+	if names := s.Run.Names(); len(names) > 0 && !has(FeatRunOptions) {
+		return refuse(FeatRunOptions, "run "+s.Service+" with its "+strings.Join(names, ", "))
+	}
 	var dropped []Dropped
 	if (s.Memory != 0 || s.NanoCPUs != 0) && !has(FeatLimits) {
 		s.Memory, s.NanoCPUs = 0, 0
@@ -95,6 +99,16 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 		dropped = append(dropped, Dropped{Setting: "x-displacer.size on its volumes", Feature: FeatVolumeSizes})
 	}
 	return s, dropped, nil
+}
+
+// GateBuild refuses a build of name (a service or its tag) with args or a
+// target for a node without FeatBuildArgs, by has. A legacy node is
+// refused too: it would build without them.
+func GateBuild(b BuildParams, name, node string, v Version, has func(string) bool) error {
+	if len(b.Args) == 0 && b.Target == "" || has(FeatBuildArgs) {
+		return nil
+	}
+	return &FeatureError{Node: node, Version: v, Feature: FeatBuildArgs, What: "build " + name + " with its build.args and build.target"}
 }
 
 // DroppedNote is the warning for settings GateSpec dropped.

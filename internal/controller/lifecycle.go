@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 
 	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/wire"
@@ -31,6 +33,9 @@ func (c *Controller) Up(ctx context.Context) error {
 func (c *Controller) up(ctx context.Context) error {
 	if err := c.loadState(); err != nil {
 		return err
+	}
+	for _, w := range c.proj.Warnings() {
+		c.event("warning: %s", w)
 	}
 	if err := c.ensureStateDir(); err != nil {
 		return err
@@ -270,10 +275,24 @@ func canRun(s *compose.Service, svc, n string, caps wire.Caps) error {
 		why = "is built from source, and " + caps.Engine + " runs only images from a registry"
 	case hasNamed(s) && !caps.VolumeMoves:
 		why = "has named volumes, and they can't be moved there yet"
+	case len(unsupportedBy(s, caps)) > 0:
+		why = "sets " + strings.Join(unsupportedBy(s, caps), ", ") + ", which " + caps.Engine + " can't apply"
 	default:
 		return nil
 	}
 	return fmt.Errorf("%s %s, so it can't run on %s (%s)", svc, why, n, caps.Engine)
+}
+
+// unsupportedBy is the compose attributes s sets that caps's engine can't
+// apply.
+func unsupportedBy(s *compose.Service, caps wire.Caps) []string {
+	var out []string
+	for _, n := range s.Run.Names() {
+		if slices.Contains(caps.Unsupported, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // start builds (if needed) and runs the real container on node n, and
