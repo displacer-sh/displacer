@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -58,7 +59,7 @@ func (r *Runtime) pullAs(ctx context.Context, ref string, how pullHow) (bool, er
 		return false, r.mayUse(ctx, ref, login)
 	}
 	if err := r.Engine.PullImage(ctx, ref, login.Header(), how.platform); err != nil {
-		if login.Anonymous() {
+		if login.Source == "" {
 			return false, err
 		}
 		return false, fmt.Errorf("pulling with the login from %s: %w", login.Source, err)
@@ -79,7 +80,7 @@ func (r *Runtime) login(ctx context.Context, ref string) registry.Login {
 		}
 		for _, tl := range registry.Matching(all, ref) {
 			if r.allow(ctx, policy.Run, "pull", "", "", tl.Env) == nil {
-				return tl.Login
+				return r.teamAuth(ctx, tl).Login
 			}
 		}
 	}
@@ -95,6 +96,19 @@ func (r *Runtime) login(ctx context.Context, ref string) registry.Login {
 	return registry.Login{}
 }
 
+// teamAuth fills in an ECR login's password, got with this machine's own
+// AWS credentials, only once a pull has picked it, so an ECR login never
+// slows a pull it doesn't cover. A failure leaves the login without
+// credentials and says why in its Source, which the pull's error names.
+func (r *Runtime) teamAuth(ctx context.Context, tl registry.TeamLogin) registry.TeamLogin {
+	out, err := r.ecr.Login(ctx, tl)
+	if err != nil {
+		r.opts.Log.Warn("no ECR password", "env", tl.Env, "err", err, "cause", errors.Unwrap(err))
+		out.Login.Source += ", which got no ECR password: " + err.Error()
+	}
+	return out
+}
+
 // buildTarget is the team registry the person behind ctx pushes builds
 // to, and its login: the first login marked --push that the policy lets
 // them use here. None is the engine's own place.
@@ -108,7 +122,7 @@ func (r *Runtime) buildTarget(ctx context.Context) (prefix string, login registr
 	}
 	for _, tl := range registry.Pushers(all) {
 		if r.allow(ctx, policy.Run, "build", "", "", tl.Env) == nil {
-			return tl.Prefix, tl.Login
+			return tl.Prefix, r.teamAuth(ctx, tl).Login
 		}
 	}
 	return "", registry.Login{}
@@ -127,7 +141,7 @@ func (r *Runtime) pushLogins(ctx context.Context) map[string]string {
 	}
 	for _, tl := range registry.Pushers(all) {
 		if _, ok := out[tl.Prefix]; !ok {
-			out[tl.Prefix] = tl.Login.Header()
+			out[tl.Prefix] = r.teamAuth(ctx, tl).Login.Header()
 		}
 	}
 	return out

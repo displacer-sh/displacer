@@ -11,8 +11,10 @@ import (
 
 // A team's registry logins are team environments whose names start with
 // EnvPrefix. Each holds one login: REGISTRY (the host, or a host and path
-// prefix it is for: "ghcr.io/acme"), USERNAME and PASSWORD (a password or
-// token), sealed to the machines that pull with it like any environment.
+// prefix it is for: "ghcr.io/acme"), then USERNAME and PASSWORD (a password
+// or token), or for Amazon ECR AUTH=aws and no secret at all: each machine
+// uses its own AWS credentials (ecr.go). It's sealed to the machines that
+// pull with it like any environment.
 // Using one is running in that environment as far as the team's policy
 // goes: owners and admins may, others where a grant names it.
 const EnvPrefix = "registry."
@@ -24,6 +26,9 @@ const (
 	KeyPassword = "PASSWORD"
 	// KeyPush is "true" on the login builds push to (BuildTarget).
 	KeyPush = "PUSH"
+	// KeyAuth is how a login authenticates when it holds no password:
+	// AuthAWS for ECR with the machine's own AWS credentials.
+	KeyAuth = "AUTH"
 )
 
 // IsEnv reports whether an environment name is a registry login's.
@@ -36,6 +41,9 @@ type TeamLogin struct {
 	// Prefix is what the login is for, from its REGISTRY value.
 	Prefix string
 	Login  Login
+	// ECRRegion is set for an ECR login that pulls with the machine's own
+	// AWS credentials (ECR.Login fills in Login); "" for any other login.
+	ECRRegion string
 	// Push means builds on a cluster go under Prefix/displacer/ with this
 	// login.
 	Push bool
@@ -50,14 +58,22 @@ func FromEnv(env string, values map[string]string) (TeamLogin, error) {
 		return TeamLogin{}, fmt.Errorf("not a registry environment: its name must start with %q", EnvPrefix)
 	case prefix == "":
 		return TeamLogin{}, errors.New(env + " has no " + KeyRegistry + " (the host, or host/path prefix, it logs in to)")
-	case values[KeyUsername] == "" || values[KeyPassword] == "":
-		return TeamLogin{}, errors.New(env + " needs both " + KeyUsername + " and " + KeyPassword)
 	}
-	return TeamLogin{Env: env, Prefix: prefix, Login: Login{
-		Source: "environment " + env,
-		Scope:  "env:" + env,
-		Auth:   authn.AuthConfig{Username: values[KeyUsername], Password: values[KeyPassword]},
-	}, Push: values[KeyPush] == "true"}, nil
+	tl := TeamLogin{Env: env, Prefix: prefix, Login: Login{Source: "environment " + env, Scope: "env:" + env},
+		Push: values[KeyPush] == "true"}
+	if values[KeyAuth] == AuthAWS {
+		region, ok := ECRRegion(prefix)
+		if !ok {
+			return TeamLogin{}, errors.New(env + " pulls with AWS credentials, but its " + KeyRegistry + " isn't an ECR registry (ACCOUNT.dkr.ecr.REGION.amazonaws.com)")
+		}
+		tl.ECRRegion = region
+		return tl, nil
+	}
+	if values[KeyUsername] == "" || values[KeyPassword] == "" {
+		return TeamLogin{}, errors.New(env + " needs both " + KeyUsername + " and " + KeyPassword + ", or for ECR " + KeyAuth + "=" + AuthAWS)
+	}
+	tl.Login.Auth = authn.AuthConfig{Username: values[KeyUsername], Password: values[KeyPassword]}
+	return tl, nil
 }
 
 // BuildDir is where builds pushed with prefix go: every repository under

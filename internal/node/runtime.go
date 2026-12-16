@@ -110,15 +110,16 @@ type Runtime struct {
 	mu      sync.Mutex
 	proxies map[string]*proxy // key: project/service
 
-	stats    sampler     // machine stats (stats.go)
-	traffic  trafficBook // what the proxies carry (traffic.go)
-	tickets  ticketBook  // volumes this node expects (volumes.go)
-	warm     warmBook    // images pulled for warming (images.go)
-	private  privateBook // images pulled with a login (pull.go)
-	sleep    sleepBook   // idle sleep (sleep.go)
-	limitMu  sync.Mutex  // held from checking an owner's limits to starting (limits.go)
-	sharedMu sync.Mutex  // one shared-server change at a time (shared.go)
-	streams  streamBook  // open streams, by device and person (streams.go)
+	stats    sampler       // machine stats (stats.go)
+	traffic  trafficBook   // what the proxies carry (traffic.go)
+	tickets  ticketBook    // volumes this node expects (volumes.go)
+	warm     warmBook      // images pulled for warming (images.go)
+	private  privateBook   // images pulled with a login (pull.go)
+	ecr      *registry.ECR // ECR passwords for team ECR logins (pull.go)
+	sleep    sleepBook     // idle sleep (sleep.go)
+	limitMu  sync.Mutex    // held from checking an owner's limits to starting (limits.go)
+	sharedMu sync.Mutex    // one shared-server change at a time (shared.go)
+	streams  streamBook    // open streams, by device and person (streams.go)
 }
 
 // New is a runtime named name on engine d. It starts nothing: the caller
@@ -128,7 +129,7 @@ func New(d engine.Engine, name string, peers PeerDialer, opts Options) *Runtime 
 	if opts.Log == nil {
 		opts.Log = slog.Default()
 	}
-	return &Runtime{Engine: d, Name: name, Peers: peers, opts: opts, proxies: map[string]*proxy{}}
+	return &Runtime{Engine: d, Name: name, Peers: peers, opts: opts, proxies: map[string]*proxy{}, ecr: registry.NewECR()}
 }
 
 // StateAsleep is a service container's state while it sleeps: stopped

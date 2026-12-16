@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
@@ -212,5 +213,45 @@ func TestForgetBuilds_Docker_RemovesOnlyTheOwnersGoneBuilds(t *testing.T) {
 	}
 	if f.images["o1/displacer-demo-gone-api:dev"] || !f.images["o2/displacer-demo-gone-api:dev"] || !f.images["o1/displacer-demo-api:dev"] {
 		t.Errorf("images = %v", f.images)
+	}
+}
+
+func TestTeamAuth_ECRLogin_AsksAWSOnlyForItsImages(t *testing.T) {
+	const ecrHost = "123456789012.dkr.ecr.eu-west-2.amazonaws.com"
+	f, c := newFakeDocker(t)
+	ecrLogin, err := registry.FromEnv("registry.ecr", map[string]string{"REGISTRY": ecrHost, "AUTH": "aws"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := New(c, "devbox", nil, Options{
+		TeamLogins: func(context.Context) ([]registry.TeamLogin, error) { return []registry.TeamLogin{ecrLogin}, nil },
+	})
+	var asked []string
+	rt.ecr = registry.NewECRWith(func(_ context.Context, region string) (string, string, time.Time, error) {
+		asked = append(asked, region)
+		return "AWS", "ecr-pw", time.Now().Add(12 * time.Hour), nil
+	})
+	ctx := context.Background()
+	if err := rt.EnsureImage(ctx, "ghcr.io/acme/api:1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 0 {
+		t.Fatalf("a GHCR pull asked AWS: %v", asked)
+	}
+	if err := rt.EnsureImage(ctx, ecrHost+"/api:1"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := base64.URLEncoding.DecodeString(f.pulls[len(f.pulls)-1].Auth)
+	if len(asked) != 1 || asked[0] != "eu-west-2" || !strings.Contains(string(raw), `"password":"ecr-pw"`) {
+		t.Fatalf("asked %v, pulled with %s", asked, raw)
+	}
+
+	rt.ecr = registry.NewECRWith(func(context.Context, string) (string, string, time.Time, error) {
+		return "", "", time.Time{}, registry.NoAWSCredentials{Cause: errors.New("no EC2 IMDS role found")}
+	})
+	got := rt.teamAuth(ctx, ecrLogin)
+	if !got.Login.Anonymous() || !strings.Contains(got.Login.Source, "which got no ECR password: this machine has no AWS") ||
+		strings.Contains(got.Login.Source, "IMDS") {
+		t.Fatalf("failed login = %+v", got.Login)
 	}
 }

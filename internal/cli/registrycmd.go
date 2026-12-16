@@ -83,16 +83,24 @@ func listRegistries(cmd *cobra.Command, e *env) error {
 func newRegistryAddCmd(e *env) *cobra.Command {
 	var user string
 	var tags []string
-	var push bool
+	var push, aws bool
 	cmd := &cobra.Command{
-		Use:   "add NAME REGISTRY --username USER",
+		Use:   "add NAME REGISTRY (--username USER | --aws)",
 		Short: "Add or replace a registry login",
 		Long: `Add a registry login, or replace one. REGISTRY is the host the login is
-for, or a host and a path prefix. The password or token is read from stdin,
-or asked for when stdin is a terminal. It is never printed.
+for, or a host and a path prefix. The password or token is read from
+stdin, or asked for when stdin is a terminal. It is never printed.
 
   displacer registry add acme ghcr.io/acme --username acme-bot < token
-  displacer registry add ecr 123456789012.dkr.ecr.us-east-1.amazonaws.com --username AWS --tag cloud:aws
+  displacer registry add hub docker.io/acme --username acme-bot < token
+
+An Amazon ECR login holds no secret. With --aws, each server gets ECR
+passwords with the AWS credentials it already has: an EC2 instance role,
+EKS Pod Identity or IRSA, an ECS task role, or IAM Roles Anywhere off AWS.
+Its role needs ecr:GetAuthorizationToken and pull access to the
+repositories. displacer never stores or moves an AWS credential.
+
+  displacer registry add ecr 123456789012.dkr.ecr.us-east-1.amazonaws.com --aws --tag cloud:aws
 
 With --push, services built from source on a Kubernetes agent go to
 REGISTRY/displacer/<owner>/ with this login, instead of the registry inside
@@ -104,20 +112,36 @@ Docker agents keep building on the server.
   displacer registry add builds ghcr.io/acme --username acme-bot --push < token`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if user == "" {
-				return errors.New("--username is required")
-			}
-			if _, err := registry.Repo(strings.TrimSuffix(args[1], "/") + "/x"); err != nil {
+			prefix := strings.TrimSuffix(args[1], "/")
+			if _, err := registry.Repo(prefix + "/x"); err != nil {
 				return fmt.Errorf("%q isn't a registry host or prefix: %w", args[1], err)
 			}
-			pw, err := readSecret(cmd, "password or token for "+args[1]+": ")
-			if err != nil {
-				return err
+			_, isECR := registry.ECRRegion(prefix)
+			switch {
+			case user != "" && aws:
+				return errors.New("give --username or --aws, not both")
+			case aws && !isECR:
+				return fmt.Errorf("--aws is for Amazon ECR, and %s isn't an ECR registry (ACCOUNT.dkr.ecr.REGION.amazonaws.com)", args[1])
+			case isECR && !aws:
+				return errors.New("ECR passwords end after 12 hours: use --aws, and give each server an IAM role that may pull")
+			case user == "" && !aws:
+				return errors.New("--username is required")
+			}
+			// A login replaced with the other kind loses the old kind's keys.
+			set := map[string]string{registry.KeyRegistry: args[1], registry.KeyPush: strconv.FormatBool(push)}
+			unset := []string{registry.KeyUsername, registry.KeyPassword}
+			if aws {
+				set[registry.KeyAuth] = registry.AuthAWS
+			} else {
+				pw, err := readSecret(cmd, "password or token for "+args[1]+": ")
+				if err != nil {
+					return err
+				}
+				set[registry.KeyUsername], set[registry.KeyPassword] = user, pw
+				unset = []string{registry.KeyAuth}
 			}
 			off := false
-			in := daemon.EnvRequest{Name: registry.EnvPrefix + args[0], Laptops: &off, Set: map[string]string{
-				registry.KeyRegistry: args[1], registry.KeyUsername: user, registry.KeyPassword: pw,
-				registry.KeyPush: strconv.FormatBool(push)}}
+			in := daemon.EnvRequest{Name: registry.EnvPrefix + args[0], Laptops: &off, Set: set, Unset: unset}
 			if cmd.Flags().Changed("tag") {
 				in.Tags = &tags
 			}
@@ -125,6 +149,7 @@ Docker agents keep building on the server.
 		},
 	}
 	cmd.Flags().StringVar(&user, "username", "", "the login's user name")
+	cmd.Flags().BoolVar(&aws, "aws", false, "for Amazon ECR: pull with each server's own AWS credentials")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, "machine tags that pull with it (repeat); none means every machine")
 	cmd.Flags().BoolVar(&push, "push", false, "push builds on Kubernetes agents here (needs write access)")
 	return cmd
