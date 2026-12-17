@@ -19,11 +19,21 @@ func (s *lay) chipAt(path []Point, placed [][]Point) Point {
 	var segs [][2]Point
 	total := 0.0
 	for i := 0; i+1 < len(path); i++ {
-		if s.hubPoly != nil && (path[i] == s.hubC || path[i+1] == s.hubC) {
-			continue
+		a, b := path[i], path[i+1]
+		if s.hubPoly != nil && (a == s.hubC || b == s.hubC) {
+			// the stretch into the hub, clipped to the ground outside it
+			cut := s.o.HubRadius + 0.3
+			if dist(a, b) <= cut+0.1 {
+				continue
+			}
+			if a == s.hubC {
+				a = lerp(s.hubC, b, cut/dist(a, b))
+			} else {
+				b = lerp(s.hubC, a, cut/dist(a, b))
+			}
 		}
-		segs = append(segs, [2]Point{path[i], path[i+1]})
-		total += dist(path[i], path[i+1])
+		segs = append(segs, [2]Point{a, b})
+		total += dist(a, b)
 	}
 	at := func(u float64) Point {
 		for _, sg := range segs {

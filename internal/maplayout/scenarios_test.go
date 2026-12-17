@@ -156,6 +156,20 @@ func scenarioFleet(n, m int) Input {
 	return in
 }
 
+// scenarioHubbed is this Mac running six services, two empty servers
+// and a hub on its own, each server reached over the hub: a person who
+// has joined a hub and added a VM and a cluster.
+func scenarioHubbed() Input {
+	return keepRoutes(Input{
+		Hosts: []Host{hMac, {ID: "do", Name: "do", Kind: KindServer, Online: true}, {ID: "doks", Name: "doks", Kind: KindServer, Online: true}},
+		Hub:   &Hub{ID: "hub"},
+		Containers: []Container{c("web", "main", "mac"), c("api", "main", "mac"), c("db", "main", "mac"),
+			c("cache", "main", "mac"), c("worker", "main", "mac"), c("mail", "main", "mac")},
+		Links:  []Link{{A: "mac", B: "do", Kind: LinkRelayed}, {A: "mac", B: "doks", Kind: LinkRelayed}},
+		Routes: mainRoutes(),
+	})
+}
+
 type scenario struct {
 	name string
 	in   Input
@@ -165,6 +179,7 @@ func scenarios() []scenario {
 	return []scenario{
 		{"solo", scenarioSolo()}, {"two", scenarioTwo()}, {"nowt", scenarioNowt()}, {"offline", scenarioOffline()},
 		{"many", scenarioMany()}, {"fleet8", scenarioFleet(8, 40)}, {"fleet20", scenarioFleet(20, 120)},
-		{"one-host-100", scenarioFleet(1, 100)},
+		{"one-host-100", scenarioFleet(1, 100)}, {"hubbed", scenarioHubbed()},
+		{"lone", loneInput(false)}, {"lone-moved", loneInput(true)},
 	}
 }

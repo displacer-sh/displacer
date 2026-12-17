@@ -22,7 +22,7 @@ func loneInput(moved bool) Input {
 	return in
 }
 
-func TestLayout_OneSlotHosts_BandsRunOnGutters(t *testing.T) {
+func TestLayout_OneSlotHosts_BandsLeaveByEdges(t *testing.T) {
 	for _, moved := range []bool{false, true} {
 		r := Layout(loneInput(moved), Options{})
 		if len(r.Problems) > 0 {
@@ -30,15 +30,13 @@ func TestLayout_OneSlotHosts_BandsRunOnGutters(t *testing.T) {
 		}
 		hosts := hostByID(r)
 		for _, b := range r.Bands {
-			if len(b.Path) < 3 {
-				t.Errorf("moved %v: band %s is a straight line %v", moved, b.ID, b.Path)
+			if n := bandTurns(r, b); n > 0 {
+				t.Errorf("moved %v: band %s turns %d times: %v", moved, b.ID, n, b.Path)
 			}
 			for _, p := range b.Ports {
 				h := hosts[p.Host]
-				if held(r, p.Host) == 0 {
-					continue // an empty host is small: its bands leave by its corners
-				}
-				// a port sits on an edge, clear of its corners
+				// a port sits on an edge, clear of its corners, even on a
+				// small empty host
 				for _, c := range h.Polygon {
 					if dist(p.At, c) < 0.1 {
 						t.Errorf("moved %v: band %s leaves %s at its corner %v", moved, b.ID, p.Host, c)

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MapView, MapWorktree } from "../api/gen/daemon";
 import { DOT, FLASH_MS, dot, fieldOf, fnv, ground, landing, sparkAt } from "./field";
 import { base, count, downFor, elsewhere, landings, movingTo, placed, second, shown, synced } from "./format";
-import { PXU, RR, W, along, cxy, dpath, glide, hexpts, inPoly, pairOf, px, type XY } from "./geom";
+import { PXU, RR, W, along, cxy, dpath, glide, hexpts, inPoly, legs, pairOf, px, type XY } from "./geom";
 import { hash01, offsetPath } from "../../../shared/roads.js";
 
 const wt = (over: Partial<MapWorktree>): MapWorktree => ({
@@ -129,6 +129,25 @@ describe("geometry", () => {
     expect(g.L).toBe(20);
     expect(along(g, 15)).toEqual([10, 5]);
     expect(along(g, 99)).toEqual([10, 10]);
+  });
+  it("dots a band through the hub as two legs out from the hub", () => {
+    const pts: XY[] = [
+      [0, 0],
+      [50, 50],
+      [100, 0],
+    ];
+    expect(legs(pts, [50, 50])).toEqual([
+      [
+        [50, 50],
+        [0, 0],
+      ],
+      [
+        [50, 50],
+        [100, 0],
+      ],
+    ]);
+    expect(legs(pts, null)).toEqual([pts]);
+    expect(legs(pts, [7, 7])).toEqual([pts]);
   });
 });
 

@@ -109,18 +109,71 @@ export function stopAnim(): void {
 /**
  * fitView has the machines fill the canvas, centred, with the bands too,
  * since a band may swing out past the hosts. A lone host or two never grow
- * past FITMAX, so a tile stays a tile.
+ * past FITMAX, so a tile stays a tile. A card sits in the canvas's top
+ * right corner (one open, or the shown worktree's, which opens with the
+ * map): the map keeps as much of the canvas as it can with no machine
+ * under the card and no label past the right edge, down to the width
+ * beside the card.
  */
 export function fitView(S: Scene, now = false): void {
-  const f = fitOf(S);
+  const card = S.CW > 900 && cardShown(S);
+  const clash = (f: Fit) => (card && underCard(S, f)) || labelOut(S, f);
+  let f = fitOf(S, 0);
+  for (let cut = CUT_STEP; f && cut <= CARD_W && clash(f); cut += CUT_STEP) f = fitOf(S, cut);
   if (!f) return;
-  const { x0, x1, y0, y1, cw } = f;
-  const s2 = Math.min(FITMAX, f.s);
-  const to = { s: s2, tx: (cw - (x1 - x0) * s2) / 2 - x0 * s2, ty: (S.CH - (y1 - y0) * s2) / 2 - y0 * s2 };
+  const to = placed(S, f);
   if (now) {
     Object.assign(S.view, to);
     applyView(S);
   } else animateTo(S, to);
+}
+
+/** CARD_W is the width a card takes from the canvas; fitView gives it up CUT_STEP at a time. */
+const CARD_W = 264;
+const CUT_STEP = 24;
+
+type Fit = { x0: number; x1: number; y0: number; y1: number; cw: number; s: number };
+
+/** placed is the view that centres a fit in its width. */
+function placed(S: Scene, f: Fit): { s: number; tx: number; ty: number } {
+  const s = Math.min(FITMAX, f.s);
+  return { s, tx: (f.cw - (f.x1 - f.x0) * s) / 2 - f.x0 * s, ty: (S.CH - (f.y1 - f.y0) * s) / 2 - f.y0 * s };
+}
+
+/** cardShown says whether a card is in the corner, or is about to be. */
+function cardShown(S: Scene): boolean {
+  return (
+    !!S.picked ||
+    !!S.wtOf(S.sel) ||
+    [...S.els.canvas.querySelectorAll<HTMLElement>(":scope > .mcard")].some((c) => !c.hidden && c.offsetParent)
+  );
+}
+
+/** labelOut says whether, fitted by f, a machine's label runs past the canvas's right edge. */
+function labelOut(S: Scene, f: Fit): boolean {
+  const v = placed(S, f);
+  return Object.values(S.H).some((h) => {
+    const w = S.els.labels.querySelector<HTMLElement>(`[data-t="${CSS.escape(h.id)}"]`)?.offsetWidth ?? 0;
+    return h.label[0] * v.s + v.tx + w * Math.max(1, v.s) > S.CW - 8;
+  });
+}
+
+/** underCard says whether, fitted by f, a machine, its label or the hub stands under the card's corner. */
+function underCard(S: Scene, f: Fit): boolean {
+  const v = placed(S, f);
+  const card = S.els.canvas.querySelector<HTMLElement>(":scope > .mcard:not([hidden])");
+  const x0 = S.CW - 16 - 284 - 12;
+  const y1 = 16 + (card?.offsetHeight || 240) + 12;
+  const boxes: [number, number, number, number][] = Object.values(S.H).map((h) => {
+    const xs = h.poly.map((p) => p[0]);
+    const ys = h.poly.map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...ys) - 34 / v.s, Math.max(...xs), Math.max(...ys)];
+  });
+  if (S.D?.layout.hub) {
+    const [hx, hy] = px(S.D.layout.hub.centre);
+    boxes.push([hx - S.HUBR, hy - S.HUBR - 30, hx + S.HUBR, hy + S.HUBR]);
+  }
+  return boxes.some(([bx0, by0, bx1]) => bx1 * v.s + v.tx > x0 && by0 * v.s + v.ty < y1);
 }
 
 /** OUT is the most the Map zooms out to, unless it needs less to show every machine. */
@@ -132,12 +185,16 @@ const OUT = 0.6;
  * only more ground.
  */
 export function minZoom(S: Scene): number {
-  const f = fitOf(S);
+  const f = fitOf(S, cardShown(S) && S.CW > 900 ? CARD_W : 0);
   return f ? Math.max(SMIN, Math.min(OUT, f.s * 0.8)) : OUT;
 }
 
-/** fitOf is the extent fitView fits (the hosts, the hub, a ghost, the bands), the canvas width it has and the zoom that fits it. */
-function fitOf(S: Scene): { x0: number; x1: number; y0: number; y1: number; cw: number; s: number } | null {
+/**
+ * fitOf is the extent fitView fits (the hosts, the hub, a ghost, the
+ * bands), the canvas width it has (less cut, for a card) and the zoom that
+ * fits it.
+ */
+function fitOf(S: Scene, cut: number): Fit | null {
   if (!S.D) return null;
   const xs: number[] = [];
   const ys: number[] = [];
@@ -166,10 +223,7 @@ function fitOf(S: Scene): { x0: number; x1: number; y0: number; y1: number; cw: 
   const y0 = Math.min(...ys) - 34;
   const y1 = Math.max(...ys);
   const pad = S.CW < 700 ? 24 : 40;
-  const cardOpen = [...S.els.canvas.querySelectorAll<HTMLElement>(":scope > .mcard")].some(
-    (c) => !c.hidden && c.offsetParent,
-  );
-  const cw = S.CW - (cardOpen && S.CW > 900 ? 264 : 0);
+  const cw = S.CW - cut;
   const s = Math.max(SMIN, Math.min((cw - 2 * pad) / (x1 - x0), (S.CH - 2 * pad) / (y1 - y0)));
   return { x0, x1, y0, y1, cw, s };
 }

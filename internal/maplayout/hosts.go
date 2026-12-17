@@ -58,13 +58,15 @@ func (h *host) moveTo(a Axial, o Options) {
 
 // macroCells is the fill order of the coarse grid hosts take their
 // directions from: cell 0 the origin, then ring after ring, each ring's
-// six corners first (top, lower right, lower left, upper right, bottom,
-// upper left: spread before filled), then its other cells clockwise
-// from the top.
+// six corners first (lower left, lower right, upper left, upper right,
+// top, bottom: spread before filled, across before above or below, where
+// one host's label edge would face the other, and the upper right last of
+// the four, since a card stands in that corner of the canvas), then its
+// other cells clockwise from the top.
 func macroCells(n int) []Axial {
 	out := []Axial{{}}
 	for k := 1; len(out) < n; k++ {
-		for _, d := range []int{0, 2, 4, 1, 3, 5} {
+		for _, d := range [...]int{4, 2, 5, 1, 0, 3} { // latticeDirs: SW, SE, NW, NE, N, S
 			out = append(out, Axial{latticeDirs[d].Q * k, latticeDirs[d].R * k})
 		}
 		for _, a := range ring(k) {
@@ -95,9 +97,10 @@ func isCorner(a Axial, k int) bool {
 // a new hub is placed straight after the host it is most drawn to (see
 // placeHub), so that host stands next to whatever it stood next to and
 // the rest gather round the hub, or after every host when it is drawn to
-// none (see hubAfter). Nobody is placed before a thing that was placed
-// before it, so adding a host moves nothing already on the map.
-func placeHosts(order []*host, hub *host, after string, targets []hubPull, prev *Placement, o Options) {
+// none (see hubAfter). In a star the hub is placed first, at the origin
+// unless it stood elsewhere. Nobody is placed before a thing that was
+// placed before it, so adding a host moves nothing already on the map.
+func placeHosts(order []*host, hub *host, plan hubPlan, prev *Placement, o Options) {
 	maxCell := 0
 	for _, h := range order {
 		maxCell = max(maxCell, h.cell)
@@ -118,8 +121,15 @@ func placeHosts(order []*host, hub *host, after string, targets []hubPull, prev 
 				return
 			}
 		}
-		placeHub(hub, placed, targets, o)
+		if plan.star {
+			hub.moveTo(Axial{}, o)
+		} else {
+			placeHub(hub, placed, plan, o)
+		}
 		placed = append(placed, hub)
+	}
+	if plan.star {
+		putHub()
 	}
 	for _, h := range order {
 		dir := cells[h.cell].Point().Unit()
@@ -138,14 +148,14 @@ func placeHosts(order []*host, hub *host, after string, targets []hubPull, prev 
 			start = p.At.Point().Len()
 		}
 		for reach := 8.0; ; reach *= 2 {
-			if a, ok := firstClear(h, dir, start, reach, placed, o); ok {
+			if a, ok := firstClear(h, dir, start, reach, placed, o, plan.star); ok {
 				h.moveTo(a, o)
 				break
 			}
 			start = reach
 		}
 		placed = append(placed, h)
-		if !hubKept && h.ID == after {
+		if !hubKept && h.ID == plan.after {
 			putHub()
 		}
 	}
@@ -154,11 +164,20 @@ func placeHosts(order []*host, hub *host, after string, targets []hubPull, prev 
 
 // firstClear tries the lattice positions within 20 degrees of dir (any,
 // for the origin's own cell) at distances [start, reach), nearest first,
-// then nearest the ray, and returns the first where h stands clear.
-func firstClear(h *host, dir Point, start, reach float64, placed []*host, o Options) (Axial, bool) {
+// then nearest the ray, and returns the first where h stands clear. In a
+// star, a step off the ray counts like a step further out (two units a
+// radian), so a host faces the hub square on rather than standing a
+// little nearer askew.
+func firstClear(h *host, dir Point, start, reach float64, placed []*host, o Options, star bool) (Axial, bool) {
 	type cand struct {
 		a      Axial
 		d, off float64
+	}
+	key := func(c cand) float64 {
+		if star {
+			return math.Round((c.d + 2*c.off) * 1e6)
+		}
+		return math.Round(c.d * 1e6)
 	}
 	var cs []cand
 	n := int(math.Ceil(reach/cos30)) + 1
@@ -181,7 +200,7 @@ func firstClear(h *host, dir Point, start, reach float64, placed []*host, o Opti
 		}
 	}
 	slices.SortFunc(cs, func(x, y cand) int {
-		return cmp.Or(cmp.Compare(math.Round(x.d*1e6), math.Round(y.d*1e6)), cmp.Compare(x.off, y.off),
+		return cmp.Or(cmp.Compare(key(x), key(y)), cmp.Compare(x.off, y.off),
 			cmp.Compare(x.a.Q, y.a.Q), cmp.Compare(x.a.R, y.a.R))
 	})
 	for _, c := range cs {

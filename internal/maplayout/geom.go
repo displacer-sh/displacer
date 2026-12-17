@@ -137,11 +137,29 @@ func segmentHits(a, b Point, poly []Point) bool {
 // on.
 func orient(a, b, c Point) float64 { return (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]) }
 
-// segmentsCross reports a proper crossing of segments ab and cd.
+// segmentsCross reports a proper crossing of segments ab and cd. Ends that
+// touch, as relayed legs do at the hub's centre, don't cross: an
+// orientation within orientEps of zero counts as zero, so rounding (arm64
+// fuses multiply-adds, amd64 doesn't) can't make them cross on one CPU and
+// not another.
 func segmentsCross(a, b, c, d Point) bool {
-	d1, d2 := orient(c, d, a), orient(c, d, b)
-	d3, d4 := orient(a, b, c), orient(a, b, d)
-	return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
+	d1, d2 := sideOf(orient(c, d, a)), sideOf(orient(c, d, b))
+	d3, d4 := sideOf(orient(a, b, c)), sideOf(orient(a, b, d))
+	return d1*d2 < 0 && d3*d4 < 0
+}
+
+// orientEps is the least orientation that isn't a tie.
+const orientEps = 1e-9
+
+// sideOf is the sign of an orientation: -1, 0 within orientEps, or 1.
+func sideOf(o float64) int {
+	switch {
+	case o > orientEps:
+		return 1
+	case o < -orientEps:
+		return -1
+	}
+	return 0
 }
 
 // crossings counts proper crossings between two polylines.

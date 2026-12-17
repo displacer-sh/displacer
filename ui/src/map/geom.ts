@@ -76,6 +76,18 @@ export function dpath(pts: readonly XY[] | null | undefined, rad = 4): string {
   return d + `L${f1(z[0])} ${f1(z[1])}`;
 }
 
+/**
+ * legs is a band's path as it's dotted: whole, or for a band through the
+ * hub, each machine's leg drawn out from the hub's centre. A machine has
+ * one leg to the hub whatever number of bands run on it, so its dots
+ * start from the hub and fall in the same places for every one of them.
+ */
+export function legs(pts: XY[], hub: XY | null): XY[][] {
+  const k = hub ? pts.findIndex((p) => Math.abs(p[0] - hub[0]) < 0.01 && Math.abs(p[1] - hub[1]) < 0.01) : -1;
+  if (k <= 0 || k >= pts.length - 1) return [pts];
+  return [pts.slice(0, k + 1).reverse(), pts.slice(k)];
+}
+
 /** inPoly says whether (x, y) is inside polygon P (even-odd). */
 export function inPoly(P: readonly XY[], x: number, y: number): boolean {
   let inside = false;

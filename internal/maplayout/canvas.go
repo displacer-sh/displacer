@@ -97,16 +97,6 @@ func (s *lay) newCanvas() *canvas {
 
 func (c *canvas) point(i int) Point { return c.keys[i].point() }
 
-// vertexAt is the gutter vertex at p, if p is one.
-func (c *canvas) vertexAt(p Point) (int, bool) {
-	k := vkey{int(math.Round(p[0] * 6 / math.Sqrt(3))), int(math.Round(p[1] * 2))}
-	v, ok := c.idx[k]
-	if !ok || dist(c.point(v), p) > 1e-3 {
-		return 0, false
-	}
-	return v, true
-}
-
 // groundClear reports whether p keeps BandClear from every territory and
 // label, and off the hub.
 func (s *lay) groundClear(p Point) bool {

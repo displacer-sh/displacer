@@ -77,16 +77,8 @@ func MoveTrail(r Result, container, to string, opt Options) (Trail, error) {
 	} else {
 		c := s.newCanvas()
 		for _, b := range r.Bands {
-			var vs []int
-			for _, p := range b.Path {
-				if v, ok := c.vertexAt(p); ok {
-					vs = append(vs, v)
-				}
-			}
-			c.take(vs, b.ID)
-			if len(vs) > 0 {
-				c.ports[vs[0]], c.ports[vs[len(vs)-1]] = true, true
-			}
+			c.takeLine(b.Path, b.ID)
+			s.laid = append(s.laid, b.Path)
 		}
 		t.Ports, t.Path = s.layDirect(c, s.byID[from], s.byID[to], "move|"+from+">"+to)
 	}
@@ -139,7 +131,7 @@ func (s *lay) rasterise(path []Point) []Axial {
 // layFrom rebuilds the obstacles of a laid-out map: territories, labels
 // and the hub.
 func layFrom(r Result, o Options) *lay {
-	s := &lay{o: o, byID: map[string]*host{}, trunks: map[string]*trunk{}}
+	s := &lay{o: o, byID: map[string]*host{}, trunks: map[string]*trunk{}, portsAt: map[string][]Point{}}
 	for _, hs := range r.Hosts {
 		h := &host{Host: Host{ID: hs.ID, Name: hs.Name, Kind: hs.Kind, Online: hs.Online}, cell: hs.Cell, rings: hs.Rings,
 			inr: hs.Inradius, rad: hs.Radius}

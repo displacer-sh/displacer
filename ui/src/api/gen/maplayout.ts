@@ -80,8 +80,9 @@ export interface HubShape {
   tie?: Point[];
 }
 /**
- * HubEntry is where one relayed leg meets the hub: Corner k of the
- * gutter ring round it (at 60k degrees, clockwise from the right).
+ * HubEntry is where a host's leg meets the hub: Corner k of the gutter
+ * ring round it (at 60k degrees, clockwise from the right). A host has one
+ * leg however many relayed bands it has; Band is the first of them.
  */
 export interface HubEntry {
   band: string;
@@ -156,10 +157,11 @@ export interface ContainerShape {
 }
 /**
  * Band is a link between two hosts: a broad path from a port on A's
- * territory to a port on B's, through the hub when relayed. Path runs on
- * the canvas's gutters: between its ends (on the territories' edges) and
- * the hub's centre, every point is a gutter vertex and every segment one
- * gutter edge, so it is drawn with sharp corners, as roads are.
+ * territory to a port on B's, through the hub when relayed. Path is
+ * straight lines: one when nothing stands between, else as few as go
+ * round what does. A relayed band's Path is A's leg to the hub's centre
+ * and on out along B's, and bands that share a host share that leg point
+ * for point.
  */
 export interface Band {
   id: string;

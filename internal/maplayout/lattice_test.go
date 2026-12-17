@@ -6,77 +6,77 @@ import (
 	"testing"
 )
 
-// onLattice reports whether p is a gutter vertex: a corner of some slot,
-// checked by trying the six slots it could be a corner of.
-func onLattice(p Point) bool {
-	x, y := p[0]*6/math.Sqrt(3), p[1]*2
-	X, Y := math.Round(x), math.Round(y)
-	if math.Abs(x-X) > 2e-3 || math.Abs(y-Y) > 2e-3 {
-		return false
-	}
-	for k := range 6 {
-		qx := int(X) - cornerDX[k]
-		if qx%3 != 0 {
+// bandTurns counts a band's turns: the points of its path between its
+// ends where it changes direction, the hub's centre aside.
+func bandTurns(r Result, b Band) int {
+	n := 0
+	for i := 1; i+1 < len(b.Path); i++ {
+		if r.Hub != nil && b.Path[i] == r.Hub.Centre {
 			continue
 		}
-		q := qx / 3
-		ry := int(Y) - cornerDY[k] - q
-		if ry%2 == 0 {
-			return true
+		u, v := b.Path[i].Sub(b.Path[i-1]), b.Path[i+1].Sub(b.Path[i])
+		if math.Abs(u[0]*v[1]-u[1]*v[0]) > 1e-6*u.Len()*v.Len() || u.Dot(v) < 0 {
+			n++
 		}
 	}
-	return false
+	return n
 }
 
-// alongLattice reports whether ab runs along one of the gutters' three
-// edge directions (0, 60 and 120 degrees).
-func alongLattice(a, b Point) bool {
-	d := b.Sub(a)
-	if d.Len() < 1e-9 {
-		return false
+// Bands run straight and turn only to go round a territory, a label or
+// another band: few turns in all, and the small maps none at all.
+func TestLayout_Scenarios_BandsRunStraight(t *testing.T) {
+	limits := map[string][2]int{ // most turns in all, most on one band
+		"two": {0, 0}, "hubbed": {0, 0}, "nowt": {1, 1}, "offline": {1, 1}, "many": {2, 1},
+		"fleet8": {2, 1}, "fleet20": {24, 5},
 	}
-	ang := math.Mod(math.Atan2(d[1], d[0])*180/math.Pi+360, 60)
-	return ang < 0.05 || ang > 59.95
-}
-
-func TestLayout_Scenarios_BandsRunOnGutters(t *testing.T) {
 	for _, sc := range scenarios() {
 		t.Run(sc.name, func(t *testing.T) {
 			r := Layout(sc.in, Options{})
-			centre := Point{0.123, 0.456} // not a vertex: no exception
-			if r.Hub != nil {
-				centre = r.Hub.Centre
-			}
+			turns, most := 0, 0
 			for _, b := range r.Bands {
-				checkLatticePath(t, b.ID, b.Path, centre)
+				n := bandTurns(r, b)
+				turns, most = turns+n, max(most, n)
+				for i := 1; i < len(b.Path); i++ {
+					if dist(b.Path[i-1], b.Path[i]) < 1e-6 {
+						t.Errorf("%s: repeats the point %v", b.ID, b.Path[i])
+					}
+				}
 			}
+			if l, ok := limits[sc.name]; ok && (turns > l[0] || most > l[1]) {
+				t.Errorf("bands turn %d times, at most %d on one; want at most %d, %d", turns, most, l[0], l[1])
+			}
+		})
+	}
+}
+
+// A container's trail runs where its band runs, or where a band between
+// the two hosts would, so it is straight and clear as bands are.
+func TestMoveTrail_Scenarios_ClearOfTerritories(t *testing.T) {
+	for _, sc := range scenarios() {
+		if len(sc.in.Hosts) > 8 {
+			continue
+		}
+		t.Run(sc.name, func(t *testing.T) {
+			r := Layout(sc.in, Options{})
 			for _, c := range r.Containers {
 				for _, h := range r.Hosts {
-					if h.ID == c.Host || len(r.Hosts) > 8 {
+					if h.ID == c.Host {
 						continue
 					}
 					tr, err := MoveTrail(r, c.ID, h.ID, Options{})
 					if err != nil {
 						t.Fatal(err)
 					}
-					checkLatticePath(t, "trail "+c.ID+">"+h.ID, tr.Path, centre)
+					for _, p := range samples(tr.Path, 0.05) {
+						for _, x := range r.Hosts {
+							if insideConvex(x.Polygon, p, 1e-3) {
+								t.Fatalf("trail %s>%s enters %s at %v", c.ID, h.ID, x.ID, p)
+							}
+						}
+					}
 				}
 			}
 		})
-	}
-}
-
-// checkLatticePath: every segment along a gutter direction; every point
-// but the two ends (on territory edges) and the hub's centre a vertex.
-func checkLatticePath(t *testing.T, what string, path []Point, hub Point) {
-	t.Helper()
-	for i, p := range path {
-		if i > 0 && !alongLattice(path[i-1], p) {
-			t.Errorf("%s: segment %v-%v is off the gutters' directions", what, path[i-1], p)
-		}
-		if i > 0 && i < len(path)-1 && p != hub && !onLattice(p) {
-			t.Errorf("%s: point %v is not a gutter vertex", what, p)
-		}
 	}
 }
 

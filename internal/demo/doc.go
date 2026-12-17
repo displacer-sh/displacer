@@ -10,7 +10,8 @@
 // (Solo, Two, TeamServer, NoProject, Empty) are one person with little or
 // nothing else, for first-run and sparse states. The lone worlds (Lone,
 // LoneMoved) are one laptop's project shaped like a real daemon's report,
-// with nothing made up.
+// with nothing made up, and so is Hubbed: a laptop, a hub and two empty
+// machines reached through it.
 //
 // [Backend] wraps a world as the daemon's handlers take it. Optional
 // interfaces add each page's other sources (team, pins, machine vendors,

@@ -233,8 +233,8 @@ func TestRoads_Moves_RelaidRoutesMatchLayout(t *testing.T) {
 				}
 				for _, h := range base.Hosts {
 					free := slices.IndexFunc(h.Slots, func(s Slot) bool { return s.Container == "" })
-					if free < 0 || !h.Online {
-						continue
+					if free < 0 || !h.Online || held(base, h.ID)+1 == len(h.Slots) {
+						continue // no room, or the arrival fills the last free slot and the territory grows
 					}
 					in := sc.in
 					in.Containers = slices.Clone(sc.in.Containers)

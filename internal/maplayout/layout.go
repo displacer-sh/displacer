@@ -12,6 +12,8 @@ type lay struct {
 	hubC     Point
 	trunks   map[string]*trunk
 	occupied map[string][]Axial // each host's occupied slots, for its gutters' crowding
+	laid     [][]Point          // the bands laid so far, straightened
+	portsAt  map[string][]Point // each host's band ports so far
 	problems []string
 }
 
@@ -20,7 +22,7 @@ func Layout(in Input, opt Options) Result {
 	o := opt.withDefaults()
 	in, problems := normalize(in)
 	in.Previous = relaid(in.Previous, in)
-	s := &lay{o: o, byID: map[string]*host{}, trunks: map[string]*trunk{}, problems: problems}
+	s := &lay{o: o, byID: map[string]*host{}, trunks: map[string]*trunk{}, portsAt: map[string][]Point{}, problems: problems}
 
 	slot := assignSlots(in.Containers, in.Previous)
 	held := map[string]bool{}
@@ -38,15 +40,14 @@ func Layout(in Input, opt Options) Result {
 		hub.cell = -1
 	}
 	af := newAffinity(in)
-	order := assignCells(s.hosts, in.Previous, af)
-	var targets []hubPull
-	after := ""
-	if hub != nil {
-		placeHosts(order, nil, "", nil, in.Previous, o) // where the peers would stand with no hub
-		targets = hubTargets(order, af)
-		after = hubAfter(order, af)
+	star := isStar(in, af)
+	order := assignCells(s.hosts, in.Previous, af, star)
+	plan := hubPlan{star: star}
+	if hub != nil && !star {
+		placeHosts(order, nil, hubPlan{}, in.Previous, o) // where the peers would stand with no hub
+		plan = hubPlan{targets: hubTargets(order, af), after: hubAfter(order, af), ties: af.ties()}
 	}
-	placeHosts(order, hub, after, targets, in.Previous, o)
+	placeHosts(order, hub, plan, in.Previous, o)
 	if hub != nil {
 		s.hubAt, s.hubC, s.hubPoly = hub.at, hub.centre, hub.poly
 	}

@@ -125,42 +125,27 @@ func (c *canvas) nearHub(v int, s *lay) bool {
 	return s.hubPoly != nil && dist(c.point(v), s.hubC) < nearHubCut
 }
 
-// take marks a band's run as held, and the ground within a cell of it
-// (two gutter steps) as near a band.
-func (c *canvas) take(vs []int, band string) {
-	near := map[int]bool{}
-	for i, v := range vs {
-		c.usedV[v] = band
-		if i > 0 {
-			c.usedE[[2]int{min(vs[i-1], v), max(vs[i-1], v)}] = band
-		}
-		near[v] = true
-		for _, w := range c.adj[v] {
-			near[w] = true
-			for _, x := range c.adj[w] {
-				near[x] = true
-			}
-		}
-	}
-	for v := range near {
-		c.near[v]++
-	}
-}
-
-// portEnds are h's ports not yet taken, as Dijkstra ends: each costs a
-// little more the further its crossing sits from its edge's middle, so a
-// lone band leaves near the middle of the edge that faces its way.
+// portEnds are h's ports not yet taken (if none is free, those another
+// band runs over too), as Dijkstra ends: each costs a little more the
+// further its crossing sits from its edge's middle, so a lone band leaves
+// near the middle of the edge that faces its way.
 func (s *lay) portEnds(c *canvas, h *host) (map[int]float64, map[int]canvasPort) {
-	ps := s.portsOf(c, h)
-	ends := map[int]float64{}
-	for v, p := range ps {
-		if _, run := c.usedV[v]; c.ports[v] || c.ports[p.in] || run {
-			delete(ps, v)
-			continue
+	all := s.portsOf(c, h)
+	for _, crossed := range []bool{false, true} {
+		ps := map[int]canvasPort{}
+		ends := map[int]float64{}
+		for v, p := range all {
+			if _, run := c.usedV[v]; c.ports[v] || c.ports[p.in] || (run && !crossed) {
+				continue
+			}
+			ps[v] = p
+			ends[v] = 0.15 * dist(p.at, edgeMid(h, p.edge))
 		}
-		ends[v] = 0.15 * dist(p.at, edgeMid(h, p.edge))
+		if len(ends) > 0 {
+			return ends, ps
+		}
 	}
-	return ends, ps
+	return map[int]float64{}, map[int]canvasPort{}
 }
 
 // edgeMid is the middle of h's edge k.

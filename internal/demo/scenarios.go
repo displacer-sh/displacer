@@ -24,7 +24,7 @@ const (
 )
 
 // Scenarios are every scenario Open knows, in the order help lists them.
-var Scenarios = []string{Default, Problem, HubDown, Solo, Two, TeamServer, NoProject, Empty, Lone, LoneMoved}
+var Scenarios = []string{Default, Problem, HubDown, Solo, Two, TeamServer, NoProject, Empty, Lone, LoneMoved, Hubbed}
 
 // Open builds the demo world for any scenario in [Scenarios]. The empty
 // scenario is [Default].
@@ -38,6 +38,8 @@ func Open(scenario string) (World, error) {
 		return newAlone(scenario, false), nil
 	case Lone, LoneMoved:
 		return newLone(scenario), nil
+	case Hubbed:
+		return newHubbed(), nil
 	}
 	return nil, fmt.Errorf("unknown demo scenario %q: %s", scenario, strings.Join(Scenarios, ", "))
 }

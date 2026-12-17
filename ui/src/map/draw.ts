@@ -10,7 +10,7 @@ import { hostglyph, icon, svcmark } from "../icons/icons";
 import { ALERT, prism, put, svgEl } from "./dom";
 import { fieldOf } from "./field";
 import { downFor } from "./format";
-import { W, RR, dpath, esc, hexd, polyd, px, type XY } from "./geom";
+import { W, RR, dpath, esc, hexd, legs, polyd, px, type XY } from "./geom";
 import { wireBand, wireLabel, wireTile } from "./pointer";
 import { fitGround } from "./view";
 import { slotKey, type Box, type Scene } from "./scene.svelte";
@@ -191,8 +191,11 @@ export function drawBands(S: Scene): void {
     const dd = dpath(pts, 2);
     const relay = b.kind === "relayed";
     const g = svgEl(e.bands, "g", { class: "band" + (relay ? " relay" : "") + " k-" + b.kind });
-    svgEl(g, "path", { d: dd, class: "lk" });
-    svgEl(g, "path", { d: dd, class: "bf" });
+    for (const leg of legs(pts, b.viaHub && d.layout.hub ? px(d.layout.hub.centre) : null)) {
+      const ld = dpath(leg, 2);
+      svgEl(g, "path", { d: ld, class: "lk" });
+      svgEl(g, "path", { d: ld, class: "bf" });
+    }
     const broken = S.hostDown(b.a) || S.hostDown(b.b) || (relay && !!d.hub && !d.hub.up);
     g.classList.toggle("broken", broken);
     const lat = b.latencyMs ?? 0;

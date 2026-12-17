@@ -54,6 +54,8 @@ export function applyFocus(S: Scene): void {
       (hubOn && l.kind === "relayed");
     l.g.classList.toggle("open", on);
     l.g.classList.toggle("on", picked === "lk:" + l.id);
+    // an open band draws over one at rest that shares its leg to the hub
+    if (on && l.g.nextSibling) l.g.parentNode?.appendChild(l.g);
     l.chip.hidden = l.broken || !(on || l.trouble);
     fitChip(S, l);
     if (on) open.add([l.a, l.b].sort().join("|"));
