@@ -1,0 +1,36 @@
+# The displacer hub, as `displacer hub new` sets it up: the same unit as
+# deploy/linux/displacer-hub.service in displacer's source. It runs as root
+# with no capabilities so it can replace its own binary when it updates.
+[Unit]
+Description=displacer hub
+After=network-online.target
+Wants=network-online.target
+# Room for an update's trial starts and a rollback without systemd giving up.
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+# Its own config directory: the default may be an agent's on the same box.
+Environment=DISPLACER_CONFIG_DIR=/var/lib/displacer-hub
+EnvironmentFile=-/etc/displacer/hub.env
+ExecStart=/usr/local/bin/displacer hub --listen :7443 --stun :3478 --state /var/lib/displacer-hub
+Restart=always
+RestartSec=2
+StateDirectory=displacer-hub
+StateDirectoryMode=0700
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

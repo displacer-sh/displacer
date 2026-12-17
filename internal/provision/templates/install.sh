@@ -1,7 +1,13 @@
 #!/bin/sh
+{{- if .HubRole}}
+# Install displacer from its signed release and start it as a hub. It
+# installs a binary only once its minisign signature (or the signed
+# manifest's sha256 for it) checks out against the release keys below.
+{{- else}}
 # Install displacer from its signed release and start its agent as machine
 # {{.Name}}. It installs a binary only once its minisign signature (or the
 # signed manifest's sha256 for it) checks out against the release keys below.
+{{- end}}
 set -eu
 
 manifest_url={{sh .UpdateURL}}
@@ -20,12 +26,18 @@ aarch64 | arm64) arch=arm64 ;;
 *) die "there's no displacer build for $(uname -m)" ;;
 esac
 
+{{if .HubRole -}}
+# curl and openssl fetch and verify the release. A hub runs no containers.
+{{else -}}
 # curl and openssl fetch and verify the release. Docker runs the services.
+{{end -}}
 need=""
 command -v curl >/dev/null 2>&1 || need="$need curl ca-certificates"
 command -v openssl >/dev/null 2>&1 || need="$need openssl"
 docker=no
+{{- if not .HubRole}}
 command -v docker >/dev/null 2>&1 || [ -S /var/run/docker.sock ] || docker=yes
+{{- end}}
 if [ -n "$need" ] || [ "$docker" = yes ]; then
 	if command -v apt-get >/dev/null 2>&1; then
 		[ "$docker" = no ] || need="$need docker.io"
@@ -124,6 +136,15 @@ fi
 chmod 755 "$work/displacer"
 "$work/displacer" version >/dev/null 2>&1 || die "the downloaded displacer doesn't run here"
 install -m 755 "$work/displacer" /usr/local/bin/displacer
+{{- if .HubRole}}
+mkdir -p /var/lib/displacer-hub
+chmod 700 /etc/displacer /var/lib/displacer-hub
+chmod 600 /etc/displacer/hub.env /var/lib/displacer-hub/token
+systemctl daemon-reload
+systemctl enable displacer-hub
+systemctl restart displacer-hub
+say "installed $(/usr/local/bin/displacer version 2>&1 | head -n 1); the hub listens on TCP 7443 and UDP 3478"
+{{- else}}
 mkdir -p /var/lib/displacer
 chmod 700 /etc/displacer /var/lib/displacer
 chmod 600 /etc/displacer/agent.env
@@ -131,10 +152,11 @@ systemctl daemon-reload
 systemctl enable displacer-agent
 systemctl restart displacer-agent
 say "installed $(/usr/local/bin/displacer version 2>&1 | head -n 1); the agent joins as {{.Name}} once your laptop reaches it through the hub"
+{{- end}}
 
 # Nobody logs in to patch this server, so it installs the OS's security
 # updates itself. It reboots for one only in the reboot window, if there is
-# one. This runs after the agent starts so the server joins even if it fails.
+# one. This runs after {{if .HubRole}}the hub starts so it serves{{else}}the agent starts so the server joins{{end}} even if it fails.
 reboot_window='{{.RebootWindow}}'
 apt_updates() {
 	apt-get update -q && apt-get install -y -q unattended-upgrades || return 1
@@ -179,10 +201,10 @@ dnf_updates() {
 	systemctl enable --now "$timer"
 }
 if command -v apt-get >/dev/null 2>&1; then
-	apt_updates || die "the agent runs, but automatic security updates couldn't be turned on: run this again"
+	apt_updates || die "{{if .HubRole}}the hub{{else}}the agent{{end}} runs, but automatic security updates couldn't be turned on: run this again"
 	say "security updates install themselves (unattended-upgrades)${reboot_window:+, rebooting at $reboot_window if one needs it}"
 elif command -v dnf >/dev/null 2>&1; then
-	dnf_updates || die "the agent runs, but automatic security updates couldn't be turned on: run this again"
+	dnf_updates || die "{{if .HubRole}}the hub{{else}}the agent{{end}} runs, but automatic security updates couldn't be turned on: run this again"
 	say "security updates install themselves (dnf-automatic)${reboot_window:+, rebooting at $reboot_window if one needs it}"
 else
 	say "warning: no apt or dnf here, so turn on automatic security updates yourself"

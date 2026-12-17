@@ -1,0 +1,256 @@
+#!/bin/sh
+# displacer: make this server a hub. Run it as root on a Linux server with
+# systemd, and open TCP 7443 and UDP 3478 to it:
+#
+#   sudo sh setup.sh
+#
+# It holds the hub's token, which lets whoever reads it join the hub (not
+# your team). Keep it out of shared files.
+#
+# It writes the same files the cloud-init form does (the hub's token, its
+# settings, its systemd unit and the install script) and runs the last.
+set -eu
+[ "$(id -u)" = 0 ] || {
+	echo "displacer setup: run this as root" >&2
+	exit 1
+}
+mkdir -p /etc/displacer /var/lib/displacer-hub /usr/local/lib/displacer
+chmod 700 /etc/displacer /var/lib/displacer-hub
+(
+	umask 077
+	printf '%s' '5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c' >/var/lib/displacer-hub/token
+	cat >/etc/displacer/hub.env <<'DISPLACER_EOF'
+# The displacer hub's settings (.env.example in displacer's source lists
+# them all). It updates itself from the release channel below.
+DISPLACER_UPDATE_URL=https://get.example.com/stable/manifest.json
+DISPLACER_UPDATE_KEYS=RWSNLRwmASfHROpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIs
+DISPLACER_EOF
+)
+cat >/etc/systemd/system/displacer-hub.service <<'DISPLACER_EOF'
+# The displacer hub, as `displacer hub new` sets it up: the same unit as
+# deploy/linux/displacer-hub.service in displacer's source. It runs as root
+# with no capabilities so it can replace its own binary when it updates.
+[Unit]
+Description=displacer hub
+After=network-online.target
+Wants=network-online.target
+# Room for an update's trial starts and a rollback without systemd giving up.
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+# Its own config directory: the default may be an agent's on the same box.
+Environment=DISPLACER_CONFIG_DIR=/var/lib/displacer-hub
+EnvironmentFile=-/etc/displacer/hub.env
+ExecStart=/usr/local/bin/displacer hub --listen :7443 --stun :3478 --state /var/lib/displacer-hub
+Restart=always
+RestartSec=2
+StateDirectory=displacer-hub
+StateDirectoryMode=0700
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
+DISPLACER_EOF
+cat >/usr/local/lib/displacer/install.sh <<'DISPLACER_EOF'
+#!/bin/sh
+# Install displacer from its signed release and start it as a hub. It
+# installs a binary only once its minisign signature (or the signed
+# manifest's sha256 for it) checks out against the release keys below.
+set -eu
+
+manifest_url='https://get.example.com/stable/manifest.json'
+binary_url=''
+
+say() { echo "displacer setup: $*" >&2; }
+die() {
+	say "$*"
+	exit 1
+}
+
+[ "$(id -u)" = 0 ] || die "run this as root"
+case "$(uname -m)" in
+x86_64 | amd64) arch=amd64 ;;
+aarch64 | arm64) arch=arm64 ;;
+*) die "there's no displacer build for $(uname -m)" ;;
+esac
+
+# curl and openssl fetch and verify the release. A hub runs no containers.
+need=""
+command -v curl >/dev/null 2>&1 || need="$need curl ca-certificates"
+command -v openssl >/dev/null 2>&1 || need="$need openssl"
+docker=no
+if [ -n "$need" ] || [ "$docker" = yes ]; then
+	if command -v apt-get >/dev/null 2>&1; then
+		[ "$docker" = no ] || need="$need docker.io"
+		export DEBIAN_FRONTEND=noninteractive
+		apt-get update -q && apt-get install -y -q $need
+	elif command -v dnf >/dev/null 2>&1; then
+		[ "$docker" = no ] || need="$need moby-engine"
+		dnf install -y $need
+	else
+		[ "$docker" = no ] || need="$need Docker"
+		die "install$need and run this again"
+	fi
+	[ "$docker" = no ] || systemctl enable --now docker
+fi
+case "$(openssl version)" in
+"OpenSSL 0."* | "OpenSSL 1."* | LibreSSL*) die "verifying the release needs OpenSSL 3 or newer" ;;
+esac
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fetch() {
+	curl -fsSL --retry 10 --retry-delay 3 --retry-connrefused -o "$2" "$1" || die "can't download $1"
+}
+
+# verify FILE SIG checks the minisign signature SIG of FILE against the
+# release keys with openssl, as minisign does: Ed25519 over the file ("Ed")
+# or over its BLAKE2b-512 hash ("ED"), or SLH-DSA-SHA2-128s with the context
+# "minisign" over its SHA-256 hash and the trusted comment ("SL").
+verify() {
+	sed -n 2p "$2" | base64 -d >"$work/sig" 2>/dev/null || die "$2 isn't a minisign signature"
+	alg=$(head -c 2 "$work/sig")
+	id=$(head -c 10 "$work/sig" | tail -c 8 | od -An -tx1 | tr -d ' \n')
+	tail -c +11 "$work/sig" >"$work/sig.bin"
+	ctx=""
+	case $alg in
+	ED)
+		size=64
+		openssl dgst -blake2b512 -binary "$1" >"$work/msg"
+		;;
+	Ed)
+		size=64
+		cp "$1" "$work/msg"
+		;;
+	SL)
+		size=7856
+		ctx="-pkeyopt context-string:minisign"
+		openssl list -signature-algorithms 2>/dev/null | grep -qi slh-dsa ||
+			die "the release is signed with SLH-DSA, which needs OpenSSL 3.5 or newer here"
+		{
+			openssl dgst -sha256 -binary "$1"
+			sed -n 3p "$2" | sed 's/^trusted comment: //' | tr -d '\n'
+		} >"$work/msg"
+		;;
+	*) die "$2 uses a signature algorithm this script can't check" ;;
+	esac
+	[ "$(wc -c <"$work/sig.bin" | tr -d ' ')" = "$size" ] || die "$2 is cut short"
+	case $id in
+	8d2d1c260127c744) key=MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw= ;; # RWSNLRwmASfHROpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIs
+	*) die "$2 is signed by key $id, which isn't one of this server's release keys" ;;
+	esac
+	printf '%s\n' "-----BEGIN PUBLIC KEY-----" "$key" "-----END PUBLIC KEY-----" >"$work/key.pem"
+	# shellcheck disable=SC2086 # $ctx is no word or two
+	openssl pkeyutl -verify -pubin -inkey "$work/key.pem" -rawin -in "$work/msg" -sigfile "$work/sig.bin" $ctx >/dev/null 2>&1 ||
+		die "the signature of $1 doesn't check out: not installing it"
+}
+
+if [ -n "$binary_url" ]; then
+	url=$(printf '%s' "$binary_url" | sed "s/{arch}/$arch/g")
+	fetch "$url" "$work/displacer"
+	fetch "$url.minisig" "$work/displacer.minisig"
+	verify "$work/displacer" "$work/displacer.minisig"
+else
+	fetch "$manifest_url" "$work/manifest.json"
+	fetch "$manifest_url.minisig" "$work/manifest.minisig"
+	verify "$work/manifest.json" "$work/manifest.minisig"
+	flat=$(tr -d ' \t\r\n' <"$work/manifest.json")
+	case $flat in
+	*'"format":1,'*) ;;
+	*) die "the release manifest is a format this script can't read" ;;
+	esac
+	entry=$(printf '%s' "$flat" | sed -n "s/.*\"linux-$arch\":{\"url\":\"\([^\"]*\)\",\"sha256\":\"\([0-9a-f]\{64\}\)\".*/\1 \2/p")
+	[ -n "$entry" ] || die "the release has no linux-$arch binary"
+	url=${entry% *}
+	sum=${entry#* }
+	case $url in
+	*://*) ;;
+	*) url=${manifest_url%/*}/$url ;;
+	esac
+	fetch "$url" "$work/displacer"
+	echo "$sum  $work/displacer" | sha256sum -c --status - || die "$url doesn't match the signed manifest: not installing it"
+fi
+
+chmod 755 "$work/displacer"
+"$work/displacer" version >/dev/null 2>&1 || die "the downloaded displacer doesn't run here"
+install -m 755 "$work/displacer" /usr/local/bin/displacer
+mkdir -p /var/lib/displacer-hub
+chmod 700 /etc/displacer /var/lib/displacer-hub
+chmod 600 /etc/displacer/hub.env /var/lib/displacer-hub/token
+systemctl daemon-reload
+systemctl enable displacer-hub
+systemctl restart displacer-hub
+say "installed $(/usr/local/bin/displacer version 2>&1 | head -n 1); the hub listens on TCP 7443 and UDP 3478"
+
+# Nobody logs in to patch this server, so it installs the OS's security
+# updates itself. It reboots for one only in the reboot window, if there is
+# one. This runs after the hub starts so it serves even if it fails.
+reboot_window=''
+apt_updates() {
+	apt-get update -q && apt-get install -y -q unattended-upgrades || return 1
+	printf '%s\n' 'APT::Periodic::Update-Package-Lists "1";' 'APT::Periodic::Unattended-Upgrade "1";' \
+		>/etc/apt/apt.conf.d/20auto-upgrades || return 1
+	# 52 comes after the distro's 50unattended-upgrades: keep only its
+	# security origins (Debian's default also takes point releases).
+	{
+		echo '#clear Unattended-Upgrade::Allowed-Origins;'
+		echo '#clear Unattended-Upgrade::Origins-Pattern;'
+		echo 'Unattended-Upgrade::Origins-Pattern {'
+		echo '	"origin=Debian,codename=${distro_codename}-security,label=Debian-Security";'
+		echo '	"origin=Ubuntu,archive=${distro_codename}-security";'
+		echo '	"origin=UbuntuESMApps,archive=${distro_codename}-apps-security";'
+		echo '	"origin=UbuntuESM,archive=${distro_codename}-infra-security";'
+		echo '};'
+		if [ -n "$reboot_window" ]; then
+			echo 'Unattended-Upgrade::Automatic-Reboot "true";'
+			echo "Unattended-Upgrade::Automatic-Reboot-Time \"$reboot_window\";"
+		else
+			echo 'Unattended-Upgrade::Automatic-Reboot "false";'
+		fi
+	} >/etc/apt/apt.conf.d/52displacer-unattended-upgrades || return 1
+	systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
+}
+dnf_updates() {
+	dnf install -y dnf-automatic || return 1
+	# dnf5 (Fedora 41 and later) names its timer dnf5-automatic.
+	timer=dnf-automatic.timer
+	systemctl cat "$timer" >/dev/null 2>&1 || timer=dnf5-automatic.timer
+	reboot=never
+	[ -z "$reboot_window" ] || reboot=when-needed
+	printf '%s\n' '[commands]' 'upgrade_type = security' 'download_updates = yes' 'apply_updates = yes' \
+		"reboot = $reboot" '[emitters]' 'emit_via = stdio' >/etc/dnf/automatic.conf || return 1
+	if [ -n "$reboot_window" ]; then
+		# dnf-automatic reboots right after it updates, so it updates in the window.
+		mkdir -p "/etc/systemd/system/$timer.d" || return 1
+		printf '%s\n' '[Timer]' 'OnCalendar=' "OnCalendar=*-*-* $reboot_window:00" 'RandomizedDelaySec=0' \
+			>"/etc/systemd/system/$timer.d/displacer.conf" || return 1
+		systemctl daemon-reload || return 1
+	fi
+	systemctl enable --now "$timer"
+}
+if command -v apt-get >/dev/null 2>&1; then
+	apt_updates || die "the hub runs, but automatic security updates couldn't be turned on: run this again"
+	say "security updates install themselves (unattended-upgrades)${reboot_window:+, rebooting at $reboot_window if one needs it}"
+elif command -v dnf >/dev/null 2>&1; then
+	dnf_updates || die "the hub runs, but automatic security updates couldn't be turned on: run this again"
+	say "security updates install themselves (dnf-automatic)${reboot_window:+, rebooting at $reboot_window if one needs it}"
+else
+	say "warning: no apt or dnf here, so turn on automatic security updates yourself"
+fi
+DISPLACER_EOF
+chmod 700 /usr/local/lib/displacer/install.sh
+exec sh /usr/local/lib/displacer/install.sh

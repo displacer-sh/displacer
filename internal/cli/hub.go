@@ -36,8 +36,9 @@ func newHubCmd(e *env) *cobra.Command {
 join with the hub's token. The hub relays traffic between them, encrypted end
 to end, and answers STUN so they can connect directly. It runs no containers.
 
-displacer hub join joins a hub from your machine, and displacer hub update
-tells the joined hub to update itself. The other subcommands manage the hub's
+displacer hub new makes user-data that sets up a hub on a new server with no
+SSH, displacer hub join joins a hub from your machine, and displacer hub
+update tells the joined hub to update itself. The other subcommands manage the hub's
 tokens and pinned names: run them on the hub's machine as the hub's user.
 
 With a release channel in DISPLACER_UPDATE_URL the hub updates itself as an
@@ -64,7 +65,7 @@ agent does: it checks every DISPLACER_UPDATE_EVERY, and on SIGUSR1.`,
 		defaultString(c, "state", &o.stateDir, e.cfg.Hub.StateDir)
 		return nil
 	}
-	cmd.AddCommand(newHubJoinCmd(e), newHubUpdateCmd(e), newHubForgetCmd(&o.stateDir), newHubTokenCmd(&o.stateDir))
+	cmd.AddCommand(newHubNewCmd(e), newHubJoinCmd(e), newHubUpdateCmd(e), newHubForgetCmd(&o.stateDir), newHubTokenCmd(&o.stateDir))
 	return cmd
 }
 

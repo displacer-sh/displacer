@@ -1,0 +1,29 @@
+#cloud-config
+# displacer: this server becomes a hub. Paste it as the server's user data,
+# and open TCP 7443 and UDP 3478 to it. It needs no other inbound port.
+#
+# It holds the hub's token, which lets whoever reads it join the hub (not
+# your team). Keep it out of shared files. To change the token later,
+# make a new hub.
+write_files:
+  - path: /var/lib/displacer-hub/token
+    owner: root:root
+    permissions: "0600"
+    content: {{q .Token}}
+  - path: /etc/displacer/hub.env
+    owner: root:root
+    permissions: "0600"
+    content: |
+{{indent 6 .EnvFile}}
+  - path: /etc/systemd/system/displacer-hub.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+{{indent 6 .Unit}}
+  - path: /usr/local/lib/displacer/install.sh
+    owner: root:root
+    permissions: "0700"
+    content: |
+{{indent 6 .Install}}
+runcmd:
+  - [sh, /usr/local/lib/displacer/install.sh]

@@ -1,6 +1,9 @@
 # A displacer hub on a small Linux VPS. Open TCP 7443 (nodes) and UDP 3478
 # (STUN, for hole punching) in its firewall. It needs no Docker.
 #
+# On a new VM, `displacer hub new` makes user-data that does all of this,
+# with no SSH. By hand:
+#
 #   sudo install -m755 displacer /usr/local/bin/displacer
 #   sudo cp displacer-hub.service /etc/systemd/system/
 #   sudo systemctl enable --now displacer-hub

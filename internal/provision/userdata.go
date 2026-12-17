@@ -75,6 +75,9 @@ type Options struct {
 	RebootWindow string
 }
 
+// HubRole tells install.sh it sets up an agent, not a hub ([HubData]).
+func (Options) HubRole() bool { return false }
+
 // hexFingerprint is a certificate fingerprint as displacer prints it.
 var hexFingerprint = regexp.MustCompile(`^[0-9a-f]{64}$`)
 

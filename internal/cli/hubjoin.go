@@ -25,8 +25,9 @@ func newHubJoinCmd(e *env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "join HOST:PORT TOKEN",
 		Short: "Join a hub from this machine",
-		Long: `Join a hub with the token it printed. The first connection pins the hub's
-certificate: check the fingerprint printed here matches the hub's.
+		Long: `Join a hub with its token: the one displacer hub new printed, or the one
+the hub printed when it started. The hub proves it holds the token, and the
+first connection pins its certificate, so later ones reach the same hub.
 
 The hub relays encrypted traffic and helps nodes connect directly. Once
 joined, this machine reaches team machines and control planes on the hub

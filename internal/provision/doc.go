@@ -28,6 +28,11 @@
 // a credential goes in the team's log, so one that's never used leaves no
 // record.
 //
+// `displacer hub new` uses the same install script for a hub
+// ([HubUserData]). A hub joins no team, so its user-data holds no
+// credential: only the hub's token, made on the laptop so the laptop can
+// join the hub as soon as it's up.
+//
 // credential.go holds the credential's format, keys.go the release keys as
 // the script reads them, and userdata.go renders the templates under
 // templates/.
