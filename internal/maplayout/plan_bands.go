@@ -100,10 +100,16 @@ func (s *lay) layBands(links []Link, hub *Hub) ([]Band, []HubEntry, []string) {
 // layLeg runs from one of h's free ports to the cheapest of dst (a hub
 // entry), on into the hub's centre, pulled straight; takes the ground; and
 // returns the port and the run: the port's crossing, then the turns out
-// to the hub's centre.
+// to the hub's centre. If no run reaches dst, it may end at any entry: a
+// host standing close beside the hub can leave its own entry's only
+// gutter out within BandClear of its territory, and then its leg goes
+// round to the next.
 func (s *lay) layLeg(c *canvas, h *host, dst map[int]float64, seed string) (Port, []Point) {
 	ends, ports := s.portEnds(c, h)
 	vs := s.run(c, ends, dst, seed)
+	if len(vs) == 0 {
+		vs = s.run(c, ends, s.anyEntry(c, dst), seed)
+	}
 	if len(vs) == 0 {
 		s.problems = append(s.problems, fmt.Sprintf("band %s: no clear run", seed))
 		k := bestEdge(h, s.hubC)
@@ -120,6 +126,24 @@ func (s *lay) layLeg(c *canvas, h *host, dst map[int]float64, seed string) (Port
 	c.takeLine(run, seed)
 	s.laid = append(s.laid, run)
 	return port, run
+}
+
+// anyEntry is every hub entry as a Dijkstra end, those in dst first: the
+// others cost a little more for each step round the hub from the nearest
+// of dst, so a leg goes no further round than it must.
+func (s *lay) anyEntry(c *canvas, dst map[int]float64) map[int]float64 {
+	out := map[int]float64{}
+	for k, v := range c.entry {
+		steps := 6
+		for w := range dst {
+			if j, ok := c.isEnt[w]; ok {
+				d := (k - j + 6) % 6
+				steps = min(steps, d, 6-d)
+			}
+		}
+		out[v] = float64(steps) * 0.5
+	}
+	return out
 }
 
 // layDirect runs a direct or p2p band from one of a's free ports to one
