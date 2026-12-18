@@ -104,10 +104,20 @@ func (d *Daemon) dialMachine(ctx context.Context, name, addr, code string) (*tun
 		Relays: []string{h.Name}})
 }
 
+// ErrNoControlFP refuses a control plane reached through the hub without
+// the fingerprint to check it by.
+var ErrNoControlFP = errors.New("a control plane reached through the hub needs --control-fp, " +
+	"its certificate's fingerprint: the invite or `displacer control` prints it")
+
 // ResolveControl finds the control plane at addr (host:port, or hub:NAME
 // through the joined hub): its node name and certificate. fp, if given,
-// must be the certificate it shows.
+// must be the certificate it shows. Through the hub it must be given: the
+// hub answers the probe, so a certificate it hands back proves nothing,
+// and taking it would let a hostile hub pose as the team's control plane.
 func (d *Daemon) ResolveControl(ctx context.Context, addr, fp string) (device.ControlRef, error) {
+	if strings.HasPrefix(addr, pairing.ViaHub) && fp == "" {
+		return device.ControlRef{Addr: addr}, ErrNoControlFP
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	ref := device.ControlRef{Addr: addr}

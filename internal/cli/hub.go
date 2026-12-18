@@ -126,7 +126,7 @@ func serveHub(ctx context.Context, e *env, o hubOpts, trial *selfupdate.Trial, r
 	defer cancel()
 	up := startUpdates(ctx, e, "hub", o.stateDir, selfHold(), &wg, restart)
 	restartWhenReplaced(ctx, e, "hub", &wg, restart)
-	maps.Copy(rpcs, hubUpdateRPCs(up, nodeTokens))
+	maps.Copy(rpcs, hubUpdateRPCs(up, nodeTokens, e.cfg.Hub.Shared))
 	m = mesh.New(ctx, mesh.Config{Name: o.name, Identity: id, Role: mesh.RoleHub, Token: token,
 		Pins: pins, NodeTokens: nodeTokens, STUNPort: stunPort, RPCs: rpcs, Log: e.log})
 	defer m.Close()

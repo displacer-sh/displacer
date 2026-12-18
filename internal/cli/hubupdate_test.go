@@ -27,27 +27,29 @@ func TestHubUpdateRPCs_Callers_RefusedOrAnswered(t *testing.T) {
 	tests := []struct {
 		name   string
 		up     *selfUpdates
+		shared bool
 		caller string
 		want   string // in the error
 	}{
-		{"no channel", nil, "laptop", "no release channel"},
-		{"a server that joined with a one-time token", broken, "vm", "one-time token"},
-		{"a channel that doesn't work", broken, "laptop", "doesn't work"},
+		{"no channel", nil, false, "laptop", "no release channel"},
+		{"a server that joined with a one-time token", broken, false, "vm", "one-time token"},
+		{"a channel that doesn't work", broken, false, "laptop", "doesn't work"},
+		{"a hub shared by many teams", broken, true, "laptop", "serves more than one team"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rpcs := hubUpdateRPCs(tt.up, tokens)
+			rpcs := hubUpdateRPCs(tt.up, tokens, tt.shared)
 			_, err := rpcs[wire.MHubUpdate].Serve(t.Context(), &tunnel.Peer{Name: tt.caller}, nil)
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("update err = %v, want %q", err, tt.want)
 			}
 		})
 	}
-	r, err := hubUpdateRPCs(nil, tokens)[wire.MHubRelease].Serve(t.Context(), &tunnel.Peer{Name: "vm"}, nil)
+	r, err := hubUpdateRPCs(nil, tokens, false)[wire.MHubRelease].Serve(t.Context(), &tunnel.Peer{Name: "vm"}, nil)
 	if err != nil || r.(*wire.ReleaseStatus) != nil {
 		t.Fatalf("release with no channel = %v, %v; want null", r, err)
 	}
-	r, err = hubUpdateRPCs(broken, tokens)[wire.MHubRelease].Serve(t.Context(), &tunnel.Peer{Name: "vm"}, nil)
+	r, err = hubUpdateRPCs(broken, tokens, true)[wire.MHubRelease].Serve(t.Context(), &tunnel.Peer{Name: "vm"}, nil)
 	if s, _ := r.(*wire.ReleaseStatus); err != nil || s == nil || s.Error == "" {
 		t.Fatalf("release with a broken channel = %v, %v; want the reason", r, err)
 	}

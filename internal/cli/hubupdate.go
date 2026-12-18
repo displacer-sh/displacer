@@ -24,13 +24,19 @@ const hubUpdateTimeout = 10 * time.Minute
 var errHubNoChannel = errors.New("this hub has no release channel: set DISPLACER_UPDATE_URL in its settings " +
 	"(/etc/displacer/hub.env under systemd) and restart it")
 
+// errHubShared is an update asked of a hub that serves more than one team.
+var errHubShared = errors.New("this hub serves more than one team, so no member may update it: " +
+	"it takes its channel's releases on its own")
+
 // hubUpdateRPCs are the hub's updates for its members (feature
 // hubUpdate): what its channel offered at the last check, and an update
 // now. A hub knows no team, so it takes them from a member that joined
 // with its shared token, the same ones that may mint node tokens; a server
 // that joined with a one-time token may only read. up is nil with no
-// channel.
-func hubUpdateRPCs(up *selfUpdates, tokens *mesh.FileNodeTokens) map[string]mesh.RPC {
+// channel. A shared hub (DISPLACER_HUB_SHARED) takes an update from no
+// member at all: one team mustn't restart it, or roll it back to an older
+// release, under every other team. It updates on its own timer.
+func hubUpdateRPCs(up *selfUpdates, tokens *mesh.FileNodeTokens, shared bool) map[string]mesh.RPC {
 	release := func(context.Context, *tunnel.Peer, json.RawMessage) (any, error) {
 		if up == nil {
 			return (*wire.ReleaseStatus)(nil), nil
@@ -38,6 +44,9 @@ func hubUpdateRPCs(up *selfUpdates, tokens *mesh.FileNodeTokens) map[string]mesh
 		return up.status(), nil
 	}
 	update := func(ctx context.Context, p *tunnel.Peer, params json.RawMessage) (any, error) {
+		if shared {
+			return nil, errHubShared
+		}
 		if joined, err := tokens.JoinedWithToken(p.Name); err != nil || joined {
 			if err == nil {
 				err = errors.New("a server that joined with a one-time token can't update the hub")

@@ -188,6 +188,10 @@ type Hub struct {
 	STUN     string `env:"DISPLACER_HUB_STUN" envDefault:":3478"`   // UDP, for hole punching
 	Name     string `env:"DISPLACER_HUB_NAME" envDefault:"hub"`
 	StateDir string `env:"DISPLACER_HUB_STATE"` // its key, token and name pins; default Dir/hub
+	// Shared marks a hub that serves more than one team, as a hosted hub
+	// does. It then takes no update asks from members: it follows its
+	// release channel on its own.
+	Shared bool `env:"DISPLACER_HUB_SHARED"`
 	// GitHubAPI is GitHub's REST API, for GitHub Enterprise Server: where
 	// a team's servers mint tokens with the team's own GitHub App.
 	GitHubAPI string `env:"DISPLACER_GITHUB_API_URL" envDefault:"https://api.github.com/"`
