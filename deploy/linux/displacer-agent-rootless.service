@@ -1,0 +1,69 @@
+# The displacer agent on a Linux server, against rootless Docker: a user
+# unit, run by an ordinary user with no sudo, so a container's root is that
+# user on the machine and never the machine's root. This is the setup for a
+# machine a team shares. The agent still keeps teammates' projects apart
+# and refuses settings that reach the machine (privileged, host paths, the
+# Docker socket, the host's network) to anyone the team's policy doesn't
+# grant host.
+#
+# As root, once: an unprivileged user for the agent, rootless Docker's
+# prerequisites, and lingering so its units run with nobody logged in.
+#
+#   apt-get install -y docker-ce docker-ce-rootless-extras uidmap dbus-user-session slirp4netns curl
+#   systemctl disable --now docker.service docker.socket   # rootful Docker isn't needed
+#   useradd -m -s /bin/bash displacer
+#   loginctl enable-linger displacer
+#
+# Then as that user (sudo -iu displacer, or `machinectl shell displacer@`
+# so systemctl --user finds its session):
+#
+#   dockerd-rootless-setuptool.sh install      # starts the user's docker.service
+#   mkdir -p ~/.config/systemd/user/docker.service.d
+#   printf '[Service]\nEnvironment=DOCKERD_ROOTLESS_ROOTLESSKIT_DETACH_NETNS=false\n' \
+#     > ~/.config/systemd/user/docker.service.d/displacer.conf
+#   systemctl --user daemon-reload && systemctl --user restart docker
+#   mkdir -p ~/.local/bin ~/.config/displacer
+#   curl -fsSL https://displacer.sh/install.sh | sh   # into ~/.local/bin
+#   install -m600 /dev/null ~/.config/displacer/agent.env   # then edit it, below
+#   cp displacer-agent-rootless.service ~/.config/systemd/user/displacer-agent.service
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now displacer-agent
+#   journalctl --user -u displacer-agent       # its join code for `displacer machine add`
+#
+# Settings live in ~/.config/displacer/agent.env, as for the system unit:
+#
+#   DISPLACER_AGENT_NAME=devbox
+#   DISPLACER_HUB=hub.example.com:7443
+#   DISPLACER_HUB_TOKEN=TOKEN
+#   DISPLACER_AGENT_LISTEN=none
+#
+# The agent runs inside RootlessKit's network namespace (nsenter on its
+# child_pid below), where the containers' networks are, so it can reach them
+# and they it. It resolves names with RootlessKit's resolv.conf there, since
+# the machine's own may point at a loopback resolver it can't reach.
+# DETACH_NETNS=false (Docker 26 and later detach it by default) keeps dockerd
+# in that namespace too, so a service with network_mode: host lands there
+# beside the agent. Detached, it would land in the machine's own network,
+# where the agent can't reach it. Images then pull through slirp4netns,
+# which is slower. The agent connects out from there, so joining through a hub needs nothing more. To
+# take laptops' connections directly on 7443 as well, have RootlessKit
+# forward the port: uncomment the ExecStartPost line. The agent replaces
+# ~/.local/bin/displacer when it updates itself (DISPLACER_UPDATE_URL).
+[Unit]
+Description=displacer agent (rootless Docker)
+After=docker.service
+BindsTo=docker.service
+# Room for an update's trial starts and a rollback without systemd giving up.
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+Environment=DOCKER_HOST=unix://%t/docker.sock
+Environment=DISPLACER_ENV_FILE=%h/.config/displacer/agent.env
+ExecStart=/bin/sh -c 'exec nsenter -U --preserve-credentials -n -m -t "$$(cat %t/dockerd-rootless/child_pid)" unshare -m /bin/sh -c "mount --bind %t/dockerd-rootless/resolv.conf /etc/resolv.conf; exec %h/.local/bin/displacer agent --state %h/.local/share/displacer"'
+#ExecStartPost=-/bin/sh -c 'curl -fsS --unix-socket %t/dockerd-rootless/api.sock -H Content-Type:application/json -d "$$0" http://rootlesskit/v1/ports' '{"proto":"tcp","parentIP":"0.0.0.0","parentPort":7443,"childPort":7443}'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -7,7 +7,7 @@ import (
 
 func TestCapabilitiesRoles_Lists_FixedOrderAndKnown(t *testing.T) {
 	t.Parallel()
-	if got, want := Capabilities(), []string{Run, Logs, Exec, Ports, Deploy}; !slices.Equal(got, want) {
+	if got, want := Capabilities(), []string{Run, Logs, Exec, Ports, Deploy, Host}; !slices.Equal(got, want) {
 		t.Fatalf("Capabilities = %v, want %v", got, want)
 	}
 	if got, want := Roles(), []string{Owner, Admin, Member, Viewer}; !slices.Equal(got, want) {

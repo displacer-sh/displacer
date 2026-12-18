@@ -3,7 +3,7 @@
 //
 // A [Policy] has named groups of people and a list of grants. Each [Grant]
 // says who may use which capabilities ([Run], [Logs], [Exec], [Ports],
-// [Deploy]) on which machines in which environments. Everything no grant
+// [Deploy], [Host]) on which machines in which environments. Everything no grant
 // covers is denied. People write a policy as YAML and [Parse] reads it
 // strictly. The team's signed records carry it as JSON, and
 // [Policy.Validate] checks it however it was decoded. [Policy.Allows]
@@ -24,9 +24,12 @@
 //     that case when its Environments is empty or lists "*". A grant that
 //     names environments covers only those. So "*" means every environment
 //     and none, and leaving environments out means none.
-//   - Viewers may never exec or deploy. Allows refuses them whatever the
+//   - [Host] is about the machine, not an environment: a grant gives it on
+//     its machines whatever its environments say. Nobody but owners and
+//     admins has it unless a grant names it.
+//   - Viewers may never exec, deploy or have host. Allows refuses them whatever the
 //     policy says, and Parse rejects a grant that names role:viewer with
-//     either capability, since it could only be a mistake.
+//     any of them, since it could only be a mistake.
 //   - Owners and admins are allowed everything, policy or not.
 //
 // The package is pure: it parses, checks and evaluates, and does no I/O.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"displacer.sh/displacer/internal/policy"
 	"displacer.sh/displacer/internal/tunnel"
@@ -155,27 +154,19 @@ func (r *Runtime) authorizeRPC(ctx context.Context, method string, params json.R
 	if err := r.allowParams(ctx, capability, method, params, onContainer[method]); err != nil {
 		return err
 	}
-	if method == wire.MRunService {
-		return r.allowHostReaching(ctx, params)
-	}
-	return nil
-}
-
-// allowHostReaching lets only admins run a service whose compose settings
-// reach past its container (wire.RunOptions.HostReaching): privileged, a
-// host device or an added capability gives it the machine, and with it
-// every other person's projects here.
-func (r *Runtime) allowHostReaching(ctx context.Context, params json.RawMessage) error {
-	var s wire.ServiceSpec
-	if err := json.Unmarshal(params, &s); err != nil {
-		return err
-	}
-	names := s.Run.HostReaching()
-	if len(names) == 0 {
-		return nil
-	}
-	if err := r.allow(ctx, AdminOnly, wire.MRunService, s.Project, s.Service, s.Environment); err != nil {
-		return fmt.Errorf("%s sets %s, which only this machine's admins may run here: %w", s.Service, strings.Join(names, ", "), err)
+	switch method {
+	case wire.MRunService:
+		var s wire.ServiceSpec
+		if err := json.Unmarshal(params, &s); err != nil {
+			return err
+		}
+		return r.allowHostReaching(ctx, s)
+	case wire.MUseShared:
+		var p wire.SharedParams
+		if err := json.Unmarshal(params, &p); err != nil {
+			return err
+		}
+		return r.allowHostReaching(ctx, p.Spec)
 	}
 	return nil
 }

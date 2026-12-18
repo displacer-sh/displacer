@@ -8,7 +8,8 @@ import (
 
 // Allows reports whether s may do capability c on t. Everything not
 // granted is denied, and so is any c that isn't a capability. Owners and
-// admins may do everything else. Viewers may never exec or deploy.
+// admins may do everything else. Viewers may never exec, deploy or have
+// host.
 func (p Policy) Allows(s Subject, t Target, c string) bool {
 	_, ok := p.decide(s, t, c)
 	return ok
@@ -25,8 +26,12 @@ func (p Policy) Explain(s Subject, t Target, c string) string {
 		return fmt.Sprintf("Allowed by grant %d, which gives %s.", i+1, describeGrant(p.Grants[i]))
 	case !isCapability(c):
 		return fmt.Sprintf("Denied: %q is not a capability.", c)
+	case s.Role == Viewer && c == Host:
+		return "Denied: viewers may never have host."
 	case s.Role == Viewer && viewerForbidden(c):
 		return fmt.Sprintf("Denied: viewers may never %s.", c)
+	case c == Host:
+		return fmt.Sprintf("Denied: no grant gives %s host on %s.", describeSubject(s), describeMachine(t))
 	default:
 		return fmt.Sprintf("Denied: no grant gives %s %s on %s %s.",
 			describeSubject(s), c, describeMachine(t), describeEnv(t.Env))
@@ -73,6 +78,16 @@ func (p Policy) Environments(s Subject) []string {
 	}
 	slices.Sort(envs)
 	return slices.Compact(envs)
+}
+
+// Gives reports whether some grant in p gives capability c.
+func (p Policy) Gives(c string) bool {
+	for _, g := range p.Grants {
+		if slices.Contains(g.Can, c) {
+			return true
+		}
+	}
+	return false
 }
 
 // describeGrant renders g for Explain, as "who can on machines in envs".

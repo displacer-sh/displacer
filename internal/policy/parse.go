@@ -101,7 +101,7 @@ func (p Policy) cycleFrom(name string, path []string) []string {
 }
 
 // validateGrant checks one grant's selectors and capabilities, and refuses
-// exec or deploy for role:viewer.
+// exec, deploy or host for role:viewer.
 func (p Policy) validateGrant(g Grant) error {
 	if len(g.Who) == 0 {
 		return errors.New("who is empty")

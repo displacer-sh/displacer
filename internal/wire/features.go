@@ -70,6 +70,7 @@ const (
 	FeatReplicas       = "replicas"       // ServiceSpec.Replicas and ReplicaAliases, ContainerState.Replicas and Ready, Header.Replica
 	FeatNetworkMode    = "networkMode"    // ServiceSpec.NetworkMode, MHostPorts
 	FeatRestart        = "restart"        // ServiceSpec.Restart
+	FeatHostAccess     = "hostAccess"     // the policy's host capability: who may run what reaches the machine
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -117,6 +118,7 @@ var Features = []Feature{
 	{FeatReplicas, 1, "0.3.4", "run a service's deploy.replicas", ""},
 	{FeatNetworkMode, 1, "0.3.4", "run a service with network_mode host or none", ""},
 	{FeatRestart, 1, "0.3.4", "run a service with compose's restart policy", ""},
+	{FeatHostAccess, 1, "0.3.4", "read a policy that grants host", ""},
 }
 
 // LookupFeature returns the feature named name.

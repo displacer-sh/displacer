@@ -15,8 +15,9 @@ type RunOptions struct {
 	Labels  map[string]string `json:"labels,omitempty"`
 	CapAdd  []string          `json:"capAdd,omitempty"`
 	CapDrop []string          `json:"capDrop,omitempty"`
-	// Privileged, CapAdd, Devices and SecurityOpt reach past the
-	// container (HostReaching).
+	// Privileged, Devices and some CapAdd and SecurityOpt reach past the
+	// container: a team's shared agent runs them only for people with
+	// host (node's hostReaching).
 	Privileged bool `json:"privileged,omitempty"`
 	// Devices are "host:container:permissions".
 	Devices []string `json:"devices,omitempty"`
@@ -89,29 +90,6 @@ func (o *RunOptions) Names() []string {
 		if s.on {
 			out = append(out, s.name)
 		}
-	}
-	return out
-}
-
-// HostReaching is the attributes o sets that give a container more of its
-// host than a container has: an agent shared by a team lets only its
-// admins run them.
-func (o *RunOptions) HostReaching() []string {
-	if o == nil {
-		return nil
-	}
-	var out []string
-	if o.Privileged {
-		out = append(out, "privileged")
-	}
-	if len(o.CapAdd) > 0 {
-		out = append(out, "cap_add")
-	}
-	if len(o.Devices) > 0 {
-		out = append(out, "devices")
-	}
-	if len(o.SecurityOpt) > 0 {
-		out = append(out, "security_opt")
 	}
 	return out
 }

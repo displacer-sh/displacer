@@ -42,6 +42,8 @@ func TestAuthorize_Policy_AllowsOnlyWhatItGrants(t *testing.T) {
 		{"owner updates the machine", s, f.ownerDev, opBy(f.ownerDev, node.AdminOnly, ""), true},
 		{"member updates the machine", gpu, f.memDev, opBy(f.memDev, node.AdminOnly, ""), false},
 		{"viewer updates the machine", s, f.viewDev, opBy(f.viewDev, node.AdminOnly, ""), false},
+		{"member runs what reaches the machine", s, f.memDev, opBy(f.memDev, policy.Host, "dev"), false},
+		{"owner runs what reaches the machine", s, f.ownerDev, opBy(f.ownerDev, policy.Host, "dev"), true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

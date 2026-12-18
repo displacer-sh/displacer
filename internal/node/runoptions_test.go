@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"displacer.sh/displacer/internal/policy"
-	"displacer.sh/displacer/internal/tunnel"
 	"displacer.sh/displacer/internal/wire"
 )
 
@@ -67,23 +65,5 @@ func TestRunService_PullPolicy_PullsOrRefuses(t *testing.T) {
 				t.Errorf("pulls %+v, want %d", f.pulls, tt.wantPulls)
 			}
 		})
-	}
-}
-
-func TestHandler_HostReachingRun_AsksForAdmin(t *testing.T) {
-	_, d := newFakeDocker(t)
-	a := &asker{refuse: func(op Op) bool { return op.Capability == AdminOnly }}
-	r := New(d, "box", nil, Options{Owned: true, ReadyTimeout: 5 * time.Second,
-		OwnerOf: func(*tunnel.Peer) string { return alice }, Authorize: a.authorize})
-	dev, _ := link(t, r)
-	ctx := context.Background()
-	spec := wire.ServiceSpec{Project: "demo", Service: "api", Image: "x", Run: &wire.RunOptions{Privileged: true, WorkingDir: "/w"}}
-	err := dev.Call(ctx, wire.MRunService, spec, nil)
-	if err == nil || !strings.Contains(err.Error(), "api sets privileged, which only this machine's admins may run here") {
-		t.Fatalf("err = %v, want the admin refusal", err)
-	}
-	got := a.take()
-	if len(got) != 2 || got[0].Capability != policy.Run || got[1].Capability != AdminOnly || got[1].Service != "api" {
-		t.Errorf("asked %+v, want run then admin", got)
 	}
 }

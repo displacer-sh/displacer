@@ -10,7 +10,7 @@ func (p Policy) covers(g Grant, s Subject, t Target, c string) bool {
 	return slices.Contains(g.Can, c) &&
 		p.matchesWho(g, s) &&
 		matchesMachine(g, t) &&
-		matchesEnv(g, t.Env)
+		(c == Host || matchesEnv(g, t.Env))
 }
 
 // matchesWho reports whether any selector in g's Who matches s.

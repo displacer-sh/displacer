@@ -177,12 +177,54 @@ func TestExplain_AllowAndDeny_PlainSentence(t *testing.T) {
 			"Denied: no grant gives p-zed logs on this machine outside any environment."},
 		{"viewer exec", Subject{Person: "v", Role: Viewer}, Target{Machine: "m"}, Exec, "Denied: viewers may never exec."},
 		{"bad capability", Subject{Role: Member}, Target{}, "fly", `Denied: "fly" is not a capability.`},
+		{"no host", Subject{Identity: "zed@acme.dev", Role: Member}, Target{Machine: "devbox", Env: "dev"}, Host,
+			"Denied: no grant gives zed@acme.dev (member) host on machine devbox."},
+		{"viewer host", Subject{Person: "v", Role: Viewer}, Target{Machine: "m"}, Host, "Denied: viewers may never have host."},
+		{"admin host", Subject{Role: Admin}, Target{}, Host, "Allowed: an admin may do everything."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			if got := p.Explain(tt.s, tt.t, tt.c); got != tt.want {
 				t.Fatalf("Explain =\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAllows_HostGrant_MachineOnlyAnyEnvironment(t *testing.T) {
+	t.Parallel()
+	p := mustParse(t, `
+grants:
+  - who: [person:p-alice]
+    machines: [machine:alice-box]
+    environments: [dev]
+    can: [run, host]
+  - who: [role:member]
+    machines: ["*"]
+    can: [run]
+`)
+	alice := Subject{Person: "p-alice", Role: Member}
+	bob := Subject{Person: "p-bob", Role: Member}
+	tests := []struct {
+		name string
+		s    Subject
+		t    Target
+		want bool
+	}{
+		{"granted, its env", alice, Target{Machine: "alice-box", Env: "dev"}, true},
+		{"granted, other env", alice, Target{Machine: "alice-box", Env: "staging"}, true},
+		{"granted, no env", alice, Target{Machine: "alice-box"}, true},
+		{"other machine", alice, Target{Machine: "shared"}, false},
+		{"run alone isn't host", bob, Target{Machine: "alice-box"}, false},
+		{"owner always", Subject{Role: Owner}, Target{Machine: "shared"}, true},
+		{"viewer never", Subject{Person: "p-alice", Role: Viewer}, Target{Machine: "alice-box"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := p.Allows(tt.s, tt.t, Host); got != tt.want {
+				t.Fatalf("Allows(host) = %v, want %v", got, tt.want)
 			}
 		})
 	}

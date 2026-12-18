@@ -14,6 +14,11 @@ const (
 	// Deploy lets a person change the team's shared deployment of a
 	// project.
 	Deploy = "deploy"
+	// Host lets a person run services that reach past their container
+	// into the machine: privileged, host paths, the Docker socket, the
+	// host's network, devices and the capabilities that amount to those.
+	// It's about the machine, so a grant's environments don't limit it.
+	Host = "host"
 )
 
 // The roles a person can hold in a team, from most to least able.
@@ -41,7 +46,7 @@ const (
 )
 
 // Capabilities lists every capability, in a fixed order.
-func Capabilities() []string { return []string{Run, Logs, Exec, Ports, Deploy} }
+func Capabilities() []string { return []string{Run, Logs, Exec, Ports, Deploy, Host} }
 
 // Roles lists every role, from most to least able.
 func Roles() []string { return []string{Owner, Admin, Member, Viewer} }
@@ -67,7 +72,7 @@ type Grant struct {
 	// Environments holds environment names or *. Left empty, the grant
 	// covers only operations outside any environment.
 	Environments []string `json:"environments,omitempty" yaml:"environments,omitempty"`
-	// Can holds capabilities: run, logs, exec, ports or deploy.
+	// Can holds capabilities: run, logs, exec, ports, deploy or host.
 	Can []string `json:"can" yaml:"can"`
 }
 
@@ -131,4 +136,4 @@ func isRole(r string) bool {
 }
 
 // viewerForbidden reports whether a capability may never go to a viewer.
-func viewerForbidden(c string) bool { return c == Exec || c == Deploy }
+func viewerForbidden(c string) bool { return c == Exec || c == Deploy || c == Host }
