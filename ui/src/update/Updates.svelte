@@ -42,7 +42,7 @@
         {:else if o?.version}
           {o.version} is available{#if suggested(o)}. <a href={paths.whatsNew}>What's new in {minor(o.version)}</a>{/if}
         {:else if o?.channel}
-          Up to date{#if checked}<span class="s">, checked {since(Date.now() - checked)}</span>{/if}
+          Up to date{#if checked}<span class="s">Checked {since(Date.now() - checked)}</span>{/if}
         {:else}
           <span class="s">
             The daemon isn't checking for updates. A development build checks only when DISPLACER_UPDATE_URL names a
