@@ -27,6 +27,9 @@ type Spec struct {
 	// volumes up front, like Kubernetes, makes a new one that size.
 	// Docker ignores it.
 	VolumeRequests map[string]int64
+	// VolumeOptions maps a volume in Binds to how the engine makes it, when
+	// the compose file names a driver, driver_opts or labels for it.
+	VolumeOptions map[string]VolumeOptions
 	// Options are the rest of the service's compose settings.
 	Options Options
 	// NetworkOf is the workload whose network this one joins, by its
@@ -208,6 +211,20 @@ type VolumeState struct {
 	Empty  bool
 	// Size is in bytes, or -1 if the engine didn't say.
 	Size int64
+}
+
+// VolumeOptions is how a named volume is made: compose's top-level
+// driver, driver_opts and labels. An empty Driver is the engine's own.
+type VolumeOptions struct {
+	Driver     string
+	DriverOpts map[string]string
+	Labels     map[string]string
+}
+
+// Tmpfs reports whether the volume is a tmpfs, held in memory: a local
+// volume whose driver_opts say type tmpfs. It has nothing to keep.
+func (o VolumeOptions) Tmpfs() bool {
+	return (o.Driver == "" || o.Driver == "local") && o.DriverOpts["type"] == "tmpfs"
 }
 
 // NewVolume is a volume VolumeImport makes.

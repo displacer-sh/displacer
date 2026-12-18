@@ -276,3 +276,16 @@ func (p *progressReader) Read(b []byte) (int, error) {
 	}
 	return n, err
 }
+
+// volumeOptions is how the engine makes each volume a spec names a
+// driver, driver_opts or labels for; nil if it names none.
+func volumeOptions(m map[string]wire.VolumeOptions) map[string]engine.VolumeOptions {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string]engine.VolumeOptions, len(m))
+	for k, o := range m {
+		out[k] = engine.VolumeOptions(o)
+	}
+	return out
+}

@@ -218,7 +218,7 @@ func TestMapContainerOf_Fixed_SaysWhyItCannotMove(t *testing.T) {
 		{"movable", controller.ServiceStatus{Service: "api"}, ""},
 		{"team base", controller.ServiceStatus{Service: "db", Team: "acme"}, "team acme's base"},
 		{"shared server", controller.ServiceStatus{Service: "db", Shared: "acme"}, "team acme's shared server"},
-		{"bind mounts", controller.ServiceStatus{Service: "docs", BindMounts: true}, "tied to this machine by its bind mounts"},
+		{"bind mounts", controller.ServiceStatus{Service: "docs", BindMounts: true}, "tied to this machine by its mounts"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

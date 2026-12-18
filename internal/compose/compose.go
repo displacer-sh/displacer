@@ -129,6 +129,10 @@ type Volume struct {
 	// image has at Target into it when it's empty: compose's volume.nocopy,
 	// or a volume a job this service waits on prepares (see jobs.go).
 	NoCopy bool
+	// Made is how a named volume is made: the top-level volume's driver,
+	// driver_opts and labels (see volumeopts.go). Zero is a plain local
+	// volume.
+	Made wire.VolumeOptions
 }
 
 // Healthcheck is a service's health check.

@@ -137,9 +137,16 @@ func (r *Runtime) startShared(ctx context.Context, srv team.Server, spec wire.Se
 		}
 		s.Binds = append(s.Binds, "dx_"+tp+"_"+strings.TrimPrefix(src, "dx_"+spec.Project+"_")+":"+rest)
 	}
-	s.VolumeRequests = renameKeys(spec.VolumeRequests, func(v string) string {
+	for name, o := range spec.VolumeOptions {
+		if o.Outside() {
+			return fmt.Errorf("a shared server can't mount volume %s with its driver or driver_opts", name)
+		}
+	}
+	teamVolume := func(v string) string {
 		return "dx_" + tp + "_" + strings.TrimPrefix(v, "dx_"+spec.Project+"_")
-	})
+	}
+	s.VolumeRequests = renameKeys(spec.VolumeRequests, teamVolume)
+	s.VolumeOptions = renameKeys(spec.VolumeOptions, teamVolume)
 	r.opts.Log.Info("starting shared server", "team", srv.Key.Team, "project", srv.Key.Project, "service", srv.Key.Service, "image", s.Image)
 	if err := r.RunService(ctx, s); err != nil {
 		return err

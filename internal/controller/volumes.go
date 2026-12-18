@@ -48,14 +48,15 @@ func (c *Controller) volumeRequest(svc, name string) int64 {
 }
 
 // movableVolumes is the volumes svc takes with it, and notes about the
-// ones it doesn't: bind mounts never move, and a named volume another
-// service also mounts can't be read consistently while that one runs.
+// ones it doesn't: bind mounts never move, a tmpfs volume has nothing to
+// move, and a named volume another service also mounts can't be read
+// consistently while that one runs.
 func (c *Controller) movableVolumes(svc string) (names, notes []string) {
 	s := c.proj.Services[svc]
 	for i, v := range s.Volumes {
 		name := c.volumeName(svc, i, v)
-		if name == "" {
-			continue
+		if name == "" || v.Made.Tmpfs() {
+			continue // a tmpfs holds nothing: the target makes its own
 		}
 		if other := c.alsoMounts(svc, v.Source); other != "" {
 			notes = append(notes, fmt.Sprintf("volume %s is shared with %s, so it isn't moved; %s uses the target node's copy", v.Source, other, svc))

@@ -68,7 +68,9 @@ type ServiceStatus struct {
 	// them: what it is built from, for the UI's mark.
 	From []string `json:"from,omitempty"`
 	// Icon is the service's x-displacer.icon, if it sets one.
-	Icon       string   `json:"icon,omitempty"`
+	Icon string `json:"icon,omitempty"`
+	// BindMounts means its mounts tie it to this machine: host paths, or
+	// a volume whose data is outside Docker (compose.Service.Tied).
 	BindMounts bool     `json:"bindMounts"`
 	DependsOn  []string `json:"dependsOn,omitempty"`
 	Busy       string   `json:"busy,omitempty"`

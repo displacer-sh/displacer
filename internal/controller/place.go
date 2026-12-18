@@ -208,6 +208,12 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 				}
 				spec.VolumeRequests[src] = v.Size
 			}
+			if !v.Made.Zero() {
+				if spec.VolumeOptions == nil {
+					spec.VolumeOptions = map[string]wire.VolumeOptions{}
+				}
+				spec.VolumeOptions[src] = v.Made
+			}
 		}
 		b := src + ":" + v.Target
 		var opts []string

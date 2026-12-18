@@ -62,6 +62,7 @@ const (
 	FeatHubUpdate      = "hubUpdate"      // MHubUpdate, MHubRelease: hubs
 	FeatAliases        = "aliases"        // ServiceSpec.Aliases, ProxySpec.Aliases
 	FeatImagePorts     = "imagePorts"     // ContainerState.Ports
+	FeatVolumeOptions  = "volumeOptions"  // ServiceSpec.VolumeOptions
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -101,6 +102,7 @@ var Features = []Feature{
 	{FeatHubUpdate, 1, "0.3.0", "update itself when asked (hub update)", ""},
 	{FeatAliases, 1, "0.3.4", "answer to a service's container_name", ""},
 	{FeatImagePorts, 1, "0.3.4", "reach a service on the ports its image exposes", ""},
+	{FeatVolumeOptions, 1, "0.3.4", "make volumes with compose's driver and driver_opts", ""},
 }
 
 // LookupFeature returns the feature named name.

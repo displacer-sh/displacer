@@ -48,6 +48,40 @@ type ServiceSpec struct {
 	// (its compose container_name). A node without FeatAliases gets the
 	// spec without them: the service runs, reached by its name alone.
 	Aliases []string `json:"aliases,omitempty"`
+	// VolumeOptions maps a named volume in Binds to how the node makes it:
+	// compose's top-level driver, driver_opts and labels. A volume left
+	// out is a plain one. A node without FeatVolumeOptions gets the spec
+	// without them, and makes every volume plain.
+	VolumeOptions map[string]VolumeOptions `json:"volumeOptions,omitempty"`
+}
+
+// VolumeOptions is how a node makes one named volume (ServiceSpec.
+// VolumeOptions). An empty Driver is the engine's own: local, on Docker.
+type VolumeOptions struct {
+	Driver     string            `json:"driver,omitempty"`
+	DriverOpts map[string]string `json:"driverOpts,omitempty"`
+	Labels     map[string]string `json:"labels,omitempty"`
+}
+
+// Tmpfs reports whether the volume is a tmpfs, held in memory: a local
+// volume whose driver_opts say type tmpfs. It has nothing to keep.
+func (o VolumeOptions) Tmpfs() bool {
+	return (o.Driver == "" || o.Driver == "local") && o.DriverOpts["type"] == "tmpfs"
+}
+
+// Outside reports whether the volume's data lives outside the engine's
+// own storage on its node: another volume driver (a plugin), or driver_opts
+// that name a device (a host path, an NFS or CIFS share) other than tmpfs.
+func (o VolumeOptions) Outside() bool {
+	if o.Driver != "" && o.Driver != "local" {
+		return true
+	}
+	return len(o.DriverOpts) > 0 && !o.Tmpfs()
+}
+
+// Zero reports whether the options ask for nothing but a plain volume.
+func (o VolumeOptions) Zero() bool {
+	return o.Driver == "" && len(o.DriverOpts) == 0 && len(o.Labels) == 0
 }
 
 // Healthcheck is a service's compose healthcheck. Interval and Timeout are

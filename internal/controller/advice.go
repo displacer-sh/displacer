@@ -153,7 +153,7 @@ func (c *Controller) mayMove(svc string) bool {
 	if _, needed := c.needs[svc]; needed {
 		return false
 	}
-	return !s.HasBind() && c.defaults.Preference(svc) != defaults.PreferLocal && !c.teamService(svc) && c.busy[svc] == ""
+	return s.Tied() == "" && c.defaults.Preference(svc) != defaults.PreferLocal && !c.teamService(svc) && c.busy[svc] == ""
 }
 
 func (c *Controller) placeItem(svc, kind, why string) AdviceItem {

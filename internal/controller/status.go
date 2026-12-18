@@ -87,7 +87,7 @@ func (c *Controller) Status(ctx context.Context) Status {
 	}
 	for _, svc := range c.proj.SortedNames() {
 		s := c.proj.Services[svc]
-		ss := ServiceStatus{Service: svc, Ports: s.Ports, Build: s.Build != nil, BindMounts: s.HasBind(),
+		ss := ServiceStatus{Service: svc, Ports: s.Ports, Build: s.Build != nil, BindMounts: s.Tied() != "",
 			From: c.baseImagesOf(s), Icon: s.Icon, NetworkOf: s.NetworkOf,
 			Busy: c.busy[svc], Away: c.away[svc].From, NotHere: notHere[svc], DependsOn: s.DependsOn, Forked: c.IsOverlay() && c.forks[svc],
 			Changed: rep.Reason(svc), Pinned: c.pinned[svc], URL: urls[svc], HostPorts: c.hostPortsOf(svc)}

@@ -479,6 +479,71 @@ func TestMovableVolumes_BindSharedAnonymous_NamedAndAnonymousMove(t *testing.T) 
 	}
 }
 
+func TestSpecFor_VolumeOptions_MadeVolumesOnly(t *testing.T) {
+	t.Parallel()
+	tmpfs := wire.VolumeOptions{DriverOpts: map[string]string{"type": "tmpfs", "device": "tmpfs"}}
+	labeled := wire.VolumeOptions{Labels: map[string]string{"team": "core"}}
+	p := testProject("kong")
+	p.Services["kong"].Volumes = []compose.Volume{
+		{Source: "prefix", Target: "/var/run/kong", Made: tmpfs},
+		{Source: "conf", Target: "/conf", Made: labeled},
+		{Source: "data", Target: "/data"},
+		{Source: "/srv", Target: "/srv", Bind: true},
+	}
+	got := SpecFor(p, "demo", "kong").VolumeOptions
+	want := map[string]wire.VolumeOptions{"dx_demo_prefix": tmpfs, "dx_demo_conf": labeled}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("VolumeOptions = %+v, want %+v", got, want)
+	}
+}
+
+func TestMovableVolumes_Tmpfs_NotCopied(t *testing.T) {
+	t.Parallel()
+	p := testProject("kong")
+	p.Services["kong"].Volumes = []compose.Volume{
+		{Source: "prefix", Target: "/var/run/kong", Made: wire.VolumeOptions{DriverOpts: map[string]string{"type": "tmpfs", "device": "tmpfs"}}},
+		{Source: "data", Target: "/data", Made: wire.VolumeOptions{Labels: map[string]string{"team": "core"}}},
+	}
+	c := New(Deps{Project: p, Nodes: fakeNodes{local: "laptop"}})
+	names, notes := c.movableVolumes("kong")
+	if want := []string{"dx_demo_data"}; !reflect.DeepEqual(names, want) || len(notes) != 0 {
+		t.Errorf("names = %q, notes = %q; want %q and none", names, notes, want)
+	}
+}
+
+func TestValidate_VolumeOutsideDocker_OnlyHere(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		made wire.VolumeOptions
+		want string // in the refusal to run it on box; "" for none
+	}{
+		{"plain", wire.VolumeOptions{}, ""},
+		{"tmpfs", wire.VolumeOptions{DriverOpts: map[string]string{"type": "tmpfs", "device": "tmpfs"}}, ""},
+		{"host path", wire.VolumeOptions{DriverOpts: map[string]string{"type": "none", "o": "bind", "device": "/srv"}}, "a host path on this machine"},
+		{"nfs", wire.VolumeOptions{DriverOpts: map[string]string{"type": "nfs", "o": "addr=10.0.0.2", "device": ":/export"}}, "outside Docker"},
+		{"plugin", wire.VolumeOptions{Driver: "rexray/ebs"}, "volume driver rexray/ebs"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := testProject("app")
+			p.Services["app"].Volumes = []compose.Volume{{Source: "data", Target: "/data", Made: tt.made}}
+			if tt.want == "" { // validate would go on to ask box, which isn't there
+				if why := p.Services["app"].Tied(); why != "" {
+					t.Errorf("tied to this machine: %s", why)
+				}
+				return
+			}
+			c := New(Deps{Project: p, Nodes: fakeNodes{local: "laptop", paired: []string{"box"}}})
+			err := c.validate(context.Background(), "app", "box")
+			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "only run on this machine (laptop)") {
+				t.Errorf("err = %v, want a refusal naming %q", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestBinaryBytes_Units_AsWritten(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

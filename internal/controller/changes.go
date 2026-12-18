@@ -214,7 +214,7 @@ func (c *Controller) defaultPlacement(svc string) (string, error) {
 		return c.softResolve(svc, defaults.Suggestion{Placement: v, Source: defaults.FromFile}), nil
 	}
 	pl := compose.PlacementRemote
-	if s.HasBind() || c.remote == "" {
+	if s.Tied() != "" || c.remote == "" {
 		pl = compose.PlacementLocal
 	}
 	return c.resolve(pl)

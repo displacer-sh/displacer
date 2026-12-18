@@ -115,7 +115,7 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 		Name: name, Image: s.Image, Cmd: s.Cmd, Entrypoint: s.Entrypoint, User: s.User, Env: s.Env,
 		Labels: labels, Ports: s.Ports, Binds: s.Binds, VolumeRequests: s.VolumeRequests, Memory: s.Memory, NanoCPUs: s.NanoCPUs,
 		Scope: r.netName(s.Project), Aliases: append([]string{s.Service}, s.Aliases...), Job: s.Job, Built: !s.Pull,
-		PullAuth: pullAuth, BuildRegistry: buildRegistry,
+		PullAuth: pullAuth, BuildRegistry: buildRegistry, VolumeOptions: volumeOptions(s.VolumeOptions),
 	}
 	if s.NetworkOf != "" {
 		if err := r.joinNetworkOf(&spec, s); err != nil {

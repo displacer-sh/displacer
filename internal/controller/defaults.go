@@ -128,8 +128,8 @@ func (c *Controller) softResolve(svc string, sug defaults.Suggestion) string {
 			why = fmt.Sprintf("role %s isn't mapped to a server here (`displacer role %s AGENT`)", pl, pl)
 		}
 	}
-	if n != local && c.proj.Services[svc].HasBind() {
-		n, why = local, "it bind-mounts host paths, which can't move"
+	if tied := c.proj.Services[svc].Tied(); n != local && tied != "" {
+		n, why = local, "it "+tied+", which can't move"
 	}
 	if why != "" {
 		where := defaults.FileName

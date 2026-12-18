@@ -39,7 +39,7 @@ func (c *Controller) notCopied(svcs []string, copied []string) map[string][]stri
 			continue
 		}
 		for _, v := range s.Volumes {
-			if !v.Bind {
+			if !v.Bind && !v.Made.Tmpfs() {
 				notes[svc] = append(notes[svc], fmt.Sprintf("%s: volume %s isn't copied from main (only Postgres databases are): yours, or empty", svc, v.Source))
 				break
 			}

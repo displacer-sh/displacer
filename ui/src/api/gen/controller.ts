@@ -786,6 +786,10 @@ export interface ServiceStatus {
    * Icon is the service's x-displacer.icon, if it sets one.
    */
   icon?: string;
+  /**
+   * BindMounts means its mounts tie it to this machine: host paths, or
+   * a volume whose data is outside Docker (compose.Service.Tied).
+   */
   bindMounts: boolean;
   dependsOn?: string[];
   busy?: string;

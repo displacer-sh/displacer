@@ -10,8 +10,11 @@ package dockerengine
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"maps"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,8 +50,21 @@ func (e *Engine) Caps() engine.Caps {
 	return engine.Caps{BindMounts: true, Build: true, LocalImages: true, VolumeMoves: true}
 }
 
-// Create creates a container from s.
+// Create creates a container from s, first making each volume the
+// compose file names a driver, driver_opts or labels for: Docker would
+// make it plain on its own.
 func (e *Engine) Create(ctx context.Context, s engine.Spec) (string, error) {
+	labels := map[string]string{}
+	for _, k := range []string{engine.LabelPrefix + "project", engine.LabelPrefix + "node", engine.LabelPrefix + "owner"} {
+		if v, ok := s.Labels[k]; ok {
+			labels[k] = v
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.VolumeOptions)) {
+		if err := e.D.VolumeEnsure(ctx, name, s.VolumeOptions[name], labels); err != nil {
+			return "", fmt.Errorf("%s: %w", s.Name, err)
+		}
+	}
 	return e.D.ContainerCreate(ctx, s)
 }
 

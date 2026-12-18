@@ -14,6 +14,7 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 	all := func(string) bool { return true }
 	none := func(string) bool { return false }
 	but := func(missing string) func(string) bool { return func(f string) bool { return f != missing } }
+	tmpfsVol := map[string]VolumeOptions{"dx_k_prefix": {DriverOpts: map[string]string{"type": "tmpfs", "device": "tmpfs"}}}
 	tests := []struct {
 		name     string
 		spec     ServiceSpec
@@ -38,6 +39,8 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 		{"network of a service on a node with it", ServiceSpec{Service: "dashboard", NetworkOf: "server"}, all, nil, "", func(s ServiceSpec) bool { return s.NetworkOf == "server" }},
 		{"aliases on a node without them", ServiceSpec{Service: "db", Aliases: []string{"app-db"}}, but(FeatAliases), []string{FeatAliases}, "", func(s ServiceSpec) bool { return s.Aliases == nil }},
 		{"aliases on a node with them", ServiceSpec{Service: "db", Aliases: []string{"app-db"}}, all, nil, "", func(s ServiceSpec) bool { return len(s.Aliases) == 1 }},
+		{"volume options on a node without them", ServiceSpec{Service: "kong", VolumeOptions: tmpfsVol}, but(FeatVolumeOptions), []string{FeatVolumeOptions}, "", func(s ServiceSpec) bool { return s.VolumeOptions == nil }},
+		{"volume options on a node with them", ServiceSpec{Service: "kong", VolumeOptions: tmpfsVol}, all, nil, "", func(s ServiceSpec) bool { return s.VolumeOptions["dx_k_prefix"].DriverOpts["type"] == "tmpfs" }},
 		{"empty run options anywhere", ServiceSpec{Service: "api", Run: &RunOptions{PullPolicy: PullMissing}}, none, nil, "", nil},
 	}
 	for _, tt := range tests {

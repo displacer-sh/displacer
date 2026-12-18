@@ -53,8 +53,8 @@ func inferOne(s *compose.Service, haveRemote bool) Suggestion {
 		return Suggestion{Remote, FromInferred, why}
 	}
 	switch store := storeOf(s.Image); {
-	case s.HasBind():
-		return local("bind-mounts host paths, which can't move")
+	case s.Tied() != "":
+		return local(s.Tied() + ", which can't move")
 	case s.Database != nil:
 		return remote("a database (x-displacer.database)")
 	case store != "":
@@ -105,10 +105,11 @@ func Stateful(s *compose.Service) string {
 	return ""
 }
 
-// hasNamedVolume reports whether s mounts a named volume.
+// hasNamedVolume reports whether s mounts a named volume that keeps data:
+// any but a tmpfs.
 func hasNamedVolume(s *compose.Service) bool {
 	for _, v := range s.Volumes {
-		if !v.Bind && v.Source != "" {
+		if !v.Bind && v.Source != "" && !v.Made.Tmpfs() {
 			return true
 		}
 	}

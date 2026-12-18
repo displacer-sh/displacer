@@ -2,6 +2,7 @@ package kube
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -60,6 +61,51 @@ func TestEngine_Create_BindMount_Refused(t *testing.T) {
 		if _, err := e.Create(context.Background(), engine.Spec{Name: "a", Image: "x", Scope: "s", Binds: []string{b}}); err == nil {
 			t.Errorf("%s accepted", b)
 		}
+	}
+}
+
+func TestEngine_Create_VolumeOptions_TmpfsInMemoryElseRefused(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		opts    engine.VolumeOptions
+		wantErr bool
+		want    func(corev1.Volume) bool
+	}{
+		{"tmpfs", engine.VolumeOptions{DriverOpts: map[string]string{"type": "tmpfs", "device": "tmpfs"}}, false,
+			func(v corev1.Volume) bool {
+				return v.EmptyDir != nil && v.EmptyDir.Medium == corev1.StorageMediumMemory
+			}},
+		{"labels only", engine.VolumeOptions{Labels: map[string]string{"team": "a"}}, false,
+			func(v corev1.Volume) bool { return v.PersistentVolumeClaim != nil }},
+		{"nfs", engine.VolumeOptions{DriverOpts: map[string]string{"type": "nfs", "o": "addr=10.0.0.2", "device": ":/export"}}, true, nil},
+		{"plugin", engine.VolumeOptions{Driver: "rexray/ebs"}, true, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			e, cs := newTest()
+			spec := engine.Spec{Name: "dx_demo.kong", Image: "kong", Scope: "dx_demo", Aliases: []string{"kong"},
+				Binds: []string{"dx_demo_prefix:/var/run/kong"}, VolumeOptions: map[string]engine.VolumeOptions{"dx_demo_prefix": tt.opts}}
+			_, err := e.Create(ctx, spec)
+			if tt.wantErr {
+				if !errors.Is(err, engine.ErrUnsupported) {
+					t.Fatalf("err = %v, want ErrUnsupported", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := cs.AppsV1().Deployments(nsName("dx_demo")).Get(ctx, workloadName(spec.Name), metav1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if vols := d.Spec.Template.Spec.Volumes; len(vols) != 1 || !tt.want(vols[0]) {
+				t.Errorf("volumes = %+v", vols)
+			}
+		})
 	}
 }
 

@@ -243,8 +243,8 @@ func (c *Controller) validate(ctx context.Context, svc, n string) error {
 	if s == nil {
 		return fmt.Errorf("unknown service %q", svc)
 	}
-	if n != c.localName() && s.HasBind() {
-		return fmt.Errorf("%s bind-mounts host paths, so it can only run on this machine (%s)", svc, c.localName())
+	if why := s.Tied(); n != c.localName() && why != "" {
+		return fmt.Errorf("%s %s, so it can only run on this machine (%s)", svc, why, c.localName())
 	}
 	if n == c.localName() {
 		return nil

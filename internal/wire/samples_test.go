@@ -23,7 +23,7 @@ var notOnLinks = map[string]bool{"Feature": true, "FeatureError": true, "WindowE
 // doc says how the wire may change.
 var sampleTypes = []any{
 	Header{}, Response{}, Hello{}, HelloReply{}, Version{}, Compat{}, Intro{}, P2PParams{},
-	ServiceSpec{}, Healthcheck{}, RunOptions{}, ProxySpec{}, Ref{}, ExecParams{}, ExecResult{},
+	ServiceSpec{}, VolumeOptions{}, Healthcheck{}, RunOptions{}, ProxySpec{}, Ref{}, ExecParams{}, ExecResult{},
 	VolumesParams{}, VolumesInfo{}, VolumeState{}, VolumeParams{}, VolumeTransfer{},
 	VolumeCopied{}, VolumeRename{}, ImageParams{}, ImageWarmed{}, BuildParams{},
 	ContainerState{}, TeamInfo{}, SharedParams{}, SharedServer{},

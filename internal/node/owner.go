@@ -88,15 +88,17 @@ func (r *Runtime) scopeService(o string, s *wire.ServiceSpec) {
 			s.Binds[i] = scoped + ":" + rest
 		}
 	}
-	s.VolumeRequests = renameKeys(s.VolumeRequests, func(v string) string { return r.scopeVolume(o, p, v) })
+	scoped := func(v string) string { return r.scopeVolume(o, p, v) }
+	s.VolumeRequests = renameKeys(s.VolumeRequests, scoped)
+	s.VolumeOptions = renameKeys(s.VolumeOptions, scoped)
 }
 
 // renameKeys is m with each key k as to(k); nil stays nil.
-func renameKeys(m map[string]int64, to func(string) string) map[string]int64 {
+func renameKeys[V any](m map[string]V, to func(string) string) map[string]V {
 	if m == nil {
 		return nil
 	}
-	out := make(map[string]int64, len(m))
+	out := make(map[string]V, len(m))
 	for k, v := range m {
 		out[to(k)] = v
 	}

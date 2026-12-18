@@ -125,7 +125,9 @@ func (e *Engine) ensureClaim(ctx context.Context, ns, name string, labels map[st
 }
 
 // mounts returns s's binds as pod volumes: named volumes only. Each
-// volume's claim is made or grown to the size s asks for.
+// volume's claim is made or grown to the size s asks for. A tmpfs volume
+// (driver_opts type: tmpfs) is an in-memory emptyDir; any other driver or
+// driver_opts is refused.
 func (e *Engine) mounts(ctx context.Context, ns string, s engine.Spec) ([]corev1.Volume, []corev1.VolumeMount, error) {
 	var vols []corev1.Volume
 	var mounts []corev1.VolumeMount
@@ -137,6 +139,17 @@ func (e *Engine) mounts(ctx context.Context, ns string, s engine.Spec) ([]corev1
 		src, dst := parts[0], parts[1]
 		if strings.HasPrefix(src, "/") || strings.HasPrefix(src, ".") || strings.HasPrefix(src, "~") {
 			return nil, nil, fmt.Errorf("%s: bind mount %s: %w", s.Name, src, engine.ErrUnsupported)
+		}
+		v := fmt.Sprintf("v%d", i)
+		ro := len(parts) > 2 && slices.Contains(strings.Split(parts[2], ","), "ro")
+		switch o := s.VolumeOptions[src]; {
+		case o.Tmpfs():
+			vols = append(vols, corev1.Volume{Name: v, VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{Medium: corev1.StorageMediumMemory}}})
+			mounts = append(mounts, corev1.VolumeMount{Name: v, MountPath: dst, ReadOnly: ro})
+			continue
+		case o.Driver != "" || len(o.DriverOpts) > 0:
+			return nil, nil, fmt.Errorf("%s: volume %s's driver and driver_opts: %w", s.Name, src, engine.ErrUnsupported)
 		}
 		labels := map[string]string{}
 		for _, k := range []string{"io.displacer.project", "io.displacer.node", "io.displacer.owner"} {
@@ -151,11 +164,9 @@ func (e *Engine) mounts(ctx context.Context, ns string, s engine.Spec) ([]corev1
 		if err := e.growClaim(ctx, c, src, s.VolumeRequests[src]); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", s.Name, err)
 		}
-		v := fmt.Sprintf("v%d", i)
 		vols = append(vols, corev1.Volume{Name: v, VolumeSource: corev1.VolumeSource{
 			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: c.Name}}})
-		mounts = append(mounts, corev1.VolumeMount{Name: v, MountPath: dst,
-			ReadOnly: len(parts) > 2 && slices.Contains(strings.Split(parts[2], ","), "ro")})
+		mounts = append(mounts, corev1.VolumeMount{Name: v, MountPath: dst, ReadOnly: ro})
 	}
 	return vols, mounts, nil
 }

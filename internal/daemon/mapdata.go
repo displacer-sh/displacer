@@ -186,7 +186,7 @@ func mapContainerOf(svc controller.ServiceStatus, id, inst, wt string) MapContai
 		c.Fixed = "shares " + svc.NetworkOf + "'s network"
 	case svc.BindMounts:
 		// the controller refuses to move it (validate), so the map doesn't offer to
-		c.Fixed = "tied to this machine by its bind mounts"
+		c.Fixed = "tied to this machine by its mounts"
 	}
 	return c
 }
