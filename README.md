@@ -20,7 +20,8 @@ any mix of them. Shift a running service to another machine and its name and
 - **Services move while they run.** `displacer shift db devbox` gets the image
   ready, holds new connections, copies the volumes and starts `db` on
   `devbox`. If anything fails before it's ready, `db` goes back where it was
-  with its data. `displacer offline` brings everything home before a flight.
+  with its data. `displacer offline` brings every service and its data back
+  to your laptop. Then it all runs on a flight or anywhere else with no network.
 - **Servers only connect out.** One `displacer` binary is the laptop's daemon,
   a server's agent and an optional hub. Your laptop listens on nothing. A
   server behind NAT can listen nowhere and join a hub instead. A link goes
