@@ -106,8 +106,10 @@ func (p *Peer) OpenAndWait(ctx context.Context, h wire.Header) (net.Conn, error)
 
 // Dial opens a TCP connection to a service running on the peer. owner is
 // whose project it is, for an agent dialing another agent; "" otherwise.
+// A replica ctx asks for (wire.WithReplica) goes in the header.
 func (p *Peer) Dial(ctx context.Context, owner, project, service string, port int) (net.Conn, error) {
-	return p.OpenAndWait(ctx, wire.Header{Op: wire.OpDial, Owner: owner, Project: project, Service: service, Port: port})
+	return p.OpenAndWait(ctx, wire.Header{Op: wire.OpDial, Owner: owner, Project: project, Service: service, Port: port,
+		Replica: wire.ReplicaOf(ctx)})
 }
 
 // Call runs an RPC on the peer.

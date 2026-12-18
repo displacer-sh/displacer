@@ -78,7 +78,7 @@ func (r *Runtime) UseShared(ctx context.Context, owner string, p wire.SharedPara
 	if b, ok := r.opts.Teams.Bound(scoped, k.Service); ok && b.Key != k {
 		r.unbindShared(ctx, scoped, k.Service)
 	}
-	if err := r.Engine.Remove(ctx, r.containerName(scoped, k.Service, "service")); err != nil {
+	if err := r.removeGracefully(ctx, r.containerName(scoped, k.Service, "service")); err != nil {
 		return wire.SharedServer{}, err
 	}
 	srv, m, err := r.opts.Teams.Bind(k, owner, scoped, p.Database, p.User)
@@ -118,8 +118,8 @@ func (r *Runtime) sharedImage(ctx context.Context, k team.Key) (string, bool) {
 // startShared starts the team's server from a member's spec unless it is
 // running. The superuser's password is the agent's, and clients must
 // authenticate with a password: whatever the compose file says about
-// either is replaced. The server takes no member's environment, and it may
-// mount only its own volumes. sharedMu is held.
+// either is replaced. The server takes no member's environment or file
+// secrets, and it may mount only its own volumes. sharedMu is held.
 func (r *Runtime) startShared(ctx context.Context, srv team.Server, spec wire.ServiceSpec) error {
 	if _, running := r.sharedImage(ctx, srv.Key); running {
 		return nil
@@ -129,6 +129,7 @@ func (r *Runtime) startShared(ctx context.Context, srv team.Server, spec wire.Se
 	s.Project = tp
 	s.Environment = ""
 	s.Env = sharedEnv(spec.Env, srv.User, srv.Superuser)
+	s.Secrets = nil // a member's: the agent sets the password
 	s.Binds = nil
 	for _, b := range spec.Binds {
 		src, rest, _ := strings.Cut(b, ":")
@@ -194,7 +195,7 @@ func (r *Runtime) unbindShared(ctx context.Context, scoped, svc string) {
 		return
 	}
 	r.opts.Log.Info("stopping shared server: no member uses it", "team", srv.Key.Team, "project", srv.Key.Project, "service", srv.Key.Service)
-	if err := r.Engine.Remove(ctx, name); err != nil {
+	if err := r.removeGracefully(ctx, name); err != nil {
 		r.opts.Log.Warn("stop shared server", "team", srv.Key.Team, "err", err)
 	}
 	if err := r.Engine.RemoveScope(ctx, r.netName(teamProject(srv.Key))); err != nil {

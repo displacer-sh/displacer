@@ -48,7 +48,8 @@ func (c *Client) ContainerCreate(ctx context.Context, s ContainerSpec) (string, 
 		ExposedPorts: exposed,
 	}
 	if h := s.Health; h != nil {
-		cfg.Healthcheck = &container.HealthConfig{Test: h.Test, Interval: h.Interval, Timeout: h.Timeout, Retries: h.Retries}
+		cfg.Healthcheck = &container.HealthConfig{Test: h.Test, Interval: h.Interval, Timeout: h.Timeout, Retries: h.Retries,
+			StartPeriod: h.StartPeriod, StartInterval: h.StartInterval}
 	}
 	var netCfg *network.NetworkingConfig
 	if s.Scope != "" {

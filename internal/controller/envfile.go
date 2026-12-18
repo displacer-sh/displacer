@@ -113,6 +113,9 @@ func (c *Controller) envVars(ctx context.Context) []EnvVar {
 	c.mu.RLock()
 	for _, svc := range c.proj.SortedNames() {
 		for _, hp := range c.hostPortsOf(svc) {
+			if hp.Replica > 1 { // a range's first port stands for the service
+				continue
+			}
 			vars = append(vars, EnvVar{fmt.Sprintf("%s_PORT_%d", EnvName(svc), hp.Container), strconv.Itoa(hp.Host)})
 		}
 	}
@@ -150,7 +153,7 @@ func (c *Controller) hostPortsOf(svc string) []HostPort {
 			if ip == "" || ip == "0.0.0.0" {
 				ip = "127.0.0.1"
 			}
-			out = append(out, HostPort{Container: pm.Container, IP: ip, Host: pm.Host})
+			out = append(out, HostPort{Container: pm.Container, IP: ip, Host: pm.Host, Replica: pm.Replica})
 		}
 	}
 	switch {
@@ -158,8 +161,8 @@ func (c *Controller) hostPortsOf(svc string) []HostPort {
 		composePorts(c.proj.Services[svc])
 	case c.forks[svc]:
 		for _, pm := range c.proj.Services[svc].Published {
-			if hp := c.hostPorts[fmt.Sprintf("%s:%d", svc, pm.Container)]; hp != 0 {
-				out = append(out, HostPort{Container: pm.Container, IP: "127.0.0.1", Host: hp})
+			if hp := c.hostPorts[routeKey(svc, pm)]; hp != 0 {
+				out = append(out, HostPort{Container: pm.Container, IP: "127.0.0.1", Host: hp, Replica: pm.Replica})
 			}
 		}
 	case c.base.proj.Services[svc] != nil:

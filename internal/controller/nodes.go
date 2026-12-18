@@ -14,6 +14,10 @@ import (
 type Node interface {
 	Name() string
 	RunService(ctx context.Context, s wire.ServiceSpec) error
+	// WaitService waits for a service RunService started with NoWait to
+	// be ready, or a job to finish. Only a node with FeatWaitService is
+	// asked: one without it waited in RunService.
+	WaitService(ctx context.Context, ref wire.Ref) error
 	RemoveService(ctx context.Context, ref wire.Ref) error
 	RunProxy(ctx context.Context, p wire.ProxySpec) error
 	RemoveProxy(ctx context.Context, ref wire.Ref) error

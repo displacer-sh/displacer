@@ -154,44 +154,6 @@ func (c *Controller) ensureProxy(ctx context.Context, sl string, w want, onlyEmp
 	return nil
 }
 
-// startReals starts the real containers that aren't running yet, in
-// dependency order. Starting one removes any proxy in its slot.
-func (c *Controller) startReals(ctx context.Context, p plan) error {
-	order, err := c.proj.StartOrder()
-	if err != nil {
-		return err
-	}
-	for _, svc := range order {
-		pl := p.placement[svc]
-		sl := slot(pl, svc)
-		c.mu.RLock()
-		start := p.slots[sl].real && !c.running[sl] && !c.foreign[sl]
-		c.mu.RUnlock()
-		if !start {
-			continue
-		}
-		c.setBusy(svc, "starting on "+pl)
-		err := c.start(ctx, svc, pl)
-		c.setBusy(svc, "")
-		if err != nil {
-			return fmt.Errorf("%s: %w", svc, err)
-		}
-		c.mu.Lock()
-		c.running[sl] = true
-		delete(c.applied, sl)
-		c.mu.Unlock()
-		if err := c.refreshProxies(ctx, p, svc); err != nil { // before what uses it starts
-			return err
-		}
-		if c.proj.Services[svc].IsJob() {
-			c.say(Event{Kind: KindRunning, Service: svc, To: pl, Outcome: OutcomeDone}, "%s ran on %s and finished", svc, pl)
-		} else {
-			c.say(Event{Kind: KindRunning, Service: svc, To: pl}, "%s is running on %s", svc, pl)
-		}
-	}
-	return nil
-}
-
 // removeStaleReals removes real containers the plan no longer wants.
 // On a node that doesn't answer they're left running until it does
 // (Settle).

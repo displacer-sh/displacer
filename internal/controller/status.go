@@ -115,6 +115,7 @@ func (c *Controller) Status(ctx context.Context) Status {
 		}
 		if x, ok := byNode[n][svc+"/service"]; ok {
 			ss.State, ss.Status, ss.Image, ss.Shared = x.State, x.Status, x.Image, x.Shared
+			ss.Replicas, ss.Ready = x.Replicas, x.Ready
 		}
 		ss.Proxy = proxyState(byNode, used, n, svc)
 		ss.Published = c.published(svc)
@@ -171,9 +172,13 @@ func proxyState(byNode map[string]map[string]wire.ContainerState, used []string,
 func (c *Controller) published(svc string) []string {
 	var out []string
 	for _, pm := range c.proj.Services[svc].Published {
+		replica := ""
+		if pm.Replica > 0 {
+			replica = fmt.Sprintf(" (replica %d)", pm.Replica)
+		}
 		if c.IsOverlay() {
-			if hp := c.hostPorts[fmt.Sprintf("%s:%d", svc, pm.Container)]; hp != 0 {
-				out = append(out, fmt.Sprintf("127.0.0.1:%d->%d", hp, pm.Container))
+			if hp := c.hostPorts[routeKey(svc, pm)]; hp != 0 {
+				out = append(out, fmt.Sprintf("127.0.0.1:%d->%d%s", hp, pm.Container, replica))
 			}
 			continue
 		}
@@ -181,8 +186,8 @@ func (c *Controller) published(svc string) []string {
 		if host == "" || host == "0.0.0.0" {
 			host = "127.0.0.1"
 		}
-		r := fmt.Sprintf("%s:%d->%d", host, pm.Host, pm.Container)
-		if _, ok := c.routes[fmt.Sprintf("%s:%d", svc, pm.Container)]; !ok && c.routesStarted {
+		r := fmt.Sprintf("%s:%d->%d%s", host, pm.Host, pm.Container, replica)
+		if _, ok := c.routes[routeKey(svc, pm)]; !ok && c.routesStarted {
 			r += " (port taken: not routed)"
 		}
 		out = append(out, r)

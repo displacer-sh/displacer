@@ -78,7 +78,10 @@ func (c *Controller) moveWithData(ctx context.Context, res PlaceResult, m *volum
 
 // pauseAndCopy stops svc on the source, points every proxy for it at the
 // target with hold set (the slot it leaves gets one too), and copies the
-// volumes. It says which stage failed.
+// volumes. The source node lets svc shut down (its stop_signal, then up to
+// its stop_grace_period) before removing it, so the copy is of files it
+// closed, not of a crash; callers wait through that too, and the pause
+// says so. It says which stage failed.
 func (c *Controller) pauseAndCopy(ctx context.Context, p plan, m *volumeMove, copied *int64) (string, error) {
 	if err := c.nodeFor(m.from).RemoveService(ctx, wire.Ref{Project: c.id, Service: m.svc}); err != nil {
 		return "stop", fmt.Errorf("stop on %s: %w", m.from, err)

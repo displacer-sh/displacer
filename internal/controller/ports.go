@@ -54,8 +54,8 @@ func (c *Controller) proxySpec(svc string, w want) wire.ProxySpec {
 		owner = c.base
 	}
 	spec := wire.ProxySpec{Project: c.id, Service: svc, Ports: owner.portsOf(svc), Target: w.target, Hold: hold}
-	if s := c.proj.Services[svc]; s != nil {
-		spec.Aliases = s.Aliases
+	if s := c.proj.Services[svc]; s != nil { // from another node, a replica's own name reaches any of them
+		spec.Aliases = append(slices.Clone(s.Aliases), s.ReplicaAliases(c.proj.Name)...)
 	}
 	if w.proj != c.id {
 		spec.TargetProject = w.proj

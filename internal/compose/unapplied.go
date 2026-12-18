@@ -36,12 +36,8 @@ func refuseUnapplied(sc types.ServiceConfig) error {
 			return fmt.Errorf("%s: sharing the host's or another container's namespace ties a service to one machine, so displacer can't move it", ns.name)
 		}
 	}
-	if sc.Scale != nil && *sc.Scale > 1 || sc.Deploy != nil && sc.Deploy.Replicas != nil && *sc.Deploy.Replicas > 1 {
-		return fmt.Errorf("scale and deploy.replicas: displacer runs one container per service")
-	}
 	refused := names([]attr{
 		{"volumes_from", len(sc.VolumesFrom) > 0},
-		{"configs", len(sc.Configs) > 0},
 		{"gpus", len(sc.Gpus) > 0},
 		{"deploy.resources.reservations.devices", sc.Deploy != nil && sc.Deploy.Resources.Reservations != nil && len(sc.Deploy.Resources.Reservations.Devices) > 0},
 		{"use_api_socket", sc.UseAPISocket},
@@ -79,6 +75,7 @@ func warnUnapplied(sc types.ServiceConfig, warn func(string, ...any)) {
 		{"cpu_rt_runtime", sc.CPURTRuntime != 0},
 		{"cpu_shares", sc.CPUShares != 0},
 		{"cpuset", sc.CPUSet != ""},
+		{"deploy.replicas: 0 (it runs one container)", (sc.Scale != nil || sc.Deploy != nil && sc.Deploy.Replicas != nil) && sc.GetScale() == 0},
 		{"credential_spec", sc.CredentialSpec != nil},
 		{"develop", sc.Develop != nil},
 		{"device_cgroup_rules", len(sc.DeviceCgroupRules) > 0},
@@ -110,7 +107,6 @@ func warnUnapplied(sc types.ServiceConfig, warn func(string, ...any)) {
 	ignored = append(ignored, unappliedNetworks(sc)...)
 	ignored = append(ignored, unappliedDeploy(sc)...)
 	ignored = append(ignored, unappliedBuild(sc.Build)...)
-	ignored = append(ignored, unappliedHealth(sc.HealthCheck)...)
 	ignored = append(ignored, unappliedVolumes(sc.Volumes)...)
 	switch sc.Restart {
 	case "", types.RestartPolicyAlways, types.RestartPolicyUnlessStopped:
@@ -191,17 +187,6 @@ func unappliedBuild(b *types.BuildConfig) []string {
 		{"privileged", b.Privileged},
 		{"entitlements", len(b.Entitlements) > 0},
 		{"isolation", b.Isolation != ""},
-	}))
-}
-
-// unappliedHealth is what of a healthcheck isn't applied.
-func unappliedHealth(h *types.HealthCheckConfig) []string {
-	if h == nil || h.Disable {
-		return nil
-	}
-	return prefixed("healthcheck.", names([]attr{
-		{"start_period", h.StartPeriod != nil},
-		{"start_interval", h.StartInterval != nil},
 	}))
 }
 

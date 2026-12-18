@@ -53,12 +53,10 @@ func TestLoad_RunOptions_Applied(t *testing.T) {
 func TestLoad_CantApply_Refused(t *testing.T) {
 	t.Parallel()
 	for name, svc := range map[string]string{
-		"env secret":      "{image: x, secrets: [e]}",
+		"external secret": "{image: x, secrets: [e]}",
 		"network_mode":    "{image: x, network_mode: host}",
 		"pid":             "{image: x, pid: host}",
 		"ipc service":     "{image: x, ipc: 'service:b'}",
-		"scale":           "{image: x, scale: 2}",
-		"replicas":        "{image: x, deploy: {replicas: 3}}",
 		"volumes_from":    "{image: x, volumes_from: [b]}",
 		"gpus":            "{image: x, gpus: all}",
 		"post_start":      "{image: x, post_start: [{command: [echo]}]}",
@@ -69,7 +67,7 @@ func TestLoad_CantApply_Refused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := filepath.Join(t.TempDir(), "compose.yaml")
-			yml := "services:\n  a: " + svc + "\n  b: {image: y}\nsecrets: {s: {file: ./s}, e: {environment: HOME}}\n"
+			yml := "services:\n  a: " + svc + "\n  b: {image: y}\nsecrets: {s: {file: ./s}, e: {external: true}}\n"
 			if err := os.WriteFile(f, []byte(yml), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -88,12 +86,13 @@ func TestLoad_Unapplied_Warned(t *testing.T) {
 		{"restart", "{image: x, restart: 'no'}", "restart (displacer restarts"},
 		{"networks", "{image: x, networks: [back]}", "networks (every service"},
 		{"build ssh", "{build: {context: ., ssh: [default]}}", "build.ssh is not applied"},
-		{"start_period", "{image: x, healthcheck: {test: [CMD, 'true'], start_period: 5s}}", "healthcheck.start_period is not applied"},
 		{"aliased link", "{image: x, links: ['b:db']}", "links is not applied"},
 		{"pull daily", "{image: x, pull_policy: daily}", "pull_policy daily is applied as missing"},
 		{"udp port", "{image: x, ports: ['5000:5000/udp', '5000:5000']}", "ports 5000/udp is not published"},
 		{"udp expose", "{image: x, expose: ['53/udp']}", "expose 53/udp is left out"},
-		{"file secret mode", "{image: x, secrets: [{source: s, mode: 0400}]}", "secrets s: uid, gid and mode aren't applied"},
+		{"no replicas", "{image: x, deploy: {replicas: 0}}", "deploy.replicas: 0 (it runs one container) is not applied"},
+		{"range short of the replicas", "{image: x, deploy: {replicas: 3}, ports: ['8080-8081:80']}", "ports 8080-8081:80 gives 2 of its 3 replicas a host port"},
+		{"file secret mode with read_only", "{image: x, read_only: true, secrets: [{source: s, mode: 0400}]}", "secrets s: uid, gid and mode aren't applied with read_only"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -111,6 +110,30 @@ func TestLoad_PlainService_NoWarnings(t *testing.T) {
 	p := load(t, "services:\n  a: {image: x, restart: unless-stopped, links: [b]}\n  b: {image: y}\n")
 	if w := p.Warnings(); len(w) > 0 {
 		t.Errorf("warnings = %q, want none", w)
+	}
+}
+
+func TestLoad_HealthcheckStart_AppliedWithoutWarning(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, hc                string
+		startPeriod, startEvery time.Duration
+	}{
+		{"none", "{test: [CMD, 'true'], interval: 3s}", 0, 0},
+		{"start_period", "{test: [CMD, 'true'], interval: 3s, retries: 5, start_period: 30s}", 30 * time.Second, 0},
+		{"both", "{test: [CMD, 'true'], start_period: 1m, start_interval: 2s}", time.Minute, 2 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := load(t, "services:\n  a: {image: x, healthcheck: "+tc.hc+"}\n")
+			h := p.Services["a"].Healthcheck
+			if h == nil || h.StartPeriod != tc.startPeriod || h.StartInterval != tc.startEvery {
+				t.Errorf("healthcheck = %+v, want start period %s and interval %s", h, tc.startPeriod, tc.startEvery)
+			}
+			if w := p.Warnings(); len(w) > 0 {
+				t.Errorf("warnings = %q, want none", w)
+			}
+		})
 	}
 }
 

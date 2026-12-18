@@ -2,6 +2,7 @@ package wire
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 	none := func(string) bool { return false }
 	but := func(missing string) func(string) bool { return func(f string) bool { return f != missing } }
 	tmpfsVol := map[string]VolumeOptions{"dx_k_prefix": {DriverOpts: map[string]string{"type": "tmpfs", "device": "tmpfs"}}}
+	slowStart := &Healthcheck{Test: []string{"CMD", "true"}, Retries: 5, StartPeriod: 30e9, StartInterval: 1e9}
 	tests := []struct {
 		name     string
 		spec     ServiceSpec
@@ -41,6 +43,21 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 		{"aliases on a node with them", ServiceSpec{Service: "db", Aliases: []string{"app-db"}}, all, nil, "", func(s ServiceSpec) bool { return len(s.Aliases) == 1 }},
 		{"volume options on a node without them", ServiceSpec{Service: "kong", VolumeOptions: tmpfsVol}, but(FeatVolumeOptions), []string{FeatVolumeOptions}, "", func(s ServiceSpec) bool { return s.VolumeOptions == nil }},
 		{"volume options on a node with them", ServiceSpec{Service: "kong", VolumeOptions: tmpfsVol}, all, nil, "", func(s ServiceSpec) bool { return s.VolumeOptions["dx_k_prefix"].DriverOpts["type"] == "tmpfs" }},
+		{"secrets on a node without them", ServiceSpec{Service: "db", Secrets: []SecretFile{{Name: "pw", Target: "/run/secrets/pw", Data: []byte("x")}}}, but(FeatSecretFiles), nil, FeatSecretFiles, nil},
+		{"secrets on a node with them", ServiceSpec{Service: "db", Secrets: []SecretFile{{Name: "pw", Target: "/run/secrets/pw", Data: []byte("x")}}}, all, nil, "", func(s ServiceSpec) bool { return string(s.Secrets[0].Data) == "x" }},
+		{"no wait on a node without waitService: it waits, silently", ServiceSpec{Service: "api", NoWait: true}, but(FeatWaitService), nil, "", func(s ServiceSpec) bool { return !s.NoWait }},
+		{"no wait on a node with waitService", ServiceSpec{Service: "api", NoWait: true}, all, nil, "", func(s ServiceSpec) bool { return s.NoWait }},
+		{"health start on a node without it: the rest of the check stays", ServiceSpec{Service: "db", Healthcheck: slowStart}, but(FeatHealthStart), []string{FeatHealthStart}, "", func(s ServiceSpec) bool {
+			return s.Healthcheck.StartPeriod == 0 && s.Healthcheck.StartInterval == 0 && s.Healthcheck.Retries == 5 && slowStart.StartPeriod != 0
+		}},
+		{"conditions on a node without dependsConds: it waits for ready, silently", ServiceSpec{Service: "app", DependsOn: []string{"db"}, Conditions: map[string]string{"db": DependsStarted}}, but(FeatDependsConds), nil, "", func(s ServiceSpec) bool { return s.Conditions == nil && len(s.DependsOn) == 1 }},
+		{"conditions on a node with dependsConds", ServiceSpec{Service: "app", DependsOn: []string{"db"}, Conditions: map[string]string{"db": DependsStarted}}, all, nil, "", func(s ServiceSpec) bool { return s.Conditions["db"] == DependsStarted }},
+		{"conditions on a node without idle sleep go with depends_on", ServiceSpec{Service: "app", DependsOn: []string{"db"}, Conditions: map[string]string{"db": DependsStarted}}, but(FeatIdleSleep), nil, "", func(s ServiceSpec) bool { return s.Conditions == nil && s.DependsOn == nil }},
+		{"health start on a node with it", ServiceSpec{Service: "db", Healthcheck: slowStart}, all, nil, "", func(s ServiceSpec) bool { return s.Healthcheck.StartPeriod == slowStart.StartPeriod }},
+		{"a healthcheck without a start period anywhere", ServiceSpec{Service: "db", Healthcheck: &Healthcheck{Test: []string{"CMD", "true"}}}, none, nil, "", func(s ServiceSpec) bool { return s.Healthcheck != nil }},
+		{"replicas on a node without them: it runs one", ServiceSpec{Service: "worker", Replicas: 3, ReplicaAliases: []string{"app-worker-1", "app-worker-2", "app-worker-3"}}, but(FeatReplicas), []string{FeatReplicas}, "", func(s ServiceSpec) bool { return s.Replicas == 0 && s.ReplicaAliases == nil }},
+		{"replicas on a node with them", ServiceSpec{Service: "worker", Replicas: 3, ReplicaAliases: []string{"app-worker-1", "app-worker-2", "app-worker-3"}}, all, nil, "", func(s ServiceSpec) bool { return s.Replicas == 3 && len(s.ReplicaAliases) == 3 }},
+		{"one replica anywhere", ServiceSpec{Service: "worker", Replicas: 1}, none, nil, "", nil},
 		{"empty run options anywhere", ServiceSpec{Service: "api", Run: &RunOptions{PullPolicy: PullMissing}}, none, nil, "", nil},
 	}
 	for _, tt := range tests {
@@ -147,6 +164,20 @@ func TestGateBuild_ArgsAndTarget_RefusedWithoutFeature(t *testing.T) {
 			}
 			if tc.refused && !strings.Contains(err.Error(), "pg can't build api with its build.args") {
 				t.Errorf("message %q", err)
+			}
+		})
+	}
+}
+
+func TestSecretFile_Formatted_LeavesOutContents(t *testing.T) {
+	t.Parallel()
+	f := SecretFile{Name: "db-password", Target: "/run/secrets/db-password", Data: []byte("hunter2")}
+	spec := ServiceSpec{Service: "db", Secrets: []SecretFile{f}}
+	for _, format := range []string{"%v", "%+v", "%#v", "%s"} {
+		t.Run(format, func(t *testing.T) {
+			t.Parallel()
+			if got := fmt.Sprintf(format, spec); strings.Contains(got, "hunter2") {
+				t.Errorf("%s shows the secret: %s", format, got)
 			}
 		})
 	}

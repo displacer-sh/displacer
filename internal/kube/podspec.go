@@ -77,7 +77,10 @@ func securityContext(user string) (*corev1.SecurityContext, error) {
 	return sc, nil
 }
 
-// probe returns a compose healthcheck as a readiness probe.
+// probe returns a compose healthcheck as a readiness probe. Its start
+// period needs nothing more: a readiness probe that fails only holds the
+// pod not ready, which the engine reports as starting, never unhealthy,
+// so a slow start is waited out as Docker does in a start period.
 func probe(h *engine.Healthcheck) *corev1.Probe {
 	if h == nil || len(h.Test) == 0 {
 		return nil

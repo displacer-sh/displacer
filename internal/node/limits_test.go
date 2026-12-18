@@ -14,16 +14,18 @@ func TestLimitsCheck_OverACap_ErrorNamesIt(t *testing.T) {
 		u        usage
 		memory   int64
 		nanoCPUs int64
-		added    bool
+		added    int
 		want     string // "" fits
 	}{
-		{"room left", usage{memory: 2 << 30, nanoCPUs: 1e9, awake: 2, containers: 2}, 1 << 30, 1e9, true, ""},
-		{"exactly full", usage{memory: 3 << 30, nanoCPUs: 1e9, awake: 2, containers: 2}, 1 << 30, 1e9, true, ""},
-		{"memory over", usage{memory: 3 << 30, awake: 2, containers: 2}, 2 << 30, 0, true, "DISPLACER_OWNER_MEMORY"},
-		{"cpus over", usage{nanoCPUs: 15e8, awake: 1, containers: 1}, 0, 1e9, true, "DISPLACER_OWNER_CPUS"},
-		{"containers full", usage{containers: 3}, 0, 0, true, "DISPLACER_OWNER_CONTAINERS"},
-		{"containers full, waking one", usage{containers: 3}, 1 << 30, 1e9, false, ""},
-		{"one bigger than the cap", usage{}, 5 << 30, 0, true, "DISPLACER_OWNER_MEMORY"},
+		{"room left", usage{memory: 2 << 30, nanoCPUs: 1e9, awake: 2, containers: 2}, 1 << 30, 1e9, 1, ""},
+		{"exactly full", usage{memory: 3 << 30, nanoCPUs: 1e9, awake: 2, containers: 2}, 1 << 30, 1e9, 1, ""},
+		{"memory over", usage{memory: 3 << 30, awake: 2, containers: 2}, 2 << 30, 0, 1, "DISPLACER_OWNER_MEMORY"},
+		{"cpus over", usage{nanoCPUs: 15e8, awake: 1, containers: 1}, 0, 1e9, 1, "DISPLACER_OWNER_CPUS"},
+		{"containers full", usage{containers: 3}, 0, 0, 1, "DISPLACER_OWNER_CONTAINERS"},
+		{"containers full, waking one", usage{containers: 3}, 1 << 30, 1e9, 0, ""},
+		{"one bigger than the cap", usage{}, 5 << 30, 0, 1, "DISPLACER_OWNER_MEMORY"},
+		{"replicas fit", usage{containers: 1}, 0, 0, 2, ""},
+		{"replicas past the container cap", usage{containers: 1}, 0, 0, 3, "DISPLACER_OWNER_CONTAINERS"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -36,7 +38,7 @@ func TestLimitsCheck_OverACap_ErrorNamesIt(t *testing.T) {
 			}
 		})
 	}
-	if err := (Limits{}).check("devbox", "api", usage{memory: 1 << 40, containers: 1000}, 1<<40, 1e12, true); err != nil {
+	if err := (Limits{}).check("devbox", "api", usage{memory: 1 << 40, containers: 1000}, 1<<40, 1e12, 1); err != nil {
 		t.Errorf("no caps: %v", err)
 	}
 }

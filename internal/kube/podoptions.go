@@ -18,8 +18,10 @@ import (
 )
 
 // unsupported is the compose attributes a pod has no equivalent for
-// (Caps.Unsupported).
-var unsupported = []string{"devices", "ulimits", "init", "stop_signal", "security_opt", "network_mode"}
+// (Caps.Unsupported). A service's alias Service selects one workload, so
+// this engine runs one container of a service with replicas: the node
+// runs one, and the laptop says so.
+var unsupported = []string{"devices", "ulimits", "init", "stop_signal", "security_opt", "network_mode", "secrets", "replicas"}
 
 // applyOptions sets a service's compose options on its pod. It refuses
 // what a pod can't carry, and pull_policy never: a registry image is

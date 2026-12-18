@@ -74,7 +74,7 @@ func loadWith(path string, env map[string]string) (*Project, error) {
 	p.Remote = pe.Remote
 
 	for name, sc := range cp.Services {
-		s, err := convert(sc, cp.Secrets)
+		s, err := convert(sc, cp)
 		if err != nil {
 			return nil, fmt.Errorf("service %s: %w", name, err)
 		}
@@ -104,6 +104,7 @@ func loadWith(path string, env map[string]string) (*Project, error) {
 	if err := checkNetworkOf(p); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	applyReplicas(p)
 	return p, nil
 }
 

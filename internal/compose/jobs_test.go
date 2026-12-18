@@ -37,6 +37,12 @@ services:
 		{"db", nil, "db"},
 		{"server", nil, "server"}, // restart "no" alone isn't a job
 	}
+	if got := p.Services["migrate"].Healthy; !slices.Equal(got, []string{"db"}) {
+		t.Errorf("migrate's Healthy = %v, want [db]", got)
+	}
+	if got := p.Services["server"].Healthy; got != nil {
+		t.Errorf("server's Healthy = %v, want none: service_started and jobs aren't health", got)
+	}
 	for _, tt := range tests {
 		t.Run(tt.svc, func(t *testing.T) {
 			s := p.Services[tt.svc]

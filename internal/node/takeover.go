@@ -47,7 +47,7 @@ func (r *Runtime) TakeOver(ctx context.Context, old string) (TakenOver, error) {
 		if !slices.Contains(out.Projects, p) {
 			out.Projects = append(out.Projects, p)
 		}
-		if err := r.Engine.Remove(ctx, c.ID); err != nil {
+		if err := r.removeGracefully(ctx, c.ID); err != nil {
 			errs = append(errs, fmt.Errorf("container %s: %w", c.Name, err))
 			continue
 		}

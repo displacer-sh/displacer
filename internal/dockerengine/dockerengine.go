@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
 
 	"displacer.sh/displacer/internal/dockerapi"
 	"displacer.sh/displacer/internal/engine"
@@ -65,7 +66,15 @@ func (e *Engine) Create(ctx context.Context, s engine.Spec) (string, error) {
 			return "", fmt.Errorf("%s: %w", s.Name, err)
 		}
 	}
-	return e.D.ContainerCreate(ctx, s)
+	id, err := e.D.ContainerCreate(ctx, s)
+	if err != nil || len(s.Files) == 0 {
+		return id, err
+	}
+	if err := e.D.CopyFiles(ctx, id, s.Files); err != nil {
+		_ = e.D.ContainerRemove(ctx, id)
+		return "", fmt.Errorf("%s: %w", s.Name, err)
+	}
+	return id, nil
 }
 
 // Start starts a container.
@@ -215,7 +224,7 @@ func hostLoopback() bool { return runtime.GOOS == "darwin" || runtime.GOOS == "w
 
 // fromInspect is a container as a workload.
 func fromInspect(ci container.InspectResponse) engine.Workload {
-	w := engine.Workload{ID: ci.ID, Name: strings.TrimPrefix(ci.Name, "/"), ImageID: ci.Image, Ports: map[int]string{}}
+	w := engine.Workload{ID: ci.ID, Name: strings.TrimPrefix(ci.Name, "/"), ImageID: ci.Image, Ports: map[int]string{}, Restarts: ci.RestartCount}
 	if ci.Config != nil {
 		w.Labels, w.Image = ci.Config.Labels, ci.Config.Image
 	}
@@ -223,6 +232,11 @@ func fromInspect(ci container.InspectResponse) engine.Workload {
 		w.State, w.ExitCode = engine.State(s.Status), s.ExitCode
 		if s.Health != nil {
 			w.Health = string(s.Health.Status)
+		}
+	}
+	for _, m := range ci.Mounts {
+		if m.Type == mount.TypeVolume && m.RW {
+			w.Volumes = append(w.Volumes, m.Name)
 		}
 	}
 	if ns := ci.NetworkSettings; ns != nil {

@@ -35,6 +35,10 @@ const (
 	LabelPorts   = "io.displacer.ports"    // its container ports, comma-separated
 	LabelDepends = "io.displacer.depends"  // its depends_on, comma-separated
 	LabelSleep   = "io.displacer.sleep"    // "never" to stay up when idle
+	// LabelConditions is its depends_on conditions, "db=healthy,cache=started"
+	// (wire.ServiceSpec.Conditions). A container without it, made for an
+	// older laptop, waits for every dependency it wakes to be ready.
+	LabelConditions = "io.displacer.conditions"
 )
 
 // fill gives s the per-service defaults its owner's caps call for, when
@@ -58,11 +62,11 @@ type usage struct {
 	containers       int // asleep included
 }
 
-// check refuses to add a container to u that would take an owner past l:
-// one that needs memory and nanoCPUs while awake, and, when it is a new
-// container, one more toward Containers.
-func (l Limits) check(node, service string, u usage, memory, nanoCPUs int64, added bool) error {
-	if added && l.Containers > 0 && u.containers+1 > l.Containers {
+// check refuses to add a service's containers to u that would take an
+// owner past l: ones that need memory and nanoCPUs in all while awake,
+// and added more toward Containers (0 for ones it already has, waking).
+func (l Limits) check(node, service string, u usage, memory, nanoCPUs int64, added int) error {
+	if added > 0 && l.Containers > 0 && u.containers+added > l.Containers {
 		return fmt.Errorf("can't run %s on %s: your limit of %d service containers there (DISPLACER_OWNER_CONTAINERS) is reached, asleep ones included; take a service down or place it elsewhere",
 			service, node, l.Containers)
 	}
@@ -95,16 +99,16 @@ func (r *Runtime) capped(o string) bool {
 	return r.opts.Owned && o != "" && (l.Memory > 0 || l.NanoCPUs > 0 || l.Containers > 0)
 }
 
-// ownerUsage adds up owner o's service containers on this node, but the
-// one named except (being replaced).
-func (r *Runtime) ownerUsage(ctx context.Context, o, except string) (usage, error) {
+// ownerUsage adds up owner o's service containers on this node, but
+// project's service's (being replaced or woken), all its replicas.
+func (r *Runtime) ownerUsage(ctx context.Context, o, project, service string) (usage, error) {
 	cs, err := r.Engine.List(ctx, LabelOwner+"="+o, LabelNode+"="+r.Name, LabelRole+"=service")
 	if err != nil {
 		return usage{}, err
 	}
 	var u usage
 	for _, c := range cs {
-		if c.Name == except {
+		if c.Labels[LabelProject] == project && c.Labels[LabelService] == service {
 			continue
 		}
 		u.containers++
@@ -118,14 +122,15 @@ func (r *Runtime) ownerUsage(ctx context.Context, o, except string) (usage, erro
 }
 
 // fits checks that owner o can have project's service awake here with the
-// given limits; added is whether it is a container o doesn't have yet.
-// Callers hold limitMu, so two starts can't both take the last room.
-func (r *Runtime) fits(ctx context.Context, project, service string, memory, nanoCPUs int64, added bool) error {
+// given limits, its replicas' together; added is how many containers it
+// makes that o doesn't have yet, 0 for a wake. Callers hold limitMu, so
+// two starts can't both take the last room.
+func (r *Runtime) fits(ctx context.Context, project, service string, memory, nanoCPUs int64, added int) error {
 	o := r.owner(project)
 	if !r.capped(o) {
 		return nil
 	}
-	u, err := r.ownerUsage(ctx, o, r.containerName(project, service, "service"))
+	u, err := r.ownerUsage(ctx, o, project, service)
 	if err != nil {
 		return err
 	}

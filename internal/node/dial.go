@@ -7,6 +7,7 @@ import (
 	"net"
 
 	"displacer.sh/displacer/internal/engine"
+	"displacer.sh/displacer/internal/wire"
 )
 
 // Dial connects to a project's service as seen from this node: its real
@@ -66,7 +67,10 @@ func (r *Runtime) resolve(project, service string) (name, wakeProject, wakeServi
 	return r.containerName(project, service, "service"), project, service
 }
 
-// dialPublished connects to a container's published port.
+// dialPublished connects to a container's published port. For a service
+// with replicas, name is its first container, and the stream goes to the
+// replica ctx asks for (wire.WithReplica), else to the next ready one in
+// turn, trying the others if it refuses.
 func (r *Runtime) dialPublished(ctx context.Context, name, service string, port int) (net.Conn, error) {
 	ci, err := r.Engine.Inspect(ctx, name)
 	if err != nil {
@@ -75,6 +79,29 @@ func (r *Runtime) dialPublished(ctx context.Context, name, service string, port 
 		}
 		return nil, err
 	}
+	if replicasIn(ci.Labels) == 1 {
+		return dialPort(ctx, ci, service, port)
+	}
+	cands, err := r.pickReplicas(ctx, name, ci.Labels, wire.ReplicaOf(ctx))
+	if err != nil {
+		return nil, err
+	}
+	if len(cands) == 0 {
+		return nil, fmt.Errorf("%s: none of its %d replicas is running on node %s", service, replicasIn(ci.Labels), r.Name)
+	}
+	var errs []error
+	for _, c := range cands {
+		conn, err := dialPort(ctx, c, service, port)
+		if err == nil {
+			return conn, nil
+		}
+		errs = append(errs, err)
+	}
+	return nil, errs[0]
+}
+
+// dialPort connects to one container's published port.
+func dialPort(ctx context.Context, ci engine.Workload, service string, port int) (net.Conn, error) {
 	addr := ci.Ports[port]
 	if addr == "" {
 		return nil, fmt.Errorf("%s: port %d is not published", service, port)

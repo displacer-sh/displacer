@@ -90,7 +90,9 @@ func (c *Controller) ensureShared(ctx context.Context, p plan) error {
 		var got wire.SharedServer
 		if n != c.localName() && !c.skip(n, nil) {
 			d := c.proj.Services[db].Database
-			spec, err := c.gateSpec(ctx, n, c.serviceSpec(db))
+			spec := c.serviceSpec(db)
+			spec.Secrets = nil // the agent sets the shared server's password itself
+			spec, err := c.gateSpec(ctx, n, spec)
 			if err != nil {
 				return err
 			}

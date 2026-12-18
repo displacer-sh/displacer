@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"displacer.sh/displacer/internal/tunnel"
@@ -125,7 +126,27 @@ func (c *Controller) gateSpec(ctx context.Context, n string, spec wire.ServiceSp
 	if note := c.imagePortsNote(spec.Service, n, v); note != "" {
 		c.event("warning: %s", note)
 	}
+	out, note := c.engineReplicas(ctx, n, out)
+	if note != "" {
+		c.event("warning: %s", note)
+	}
 	return out, nil
+}
+
+// engineReplicas is spec as node n's engine runs it: with one container,
+// and a note saying so, where the engine can't run more (Caps.Unsupported
+// lists "replicas", as Kubernetes's does).
+func (c *Controller) engineReplicas(ctx context.Context, n string, spec wire.ServiceSpec) (wire.ServiceSpec, string) {
+	if spec.Replicas <= 1 {
+		return spec, ""
+	}
+	caps, err := c.nodeFor(n).Caps(ctx)
+	if err != nil || !slices.Contains(caps.Unsupported, "replicas") {
+		return spec, ""
+	}
+	note := fmt.Sprintf("%s runs one container on %s, not its deploy.replicas: %d: %s runs one per service", spec.Service, n, spec.Replicas, caps.Engine)
+	spec.Replicas, spec.ReplicaAliases = 0, nil
+	return spec, note
 }
 
 // checkSpec refuses, before anything stops, a placement of svc on n that
@@ -157,6 +178,9 @@ func (c *Controller) specWarnings(ctx context.Context, svc, n string) []string {
 		out = append(out, wire.DroppedNote(svc, n, v.Version, d))
 	}
 	if note := c.imagePortsNote(svc, n, v); note != "" {
+		out = append(out, note)
+	}
+	if _, note := c.engineReplicas(ctx, n, c.runSpec(svc, n)); note != "" {
 		out = append(out, note)
 	}
 	return out

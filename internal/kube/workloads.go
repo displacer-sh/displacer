@@ -27,6 +27,9 @@ const removeWait = time.Minute
 // to: the engine's own or the team's.
 func (e *Engine) Create(ctx context.Context, s engine.Spec) (string, error) {
 	ns := nsName(s.Scope)
+	if len(s.Files) > 0 {
+		return "", fmt.Errorf("%s: file secrets: %w", s.Name, engine.ErrUnsupported)
+	}
 	if err := e.checkImage(s); err != nil {
 		return "", err
 	}

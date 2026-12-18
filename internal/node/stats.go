@@ -158,6 +158,21 @@ func shares(prev, cur map[string]engine.Usage, labels map[string]map[string]stri
 	slices.SortFunc(out, func(a, b wire.WorkloadStats) int {
 		return cmp.Or(cmp.Compare(a.Project, b.Project), cmp.Compare(a.Service, b.Service))
 	})
+	return mergeReplicas(out)
+}
+
+// mergeReplicas adds up the rows of a service's replicas into one, in
+// shares sorted by project and service.
+func mergeReplicas(ws []wire.WorkloadStats) []wire.WorkloadStats {
+	out := ws[:0]
+	for _, w := range ws {
+		if n := len(out); n > 0 && out[n-1].Project == w.Project && out[n-1].Service == w.Service {
+			out[n-1].CPU += w.CPU
+			out[n-1].MemUsed += w.MemUsed
+			continue
+		}
+		out = append(out, w)
+	}
 	return out
 }
 

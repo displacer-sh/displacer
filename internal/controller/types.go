@@ -112,6 +112,12 @@ type ServiceStatus struct {
 	// HostPorts are where this machine reaches its ports: in an overlay, a
 	// fork's allocated ports, else the base's.
 	HostPorts []HostPort `json:"hostPorts,omitempty"`
+	// Replicas is how many containers run a service with replicas
+	// (deploy.replicas) where it runs, and Ready how many of them are
+	// running and healthy. Both are 0 for a service that runs one, or
+	// that runs one because its node can't run more.
+	Replicas int `json:"replicas,omitempty"`
+	Ready    int `json:"ready,omitempty"`
 }
 
 // TeamBaseStatus is the team's base an instance runs on.
@@ -131,6 +137,9 @@ type HostPort struct {
 	Container int    `json:"container"`
 	IP        string `json:"ip"`
 	Host      int    `json:"host"`
+	// Replica is the one of the service's replicas the port reaches, from
+	// 1, when a published range gives each its own; 0 for any of them.
+	Replica int `json:"replica,omitempty"`
 }
 
 // Addr is "ip:port".

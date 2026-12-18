@@ -16,13 +16,18 @@ func (c *Client) NetworkInspect(ctx context.Context, name string) (network.Inspe
 	return res.Network, wrap(err)
 }
 
-// EnsureNetwork creates a bridge network if missing and returns it.
+// EnsureNetwork creates a bridge network if missing and returns it. Services
+// of a project start together, so another may create it first: a create
+// that fails while the network is there anyway is no failure.
 func (c *Client) EnsureNetwork(ctx context.Context, name string, labels map[string]string) (network.Inspect, error) {
 	n, err := c.NetworkInspect(ctx, name)
 	if !errors.Is(err, ErrNotFound) {
 		return n, err
 	}
 	if _, err := c.api.NetworkCreate(ctx, name, client.NetworkCreateOptions{Driver: "bridge", Labels: engine.Stamp(labels)}); err != nil {
+		if n, ierr := c.NetworkInspect(ctx, name); ierr == nil {
+			return n, nil
+		}
 		return network.Inspect{}, err
 	}
 	return c.NetworkInspect(ctx, name)

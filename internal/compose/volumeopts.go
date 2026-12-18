@@ -67,11 +67,21 @@ func unappliedVolumeDef(project, name string, vc types.VolumeConfig) []string {
 }
 
 // Tied says why the service can only run on this machine: it bind-mounts
-// host paths, or mounts a named volume whose data lives outside Docker
-// (wire.VolumeOptions.Outside). It's "" for a service that can move.
+// host paths, mounts a secret or config file from this machine
+// (read_only: true), or mounts a named volume whose data lives outside
+// Docker (wire.VolumeOptions.Outside). It's "" for a service that can
+// move. Secrets and configs alone don't tie a service: their contents go
+// with it.
 func (s *Service) Tied() string {
-	if s.HasBind() {
-		return "bind-mounts host paths"
+	for _, v := range s.Volumes {
+		if v.Bind && v.Secret == "" {
+			return "bind-mounts host paths"
+		}
+	}
+	for _, v := range s.Volumes {
+		if v.Bind {
+			return fmt.Sprintf("mounts %s from this machine (with read_only: true it can't be copied in)", v.Secret)
+		}
 	}
 	for _, v := range s.Volumes {
 		if v.Bind || !v.Made.Outside() {

@@ -120,6 +120,7 @@ type Runtime struct {
 	limitMu  sync.Mutex    // held from checking an owner's limits to starting (limits.go)
 	sharedMu sync.Mutex    // one shared-server change at a time (shared.go)
 	streams  streamBook    // open streams, by device and person (streams.go)
+	turns    turnBook      // which replica takes the next stream (replicas.go)
 }
 
 // New is a runtime named name on engine d. It starts nothing: the caller
@@ -181,6 +182,7 @@ func (r *Runtime) Status(ctx context.Context, project string) ([]wire.ContainerS
 		return nil, err
 	}
 	out := append(r.sharedStatus(ctx, project), r.teamBaseStatus(ctx, project)...)
+	sets := map[string]*setRow{}
 	for _, c := range cs {
 		st := wire.ContainerState{
 			Service: c.Labels[LabelService], Role: c.Labels[LabelRole],
@@ -197,9 +199,55 @@ func (r *Runtime) Status(ctx context.Context, project string) ([]wire.ContainerS
 		case asleep(st.Role, c.State):
 			st.State, st.Status = StateAsleep, StateAsleep
 		}
+		if st.Role == "service" && replicasIn(c.Labels) > 1 {
+			out = addReplica(out, sets, st, c)
+			continue
+		}
 		out = append(out, st)
 	}
 	return out, nil
+}
+
+// setRow is where a service's replicas' one status row is in a status,
+// and how the container it shows ranks (rankRow).
+type setRow struct {
+	at, rank int
+}
+
+// rankRow orders a set's containers for its status row, lowest shown: a
+// running one before one that isn't, then the first replica before the
+// rest.
+func rankRow(c engine.Workload) int {
+	rank := replicaIn(c.Labels)
+	if c.State != engine.StateRunning {
+		rank += 1 << 20
+	}
+	return rank
+}
+
+// addReplica folds one replica's row st, of container c, into its set's
+// one row in out, adding it if it's the set's first seen: the row shows
+// the best-ranked container, how many replicas the set runs, and how
+// many are ready.
+func addReplica(out []wire.ContainerState, sets map[string]*setRow, st wire.ContainerState, c engine.Workload) []wire.ContainerState {
+	st.Replicas = replicasIn(c.Labels)
+	ready := 0
+	if listedReady(c) {
+		ready = 1
+	}
+	set := sets[st.Service]
+	if set == nil {
+		st.Ready = ready
+		sets[st.Service] = &setRow{at: len(out), rank: rankRow(c)}
+		return append(out, st)
+	}
+	row := &out[set.at]
+	if r := rankRow(c); r < set.rank {
+		st.Ready = row.Ready
+		*row, set.rank = st, r
+	}
+	row.Ready += ready
+	return out
 }
 
 // Teardown removes every container, listener and the network of a project
@@ -226,9 +274,14 @@ func (r *Runtime) Teardown(ctx context.Context, project string) error {
 	if err != nil {
 		return err
 	}
-	var errs []error
+	ids := make([]string, 0, len(cs))
 	for _, c := range cs {
-		errs = append(errs, r.Engine.Remove(ctx, c.ID))
+		ids = append(ids, c.ID)
+	}
+	r.stopGracefully(ctx, ids...)
+	var errs []error
+	for _, id := range ids {
+		errs = append(errs, r.Engine.Remove(ctx, id))
 	}
 	errs = append(errs, r.Engine.RemoveScope(ctx, r.netName(project)))
 	return errors.Join(errs...)

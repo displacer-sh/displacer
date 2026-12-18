@@ -1,6 +1,7 @@
 package node
 
 import (
+	"archive/tar"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -33,6 +34,7 @@ type fakeDocker struct {
 	created    []fakeCreate                       // every container created
 	jobExit    int                                // the code a job container exits with when started
 	pulls      []fakePull                         // every image pull, in order
+	stops      []string                           // every container stopped, in order
 }
 
 // fakePull is one image pull: what was asked for, with which X-Registry-Auth,
@@ -43,8 +45,14 @@ type fakeContainer struct {
 	name, image string
 	labels      map[string]string
 	running     bool
-	exitCode    int  // once exited: a job that ran
-	ran         bool // a job that has run and exited
+	exitCode    int      // once exited: a job that ran
+	ran         bool     // a job that has run and exited
+	volumes     []string // named volumes it mounts writable
+	// files are what was copied in, by path, and copiedRunning whether
+	// any copy came once it was running.
+	files         map[string]*tar.Header
+	data          map[string][]byte
+	copiedRunning bool
 }
 
 type fakeExec struct {
@@ -68,6 +76,8 @@ type fakeCreate struct {
 	Networks    []string
 	// Exposed is the create's ExposedPorts: the ports it publishes.
 	Exposed []string
+	// Aliases are its names on the networks it joins.
+	Aliases []string
 }
 
 // newFakeDocker serves a fakeDocker and returns it with a client for it.
@@ -178,7 +188,9 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 				CapAdd        []string
 				NetworkMode   string
 			}
-			NetworkingConfig struct{ EndpointsConfig map[string]any }
+			NetworkingConfig struct {
+				EndpointsConfig map[string]struct{ Aliases []string }
+			}
 		}
 		_ = json.NewDecoder(req.Body).Decode(&body)
 		name := req.URL.Query().Get("name")
@@ -188,6 +200,9 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 			Platform: req.URL.Query().Get("platform"), NetworkMode: body.HostConfig.NetworkMode,
 			Networks: slices.Sorted(maps.Keys(body.NetworkingConfig.EndpointsConfig)),
 			Exposed:  slices.Sorted(maps.Keys(body.ExposedPorts))})
+		for _, ep := range body.NetworkingConfig.EndpointsConfig {
+			f.created[len(f.created)-1].Aliases = append(f.created[len(f.created)-1].Aliases, ep.Aliases...)
+		}
 		reply(w, map[string]string{"Id": "id-" + name})
 		return
 	}
@@ -206,10 +221,14 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 		if c.running {
 			status = "running"
 		}
+		var mounts []map[string]any
+		for _, v := range c.volumes {
+			mounts = append(mounts, map[string]any{"Type": "volume", "Name": v, "RW": true})
+		}
 		reply(w, map[string]any{"Id": "id-" + name, "Name": "/" + name,
 			"State": map[string]any{"Status": status, "Running": c.running, "ExitCode": c.exitCode,
 				"Health": map[string]string{"Status": "healthy"}},
-			"Config": map[string]any{"Image": c.image, "Labels": c.labels}})
+			"Config": map[string]any{"Image": c.image, "Labels": c.labels}, "Mounts": mounts})
 	case parts[2] == "start" && isJob(c.labels): // runs and exits at once
 		c.ran, c.exitCode = true, f.jobExit
 		w.WriteHeader(http.StatusNoContent)
@@ -218,7 +237,11 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 		w.WriteHeader(http.StatusNoContent)
 	case parts[2] == "stop":
 		c.running = false
+		f.stops = append(f.stops, name)
 		w.WriteHeader(http.StatusNoContent)
+	case parts[2] == "archive" && req.Method == http.MethodPut:
+		f.copyIn(c, req.Body)
+		w.WriteHeader(http.StatusOK)
 	case parts[2] == "exec":
 		var body struct{ Cmd []string }
 		_ = json.NewDecoder(req.Body).Decode(&body)
@@ -340,4 +363,21 @@ func hasLabels(have map[string]string, want []string) bool {
 func reply(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// copyIn records the files of a tar archive copied into c.
+func (f *fakeDocker) copyIn(c *fakeContainer, r io.Reader) {
+	if c.files == nil {
+		c.files, c.data = map[string]*tar.Header{}, map[string][]byte{}
+	}
+	c.copiedRunning = c.copiedRunning || c.running
+	tr := tar.NewReader(r)
+	for {
+		hd, err := tr.Next()
+		if err != nil {
+			return
+		}
+		b, _ := io.ReadAll(tr)
+		c.files["/"+hd.Name], c.data["/"+hd.Name] = hd, b
+	}
 }

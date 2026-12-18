@@ -45,13 +45,19 @@ type closeWriter interface{ CloseWrite() error }
 const yamuxWindow = 256 << 10
 
 // yamuxConfig is the yamux configuration both sides of a direct or relayed
-// link use: keepalives on, logging off and the window above.
+// link use: keepalives on, logging off and the window above. A stream may
+// stay half-closed as long as its other side keeps answering: a build sends
+// its context, closes its side and waits for the build, which can take far
+// longer than yamux's default of 5 minutes before it resets the stream.
+// Both sides always close their streams, and keepalives end a session whose
+// other side is gone.
 func yamuxConfig() *yamux.Config {
 	c := yamux.DefaultConfig()
 	c.LogOutput = io.Discard
 	c.EnableKeepAlive = true
 	c.KeepAliveInterval = 10 * time.Second
 	c.StreamOpenTimeout = 15 * time.Second
+	c.StreamCloseTimeout = 0
 	c.MaxStreamWindowSize = yamuxWindow
 	return c
 }

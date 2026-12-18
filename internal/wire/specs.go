@@ -1,5 +1,7 @@
 package wire
 
+import "fmt"
+
 // ServiceSpec describes a real service container to run on a node.
 type ServiceSpec struct {
 	Project    string   `json:"project"`
@@ -20,6 +22,12 @@ type ServiceSpec struct {
 	// an agent that sleeps idle services goes by them.
 	DependsOn []string `json:"dependsOn,omitempty"`
 	Sleep     string   `json:"sleep,omitempty"`
+	// Conditions is each of DependsOn's depends_on condition: DependsStarted,
+	// DependsHealthy or DependsCompleted. A node wakes a sleeping dependency
+	// only as far as it says. Without it, from an older laptop, a node
+	// waits for every dependency to be ready, as it always has. A node
+	// without FeatDependsConditions gets the spec without it.
+	Conditions map[string]string `json:"conditions,omitempty"`
 	// Memory (bytes) and NanoCPUs limit the container; 0 is the node's
 	// default (none, or an agent's per-service default under owner limits).
 	Memory   int64 `json:"memory,omitempty"`
@@ -53,7 +61,62 @@ type ServiceSpec struct {
 	// out is a plain one. A node without FeatVolumeOptions gets the spec
 	// without them, and makes every volume plain.
 	VolumeOptions map[string]VolumeOptions `json:"volumeOptions,omitempty"`
+	// Secrets are the service's compose secrets and configs, contents
+	// and all: the node puts each in the container before it starts. The
+	// two differ only in their default target, which the laptop has
+	// already applied, so they share this field. A node
+	// without FeatSecretFiles is refused a spec that has any.
+	Secrets []SecretFile `json:"secrets,omitempty"`
+	// NoWait makes RunService return once the container has started,
+	// rather than once it is ready (or, for a job, has finished): the
+	// caller waits with MWaitService where it needs to. A node without
+	// FeatWaitService gets the spec without it, and waits as before.
+	NoWait bool `json:"noWait,omitempty"`
+	// Replicas is how many containers run the service here, compose's
+	// deploy.replicas or scale; 0 and 1 are one. They all hold the
+	// service's name, and a stream to it goes to one that's ready, in
+	// turn. ReplicaAliases are each one's own name besides, as compose
+	// names its containers ("app-worker-2" for the second). A node
+	// without FeatReplicas gets the spec without them and runs one.
+	Replicas       int      `json:"replicas,omitempty"`
+	ReplicaAliases []string `json:"replicaAliases,omitempty"`
 }
+
+// The values of ServiceSpec.Conditions: depends_on's service_started,
+// service_healthy and service_completed_successfully.
+const (
+	DependsStarted   = "started"
+	DependsHealthy   = "healthy"
+	DependsCompleted = "completed"
+)
+
+// MaxSecretSize is the most a secret file may hold, in bytes.
+const MaxSecretSize = 1 << 20
+
+// SecretFile is one secret or config file as a container gets it
+// (ServiceSpec.Secrets). Data is its contents, which may be a credential:
+// they're never logged, labeled or saved, and String and GoString leave
+// them out.
+type SecretFile struct {
+	// Name is the compose secret's or config's name, for messages.
+	Name string `json:"name"`
+	// Target is the absolute path of the file in the container.
+	Target string `json:"target"`
+	Data   []byte `json:"data,omitempty"`
+	// Mode is the file's permission bits; 0 is 0444.
+	Mode uint32 `json:"mode,omitempty"`
+	// UID and GID own the file; "" is root.
+	UID string `json:"uid,omitempty"`
+	GID string `json:"gid,omitempty"`
+}
+
+// String names the secret and its size, never its contents.
+func (f SecretFile) String() string {
+	return fmt.Sprintf("secret %s at %s (%d bytes)", f.Name, f.Target, len(f.Data))
+}
+
+// GoString is String, so %#v leaves the contents out too.
+func (f SecretFile) GoString() string { return f.String() }
 
 // VolumeOptions is how a node makes one named volume (ServiceSpec.
 // VolumeOptions). An empty Driver is the engine's own: local, on Docker.
@@ -84,13 +147,19 @@ func (o VolumeOptions) Zero() bool {
 	return o.Driver == "" && len(o.DriverOpts) == 0 && len(o.Labels) == 0
 }
 
-// Healthcheck is a service's compose healthcheck. Interval and Timeout are
-// in nanoseconds, as a time.Duration counts them.
+// Healthcheck is a service's compose healthcheck. Its durations are in
+// nanoseconds, as a time.Duration counts them. StartPeriod and
+// StartInterval go only to a node with FeatHealthStart.
 type Healthcheck struct {
 	Test     []string `json:"test"`
 	Interval int64    `json:"interval,omitempty"`
 	Timeout  int64    `json:"timeout,omitempty"`
 	Retries  int      `json:"retries,omitempty"`
+	// StartPeriod is how long a slow start has: checks that fail in it
+	// don't count toward Retries.
+	StartPeriod int64 `json:"startPeriod,omitempty"`
+	// StartInterval is the time between checks in StartPeriod.
+	StartInterval int64 `json:"startInterval,omitempty"`
 }
 
 // ProxySpec asks a node to stand in for a service that runs on Target.
@@ -180,6 +249,13 @@ type ContainerState struct {
 	// without FeatImagePorts leaves them out, and its services are reached
 	// on the compose file's ports alone.
 	Ports []int `json:"ports,omitempty"`
+	// Replicas is how many containers a service with replicas runs here,
+	// and Ready how many of them are running and, if they have a
+	// healthcheck, healthy. The row is the whole set: its State and Status
+	// are a running one's when any is. Both are 0 for a service that runs
+	// one, and from an agent without FeatReplicas.
+	Replicas int `json:"replicas,omitempty"`
+	Ready    int `json:"ready,omitempty"`
 }
 
 // TeamInfo is the owner's team on a machine (its own team); "" for none.

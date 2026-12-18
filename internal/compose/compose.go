@@ -31,18 +31,24 @@ type Project struct {
 
 // Service is one compose service in the shape displacer runs it.
 type Service struct {
-	Name        string
-	Image       string
-	Build       *Build
-	Command     []string
-	Entrypoint  []string
-	User        string // compose user: the container runs as it; "" is the image's
-	Env         []string
-	Ports       []int         // all container ports (published + exposed), sorted
-	Published   []PortMapping // host routes on the laptop
-	Volumes     []Volume
+	Name       string
+	Image      string
+	Build      *Build
+	Command    []string
+	Entrypoint []string
+	User       string // compose user: the container runs as it; "" is the image's
+	Env        []string
+	Ports      []int         // all container ports (published + exposed), sorted
+	Published  []PortMapping // host routes on the laptop
+	Volumes    []Volume
+	// Secrets are its secrets and configs, which go with it (secrets.go).
+	Secrets     []Secret
 	Healthcheck *Healthcheck
 	DependsOn   []string // sorted
+	// Healthy is the DependsOn whose condition is service_healthy, sorted:
+	// this service starts once they are healthy, where it starts once the
+	// rest have started (and its jobs, JobFor on theirs, have finished).
+	Healthy []string
 	// JobFor is, for a one-shot service, the services that wait on it
 	// with condition: service_completed_successfully, sorted. It runs to
 	// exit 0 once per start rather than staying up, on the node of the
@@ -85,6 +91,10 @@ type Service struct {
 	// its container_name. displacer names the container itself, but other
 	// services may reach this one by that name.
 	Aliases []string
+	// Replicas is how many containers run the service, compose's
+	// deploy.replicas or scale: at least 1. They run on one node, behind
+	// the service's one name, and move together (replicas.go).
+	Replicas int
 	// Warnings name the compose attributes the service sets that
 	// displacer reads but doesn't apply (unapplied.go).
 	Warnings []string
@@ -114,6 +124,10 @@ type PortMapping struct {
 	HostIP    string
 	Host      int
 	Container int
+	// Replica is the one of the service's replicas the host port reaches,
+	// from 1, when a published range gives each its own port
+	// ("8080-8082:80"); 0 reaches whichever is ready next.
+	Replica int
 }
 
 // Volume is one service mount.
@@ -133,14 +147,20 @@ type Volume struct {
 	// driver_opts and labels (see volumeopts.go). Zero is a plain local
 	// volume.
 	Made wire.VolumeOptions
+	// Secret names the secret or config a bind mount is ("secret pw",
+	// "config nginx"), for a service whose root filesystem is read_only
+	// (secrets.go); "" for any other mount.
+	Secret string
 }
 
 // Healthcheck is a service's health check.
 type Healthcheck struct {
-	Test     []string
-	Interval time.Duration
-	Timeout  time.Duration
-	Retries  int
+	Test          []string
+	Interval      time.Duration
+	Timeout       time.Duration
+	Retries       int
+	StartPeriod   time.Duration // checks that fail in it don't count
+	StartInterval time.Duration // between checks in StartPeriod
 }
 
 // HasBind reports whether the service bind-mounts host paths.

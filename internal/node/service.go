@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,13 +16,18 @@ import (
 )
 
 // RunService (re)creates the real container for a service and waits until
-// it's ready, or until it exits for a job.
+// it's ready, or until it exits for a job. With NoWait it returns once the
+// container has started.
 //
 // It holds off pruning of warmed images until the container exists, so it
 // never starts from an image pruned under it. It checks the owner's limits
 // before pulling, so a pull that wouldn't fit isn't wasted. It wakes the
-// service's dependencies first, since callers on this node reach them
-// directly rather than through a proxy that would wake them.
+// service's sleeping dependencies first, since callers on this node reach
+// them directly rather than through a proxy that would wake them, and
+// waits for each only as far as its depends_on condition asks. One that
+// isn't asleep is the caller's to wait for, so only a service_healthy one
+// is waited for here, as is every one when the spec has no Conditions
+// (an older laptop's, which waits for nothing more itself).
 func (r *Runtime) RunService(ctx context.Context, s wire.ServiceSpec) error {
 	env, err := r.withSecrets(ctx, s)
 	if err != nil {
@@ -45,8 +51,8 @@ func (r *Runtime) RunService(ctx context.Context, s wire.ServiceSpec) error {
 		return err
 	}
 	for _, d := range s.DependsOn {
-		if err := r.ensureAwake(ctx, s.Project, d, map[string]bool{}); err != nil && !errors.Is(err, engine.ErrNotFound) {
-			return fmt.Errorf("waking %s for %s: %w", d, s.Service, err)
+		if err := r.ensureUp(ctx, s.Project, d, needOf(s.Conditions, d), map[string]bool{}); err != nil && !errors.Is(err, engine.ErrNotFound) {
+			return fmt.Errorf("%s depends on %s: %w", s.Service, d, err)
 		}
 	}
 	if s.Pull {
@@ -58,25 +64,35 @@ func (r *Runtime) RunService(ctx context.Context, s wire.ServiceSpec) error {
 		}
 	}
 	r.addImagePorts(ctx, &s)
-	id, err := r.createService(ctx, s)
+	ids, err := r.createService(ctx, s)
 	unlock()
 	if err != nil {
 		return err
 	}
-	if s.Job {
-		return r.waitDone(ctx, id)
+	if s.NoWait { // the caller waits with WaitService where it needs to
+		return nil
 	}
-	return r.waitReady(ctx, id)
+	if s.Job {
+		return r.waitDone(ctx, ids[0])
+	}
+	return r.waitAny(ctx, ids, r.waitReady)
 }
 
-// createService replaces a service's container and starts it, if its
-// owner's limits leave room. It finds the login to pull with (or the
+// createService replaces a service's containers (one, or a set of
+// replicas) and starts them, if its owner's limits leave room, returning
+// their IDs in replica order. It finds the login to pull with (or the
 // registry Build pushed to) before taking any lock, since finding a team
 // login can take a while. It holds the service's sleep lock, so the old
-// container isn't being woken or put to sleep as it's replaced. Only the
-// environment's name goes into the labels: its values go only into Env.
-func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string, error) {
+// containers aren't being woken or put to sleep as they're replaced. Only
+// the environment's name goes into the labels: its values go only into
+// Env.
+func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) ([]string, error) {
 	name := r.containerName(s.Project, s.Service, "service")
+	n := r.replicaCount(s)
+	files, err := secretFiles(s.Secrets)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", s.Service, err)
+	}
 	var pullAuth, buildRegistry string
 	if s.Pull {
 		pullAuth = r.login(ctx, s.Image).Header()
@@ -85,16 +101,23 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 		buildRegistry, pullAuth = prefix, login.Header()
 	}
 	if err := r.sleep.lock(ctx, name); err != nil {
-		return "", err
+		return nil, err
 	}
 	defer r.sleep.unlock(name)
+	old, err := r.oldSet(ctx, s.Project, s.Service, name)
+	if err != nil {
+		return nil, err
+	}
+	r.stopGracefully(ctx, old...) // before limitMu, so other starts don't wait for it
 	r.limitMu.Lock()
 	defer r.limitMu.Unlock()
-	if err := r.fits(ctx, s.Project, s.Service, s.Memory, s.NanoCPUs, true); err != nil {
-		return "", err
+	if err := r.fits(ctx, s.Project, s.Service, s.Memory*int64(n), s.NanoCPUs*int64(n), n); err != nil {
+		return nil, err
 	}
-	if err := r.Engine.Remove(ctx, name); err != nil {
-		return "", err
+	for _, id := range old {
+		if err := r.Engine.Remove(ctx, id); err != nil {
+			return nil, err
+		}
 	}
 	labels := r.labels(s.Project, s.Service, "service")
 	labels[LabelMemory] = strconv.FormatInt(s.Memory, 10)
@@ -102,6 +125,9 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 	labels[LabelPorts] = joinInts(s.Ports)
 	labels[LabelDepends] = strings.Join(s.DependsOn, ",")
 	labels[LabelSleep] = s.Sleep
+	if s.Conditions != nil {
+		labels[LabelConditions] = joinConditions(s.Conditions)
+	}
 	if s.Job {
 		labels[LabelJob] = "true"
 	}
@@ -115,11 +141,11 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 		Name: name, Image: s.Image, Cmd: s.Cmd, Entrypoint: s.Entrypoint, User: s.User, Env: s.Env,
 		Labels: labels, Ports: s.Ports, Binds: s.Binds, VolumeRequests: s.VolumeRequests, Memory: s.Memory, NanoCPUs: s.NanoCPUs,
 		Scope: r.netName(s.Project), Aliases: append([]string{s.Service}, s.Aliases...), Job: s.Job, Built: !s.Pull,
-		PullAuth: pullAuth, BuildRegistry: buildRegistry, VolumeOptions: volumeOptions(s.VolumeOptions),
+		PullAuth: pullAuth, BuildRegistry: buildRegistry, VolumeOptions: volumeOptions(s.VolumeOptions), Files: files,
 	}
 	if s.NetworkOf != "" {
 		if err := r.joinNetworkOf(&spec, s); err != nil {
-			return "", err
+			return nil, err
 		}
 		labels[LabelNetworkOf] = s.NetworkOf
 	}
@@ -133,14 +159,60 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 		}
 	}
 	if h := s.Healthcheck; h != nil {
-		spec.Health = &engine.Healthcheck{Test: h.Test, Interval: time.Duration(h.Interval), Timeout: time.Duration(h.Timeout), Retries: h.Retries}
-	}
-	id, err := r.Engine.Create(ctx, spec)
-	if err != nil {
-		return "", err
+		spec.Health = &engine.Healthcheck{Test: h.Test, Interval: time.Duration(h.Interval), Timeout: time.Duration(h.Timeout), Retries: h.Retries,
+			StartPeriod: time.Duration(h.StartPeriod), StartInterval: time.Duration(h.StartInterval)}
 	}
 	r.sleep.touch(name, time.Now())
-	return id, r.Engine.Start(ctx, id)
+	if n == 1 {
+		id, err := r.Engine.Create(ctx, spec)
+		if err != nil {
+			return nil, err
+		}
+		return []string{id}, r.Engine.Start(ctx, id)
+	}
+	return r.createReplicas(ctx, spec, s, n)
+}
+
+// oldSet is what createService and RemoveService remove: the service's
+// containers here, every replica of a set however many there were, and
+// the first's name, which Remove takes whether it's there or not.
+func (r *Runtime) oldSet(ctx context.Context, project, service, first string) ([]string, error) {
+	ws, err := r.serviceWorkloads(ctx, project, service)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{first}
+	for _, w := range ws {
+		if w.Name != first {
+			out = append(out, w.ID)
+		}
+	}
+	return out, nil
+}
+
+// createReplicas makes and starts n containers from spec, a service's
+// set: each is spec with its own name, its replica labels, and its own
+// alias besides the service's names. They share everything else, named
+// volumes included, as compose's replicas do.
+func (r *Runtime) createReplicas(ctx context.Context, spec engine.Spec, s wire.ServiceSpec, n int) ([]string, error) {
+	ids := make([]string, 0, n)
+	for i := 1; i <= n; i++ {
+		one := spec
+		one.Name = replicaName(spec.Name, i)
+		one.Labels = maps.Clone(spec.Labels)
+		one.Labels[LabelReplica] = strconv.Itoa(i)
+		one.Labels[LabelReplicas] = strconv.Itoa(n)
+		one.Aliases = append(slices.Clone(spec.Aliases), replicaAlias(s, i)...)
+		id, err := r.Engine.Create(ctx, one)
+		if err != nil {
+			return ids, fmt.Errorf("%s replica %d: %w", s.Service, i, err)
+		}
+		if err := r.Engine.Start(ctx, id); err != nil {
+			return ids, fmt.Errorf("%s replica %d: %w", s.Service, i, err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 // addImagePorts adds the TCP ports s's image exposes to s.Ports. On a
@@ -189,45 +261,8 @@ func (r *Runtime) ensureImageFor(ctx context.Context, s wire.ServiceSpec) error 
 func (r *Runtime) fitsLocked(ctx context.Context, s wire.ServiceSpec) error {
 	r.limitMu.Lock()
 	defer r.limitMu.Unlock()
-	return r.fits(ctx, s.Project, s.Service, s.Memory, s.NanoCPUs, true)
-}
-
-// waitReady waits for "healthy" when a healthcheck exists, else for the
-// container to stay running for a moment.
-func (r *Runtime) waitReady(ctx context.Context, id string) error {
-	ctx, cancel := context.WithTimeout(ctx, r.opts.ReadyTimeout)
-	defer cancel()
-	var runningSince time.Time
-	for {
-		ci, err := r.Engine.Inspect(ctx, id)
-		if err != nil {
-			return err
-		}
-		switch {
-		case ci.Health != "":
-			switch ci.Health {
-			case engine.HealthHealthy:
-				return nil
-			case engine.HealthUnhealthy:
-				return fmt.Errorf("%s is unhealthy", ci.Name)
-			}
-		case ci.Running():
-			if runningSince.IsZero() {
-				runningSince = time.Now()
-			} else if time.Since(runningSince) > time.Second {
-				return nil
-			}
-		case ci.Stopped():
-			return notRunning(ci, "exited")
-		default:
-			runningSince = time.Time{}
-		}
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("%s not ready: %w", ci.Name, ctx.Err())
-		case <-time.After(250 * time.Millisecond):
-		}
-	}
+	n := r.replicaCount(s)
+	return r.fits(ctx, s.Project, s.Service, s.Memory*int64(n), s.NanoCPUs*int64(n), n)
 }
 
 // notRunning says why a workload stopped: the engine's reason when it
@@ -239,15 +274,25 @@ func notRunning(ci engine.Workload, what string) error {
 	return fmt.Errorf("%s %s", ci.Name, what)
 }
 
-// RemoveService removes a service's container. For a member bound to the
-// team's shared server, it ends their use of it instead. A service of the
+// RemoveService removes a service's container, letting it shut down
+// first if it writes to a volume. For a member bound to the team's shared
+// server, it ends their use of it instead. A service of the
 // team's base is the team's, so a member's remove leaves it alone.
 func (r *Runtime) RemoveService(ctx context.Context, ref wire.Ref) error {
 	r.removeShared(ctx, ref)
 	if _, ok := r.boundBase(ref.Project, ref.Service); ok {
 		return nil
 	}
-	return r.Engine.Remove(ctx, r.containerName(ref.Project, ref.Service, "service"))
+	ids, err := r.oldSet(ctx, ref.Project, ref.Service, r.containerName(ref.Project, ref.Service, "service"))
+	if err != nil {
+		return err
+	}
+	r.stopGracefully(ctx, ids...)
+	var errs []error
+	for _, id := range ids {
+		errs = append(errs, r.Engine.Remove(ctx, id))
+	}
+	return errors.Join(errs...)
 }
 
 // Logs returns recent output of a service's real container on this node.
@@ -262,11 +307,32 @@ func (r *Runtime) Logs(ctx context.Context, ref wire.Ref) (string, error) {
 	if tail <= 0 {
 		tail = 200
 	}
-	out, err := r.Engine.Logs(ctx, r.containerName(ref.Project, ref.Service, "service"), tail)
+	first := r.containerName(ref.Project, ref.Service, "service")
+	if names := r.setOf(ctx, first); len(names) > 1 {
+		return r.replicaLogs(ctx, ref.Service, names, tail), nil
+	}
+	out, err := r.Engine.Logs(ctx, first, tail)
 	if errors.Is(err, engine.ErrNotFound) {
 		return "", fmt.Errorf("%s is not running on node %s", ref.Service, r.Name)
 	}
 	return out, err
+}
+
+// replicaLogs is the recent output of each of a set's containers, each
+// line led by the replica as compose leads it ("worker-2 | ").
+func (r *Runtime) replicaLogs(ctx context.Context, service string, names []string, tail int) string {
+	var b strings.Builder
+	for i, n := range names {
+		out, err := r.Engine.Logs(ctx, n, tail)
+		if err != nil {
+			out = err.Error()
+		}
+		prefix := fmt.Sprintf("%s-%d | ", service, i+1)
+		for l := range strings.Lines(out) {
+			b.WriteString(prefix + strings.TrimSuffix(l, "\n") + "\n")
+		}
+	}
+	return b.String()
 }
 
 // Exec runs a command in a service's real container on this node.

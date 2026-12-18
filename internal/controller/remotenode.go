@@ -58,9 +58,14 @@ func (r *RemoteNode) call(ctx context.Context, m string, params, result any) err
 }
 
 // RunService (re)creates a service's real container and waits until it's
-// ready.
+// ready, or with NoWait until it has started.
 func (r *RemoteNode) RunService(ctx context.Context, s wire.ServiceSpec) error {
 	return r.call(ctx, wire.MRunService, s, nil)
+}
+
+// WaitService waits for a service started with NoWait.
+func (r *RemoteNode) WaitService(ctx context.Context, ref wire.Ref) error {
+	return r.callFor(ctx, wire.FeatWaitService, wire.MWaitService, ref, nil)
 }
 
 // RemoveService removes a service's real container.

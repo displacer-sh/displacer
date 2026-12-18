@@ -25,6 +25,9 @@ func printStatus(st controller.Status) {
 		if s.Status != "" {
 			state = s.Status
 		}
+		if s.Replicas > 1 {
+			state += fmt.Sprintf(", %d/%d replicas ready", s.Ready, s.Replicas)
+		}
 		if s.Shared != "" {
 			state = "shared (team " + s.Shared + ")"
 			if s.State != "running" {

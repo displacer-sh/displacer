@@ -43,11 +43,17 @@ func (c *Controller) runSpec(svc, n string) wire.ServiceSpec {
 }
 
 // fingerprintOf is the fingerprint svc's container on n should carry: ""
-// when its build context can't be read, which never matches.
-// The build context's path isn't an input, only its content.
+// when its build context or a secret file can't be read, which never
+// matches. The build context's path isn't an input, only its content, and
+// a secret's contents are, hashed, so an edit to either starts it again.
 func (c *Controller) fingerprintOf(svc string, spec wire.ServiceSpec) string {
 	var src string
-	if s := c.proj.Services[svc]; s.Build != nil {
+	s := c.proj.Services[svc]
+	if err := ReadSecrets(s, &spec); err != nil {
+		c.log.Debug("reading secrets", "service", svc, "err", err)
+		return ""
+	}
+	if s.Build != nil {
 		h, err := contextHash(s.Build.Context, s.Build.Dockerfile)
 		if err != nil {
 			c.log.Debug("hashing build context", "service", svc, "err", err)

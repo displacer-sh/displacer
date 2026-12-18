@@ -141,6 +141,11 @@ type Controller struct {
 	// adopting is set by up for the reconcile that follows: it keeps the
 	// containers already running as planned (adopt.go). Callers hold placeMu.
 	adopting bool
+	// atUp is set by up for the reconcile that follows: a service still
+	// unhealthy when its wait runs out is left running there unless
+	// something needs it healthy (startreals.go). A move's or a sync's
+	// reconcile fails instead. Callers hold placeMu.
+	atUp bool
 	// survey is what each node answered for the instance in that
 	// reconcile (surveyAtUp), for adopt. Callers hold placeMu.
 	survey map[string][]wire.ContainerState

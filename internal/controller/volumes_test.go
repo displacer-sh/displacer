@@ -22,6 +22,7 @@ import (
 // doesn't use come from the nil embedded Node and would panic.
 type recNode struct {
 	Node
+	mu      sync.Mutex // reconcile starts services together
 	name    string
 	log     *callLog
 	engine  string
@@ -61,6 +62,8 @@ func (n *recNode) do(call string) error {
 		return ErrNotConnected
 	}
 	n.log.add(n.name + ":" + call)
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	if n.failOn != "" && strings.HasPrefix(call, n.failOn) {
 		if n.failFor > 0 {
 			n.failFor--
@@ -75,8 +78,13 @@ func (n *recNode) do(call string) error {
 
 func (n *recNode) Name() string { return n.name }
 func (n *recNode) RunService(_ context.Context, s wire.ServiceSpec) error {
+	n.mu.Lock()
 	n.ran = append(n.ran, s)
+	n.mu.Unlock()
 	return n.do("run " + s.Service)
+}
+func (n *recNode) WaitService(context.Context, wire.Ref) error {
+	return nil // every service is ready at once: not interesting
 }
 func (n *recNode) RemoveService(_ context.Context, r wire.Ref) error {
 	return n.do("stop " + r.Service)

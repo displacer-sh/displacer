@@ -196,7 +196,11 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 		Project: id, Service: svc, Image: ImageTag(id, s), Pull: s.Build == nil,
 		Cmd: s.Command, Entrypoint: s.Entrypoint, User: s.User, Env: slices.Clone(s.Env), Ports: s.Ports,
 		DependsOn: s.DependsOn, Sleep: s.Sleep, Memory: s.Memory, NanoCPUs: int64(s.CPUs * 1e9),
-		Job: s.IsJob(), Run: s.Run, NetworkOf: s.NetworkOf, Aliases: s.Aliases,
+		Job: s.IsJob(), Run: s.Run, NetworkOf: s.NetworkOf, Aliases: s.Aliases, Secrets: secretFiles(s),
+		Conditions: dependsConditions(p, svc),
+	}
+	if s.Replicas > 1 {
+		spec.Replicas, spec.ReplicaAliases = s.Replicas, s.ReplicaAliases(p.Name)
 	}
 	for i, v := range s.Volumes {
 		src := v.Source
@@ -229,7 +233,8 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 		spec.Binds = append(spec.Binds, b)
 	}
 	if h := s.Healthcheck; h != nil {
-		spec.Healthcheck = &wire.Healthcheck{Test: h.Test, Interval: int64(h.Interval), Timeout: int64(h.Timeout), Retries: h.Retries}
+		spec.Healthcheck = &wire.Healthcheck{Test: h.Test, Interval: int64(h.Interval), Timeout: int64(h.Timeout), Retries: h.Retries,
+			StartPeriod: int64(h.StartPeriod), StartInterval: int64(h.StartInterval)}
 	}
 	return spec
 }
@@ -246,4 +251,25 @@ func (c *Controller) build(ctx context.Context, n Node, s *compose.Service, tag 
 // BuildParamsFor is the build of s, tagged tag.
 func BuildParamsFor(s *compose.Service, tag string) wire.BuildParams {
 	return wire.BuildParams{Tag: tag, Dockerfile: s.Build.Dockerfile, Args: s.Build.Args, Target: s.Build.Target}
+}
+
+// dependsConditions is each of svc's depends_on condition, for a node
+// waking them (wire.ServiceSpec.Conditions): nil when it has none.
+func dependsConditions(p *compose.Project, svc string) map[string]string {
+	s := p.Services[svc]
+	if len(s.DependsOn) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(s.DependsOn))
+	for _, d := range s.DependsOn {
+		switch {
+		case slices.Contains(s.Healthy, d):
+			out[d] = wire.DependsHealthy
+		case slices.Contains(p.Services[d].JobFor, svc):
+			out[d] = wire.DependsCompleted
+		default:
+			out[d] = wire.DependsStarted
+		}
+	}
+	return out
 }

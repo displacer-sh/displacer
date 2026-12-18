@@ -68,6 +68,9 @@ const (
 	// Added with engines: an older agent answers "unknown method", which
 	// means DockerCaps.
 	MCaps = "caps" // {} -> Caps: what the node's engine can do
+	// Added with starting services together: an older agent answers
+	// "unknown method", and is never sent ServiceSpec.NoWait either.
+	MWaitService = "waitService" // Ref: wait until a started service is ready, or a job has finished
 
 	// Mesh methods, handled by the mesh rather than the runtime.
 	MIntroduce = "introduce" // a laptop tells an agent about another agent
@@ -94,9 +97,13 @@ type Header struct {
 	// agent, as services of one owner reach each other across servers. A
 	// controller never needs it: an agent knows a controller's owner from
 	// its certificate.
-	Owner  string          `json:"owner,omitempty"`
-	Method string          `json:"method,omitempty"`
-	Params json.RawMessage `json:"params,omitempty"`
+	Owner string `json:"owner,omitempty"`
+	// Replica, on a dial, is the one of a service's replicas to reach,
+	// from 1: the host port compose gives that replica. 0 is whichever is
+	// ready next. An agent without FeatReplicas runs one and ignores it.
+	Replica int             `json:"replica,omitempty"`
+	Method  string          `json:"method,omitempty"`
+	Params  json.RawMessage `json:"params,omitempty"`
 }
 
 // Response answers an RPC and ends a build or a volume transfer. Error is

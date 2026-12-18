@@ -42,7 +42,7 @@ func (r *Runtime) serve(ctx context.Context, peer *tunnel.Peer, person string, h
 	owner := cmpStr(person, h.Owner)
 	switch h.Op {
 	case wire.OpDial:
-		up, err := r.DialService(ctx, r.scope(owner, h.Project), h.Service, h.Port)
+		up, err := r.DialService(wire.WithReplica(ctx, h.Replica), r.scope(owner, h.Project), h.Service, h.Port)
 		if err != nil {
 			_ = wire.WriteJSONLine(c, wire.Response{Error: err.Error()})
 			_ = c.Close()
@@ -207,6 +207,8 @@ func (r *Runtime) rpc(ctx context.Context, owner, method string, params json.Raw
 	switch method {
 	case wire.MRemoveService:
 		return nil, r.RemoveService(ctx, ref)
+	case wire.MWaitService:
+		return nil, r.WaitService(ctx, ref)
 	case wire.MRemoveProxy:
 		return nil, r.RemoveProxy(ctx, ref)
 	case wire.MStatus:

@@ -79,7 +79,7 @@ func podState(w *engine.Workload, p *corev1.Pod, tmpl corev1.PodSpec, now time.T
 		}
 	}
 	if cs != nil {
-		w.ImageID = cs.ImageID
+		w.ImageID, w.Restarts = cs.ImageID, int(cs.RestartCount)
 	}
 	switch {
 	case cs != nil && cs.State.Running != nil:

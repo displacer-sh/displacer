@@ -107,6 +107,7 @@ var rpcCapability = map[string]string{
 	wire.MRunService:     policy.Run,
 	wire.MRunProxy:       policy.Run,
 	wire.MRemoveService:  policy.Run,
+	wire.MWaitService:    policy.Run,
 	wire.MRemoveProxy:    policy.Run,
 	wire.MTeardown:       policy.Run,
 	wire.MLogs:           policy.Logs,
@@ -132,7 +133,7 @@ var rpcCapability = map[string]string{
 
 // onContainer lists the RPCs about a service's existing container: they
 // are asked with the environment it was started with.
-var onContainer = map[string]bool{wire.MLogs: true, wire.MExec: true, wire.MRemoveService: true}
+var onContainer = map[string]bool{wire.MLogs: true, wire.MExec: true, wire.MRemoveService: true, wire.MWaitService: true}
 
 // authorizeRPC asks whether the person behind ctx may call method with
 // params.

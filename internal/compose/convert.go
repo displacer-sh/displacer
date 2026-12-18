@@ -13,9 +13,9 @@ import (
 	"displacer.sh/displacer/internal/wire"
 )
 
-// convert turns a compose-go service into a displacer Service. secrets
-// are the project's top-level secrets, which the service's refer to.
-func convert(sc types.ServiceConfig, secrets types.Secrets) (*Service, error) {
+// convert turns a compose-go service of cp into a displacer Service. cp's
+// top-level secrets and configs are what the service's refer to.
+func convert(sc types.ServiceConfig, cp *types.Project) (*Service, error) {
 	s := &Service{
 		Name:       sc.Name,
 		Image:      sc.Image,
@@ -61,6 +61,7 @@ func convert(sc types.ServiceConfig, secrets types.Secrets) (*Service, error) {
 		return nil, fmt.Errorf("needs image or build")
 	}
 	s.Env = environment(sc.Environment)
+	s.Replicas = max(sc.GetScale(), 1)
 
 	if err := convertPorts(s, sc, warn); err != nil {
 		return nil, err
@@ -71,18 +72,20 @@ func convert(sc types.ServiceConfig, secrets types.Secrets) (*Service, error) {
 	if err := convertVolumes(s, sc.Volumes); err != nil {
 		return nil, err
 	}
-	mounts, err := secretMounts(sc, secrets, warn)
-	if err != nil {
+	if err := convertSecrets(s, sc, cp); err != nil {
 		return nil, err
 	}
-	s.Volumes = append(s.Volumes, mounts...)
 	if sc.ContainerName != "" && sc.ContainerName != sc.Name {
 		s.Aliases = []string{sc.ContainerName}
 	}
-	for d := range sc.DependsOn {
+	for d, dep := range sc.DependsOn {
 		s.DependsOn = append(s.DependsOn, d)
+		if dep.Condition == types.ServiceConditionHealthy {
+			s.Healthy = append(s.Healthy, d)
+		}
 	}
 	sort.Strings(s.DependsOn)
+	sort.Strings(s.Healthy)
 	s.Healthcheck = healthcheck(sc.HealthCheck)
 	if err := applyModes(s, ext); err != nil {
 		return nil, err
@@ -168,6 +171,7 @@ func limits(sc types.ServiceConfig) (memory int64, cpus float64) {
 
 // convertPorts fills Ports and Published. displacer carries TCP only: a
 // UDP port is left out with a warning, and the rest of the service runs.
+// A published range gives each of s's replicas a port of it (hostPorts).
 func convertPorts(s *Service, sc types.ServiceConfig, warn func(string, ...any)) error {
 	ports := map[int]bool{}
 	for _, pc := range sc.Ports {
@@ -179,12 +183,16 @@ func convertPorts(s *Service, sc types.ServiceConfig, warn func(string, ...any))
 		if pc.Published == "" {
 			continue
 		}
-		host, err := strconv.Atoi(pc.Published)
+		ms, err := hostPorts(pc.Published, s.Replicas)
 		if err != nil {
-			return fmt.Errorf("ports: published %q: %w (port ranges are not supported)", pc.Published, err)
+			return fmt.Errorf("ports: published %q: %w", pc.Published, err)
 		}
-		if host != 0 {
-			s.Published = append(s.Published, PortMapping{HostIP: pc.HostIP, Host: host, Container: int(pc.Target)})
+		if len(ms) < s.Replicas && len(ms) > 1 {
+			warn("ports %s:%d gives %d of its %d replicas a host port: the rest are reached by name only", pc.Published, pc.Target, len(ms), s.Replicas)
+		}
+		for _, m := range ms {
+			m.HostIP, m.Container = pc.HostIP, int(pc.Target)
+			s.Published = append(s.Published, m)
 		}
 	}
 	for _, e := range sc.Expose {
@@ -233,6 +241,12 @@ func healthcheck(h *types.HealthCheckConfig) *Healthcheck {
 	}
 	if h.Retries != nil {
 		out.Retries = int(*h.Retries)
+	}
+	if h.StartPeriod != nil {
+		out.StartPeriod = time.Duration(*h.StartPeriod)
+	}
+	if h.StartInterval != nil {
+		out.StartInterval = time.Duration(*h.StartInterval)
 	}
 	return out
 }

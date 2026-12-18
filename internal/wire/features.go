@@ -63,6 +63,11 @@ const (
 	FeatAliases        = "aliases"        // ServiceSpec.Aliases, ProxySpec.Aliases
 	FeatImagePorts     = "imagePorts"     // ContainerState.Ports
 	FeatVolumeOptions  = "volumeOptions"  // ServiceSpec.VolumeOptions
+	FeatSecretFiles    = "secretFiles"    // ServiceSpec.Secrets
+	FeatWaitService    = "waitService"    // ServiceSpec.NoWait, MWaitService
+	FeatHealthStart    = "healthStart"    // Healthcheck.StartPeriod and StartInterval
+	FeatDependsConds   = "dependsConds"   // ServiceSpec.Conditions
+	FeatReplicas       = "replicas"       // ServiceSpec.Replicas and ReplicaAliases, ContainerState.Replicas and Ready, Header.Replica
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -103,6 +108,11 @@ var Features = []Feature{
 	{FeatAliases, 1, "0.3.4", "answer to a service's container_name", ""},
 	{FeatImagePorts, 1, "0.3.4", "reach a service on the ports its image exposes", ""},
 	{FeatVolumeOptions, 1, "0.3.4", "make volumes with compose's driver and driver_opts", ""},
+	{FeatSecretFiles, 1, "0.3.4", "run a service with compose file secrets", ""},
+	{FeatWaitService, 1, "0.3.4", "start services together, waiting only where depends_on asks", ""},
+	{FeatHealthStart, 1, "0.3.4", "give a healthcheck compose's start_period and start_interval", ""},
+	{FeatDependsConds, 1, "0.3.4", "wake a sleeping service's dependencies only as far as depends_on asks", ""},
+	{FeatReplicas, 1, "0.3.4", "run a service's deploy.replicas", ""},
 }
 
 // LookupFeature returns the feature named name.

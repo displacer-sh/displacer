@@ -17,9 +17,14 @@ type LocalNode struct{ RT *node.Runtime }
 func (l LocalNode) Name() string { return l.RT.Name }
 
 // RunService (re)creates a service's real container and waits until it's
-// ready.
+// ready, or with NoWait until it has started.
 func (l LocalNode) RunService(ctx context.Context, s wire.ServiceSpec) error {
 	return l.RT.RunService(ctx, s)
+}
+
+// WaitService waits for a service started with NoWait.
+func (l LocalNode) WaitService(ctx context.Context, r wire.Ref) error {
+	return l.RT.WaitService(ctx, r)
 }
 
 // RemoveService removes a service's real container.

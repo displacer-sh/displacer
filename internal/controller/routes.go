@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 
+	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/tunnel"
 	"displacer.sh/displacer/internal/wire"
 )
@@ -26,7 +27,7 @@ func (c *Controller) startRoutes() {
 			if host == "" || host == "0.0.0.0" {
 				host = "127.0.0.1" // never expose dev services on the LAN by default
 			}
-			wanted[fmt.Sprintf("%s:%d", svc, pm.Container)] = net.JoinHostPort(host, fmt.Sprint(pm.Host))
+			wanted[routeKey(svc, pm)] = net.JoinHostPort(host, fmt.Sprint(pm.Host))
 		}
 	}
 	c.mu.Lock()
@@ -39,7 +40,7 @@ func (c *Controller) startRoutes() {
 	c.mu.Unlock()
 	for _, svc := range c.proj.SortedNames() {
 		for _, pm := range c.proj.Services[svc].Published {
-			key := fmt.Sprintf("%s:%d", svc, pm.Container)
+			key := routeKey(svc, pm)
 			addr := wanted[key]
 			c.mu.RLock()
 			_, have := c.routes[key]
@@ -60,12 +61,24 @@ func (c *Controller) startRoutes() {
 			if again {
 				c.event("%s:%d is reachable at %s", svc, pm.Container, addr)
 			}
-			go c.routeLoop(ln, svc, pm.Container)
+			go c.routeLoop(ln, svc, pm.Container, pm.Replica)
 		}
 	}
 }
 
-func (c *Controller) routeLoop(ln net.Listener, svc string, port int) {
+// routeKey is a host route's key in routes and hostPorts: "svc:port", and
+// "svc:port#n" for replica n's own port of a published range.
+func routeKey(svc string, pm compose.PortMapping) string {
+	if pm.Replica > 0 {
+		return fmt.Sprintf("%s:%d#%d", svc, pm.Container, pm.Replica)
+	}
+	return fmt.Sprintf("%s:%d", svc, pm.Container)
+}
+
+// routeLoop forwards each connection ln accepts to svc's port where it
+// runs: to replica, if the route is one replica's own port, else to
+// whichever replica is ready next.
+func (c *Controller) routeLoop(ln net.Listener, svc string, port, replica int) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -73,7 +86,7 @@ func (c *Controller) routeLoop(ln net.Listener, svc string, port int) {
 		}
 		go func() {
 			c.waitHeld(context.Background(), svc)
-			ctx, cancel := context.WithTimeout(context.Background(), wire.DialTimeout)
+			ctx, cancel := context.WithTimeout(wire.WithReplica(context.Background(), replica), wire.DialTimeout)
 			up, err := c.nodeFor(c.servingNode(svc)).Dial(ctx, c.id, svc, port)
 			cancel()
 			if err != nil {
@@ -97,7 +110,7 @@ func (c *Controller) refreshRoutes() {
 			continue
 		}
 		for _, pm := range c.proj.Services[svc].Published {
-			key := fmt.Sprintf("%s:%d", svc, pm.Container)
+			key := routeKey(svc, pm)
 			wanted[key] = true
 			c.mu.RLock()
 			_, have := c.routes[key]
@@ -119,7 +132,7 @@ func (c *Controller) refreshRoutes() {
 			c.hostPorts[key] = ln.Addr().(*net.TCPAddr).Port
 			c.mu.Unlock()
 			c.event("%s:%d is reachable at %s", svc, pm.Container, ln.Addr())
-			go c.routeLoop(ln, svc, pm.Container)
+			go c.routeLoop(ln, svc, pm.Container, pm.Replica)
 		}
 	}
 	c.mu.Lock()

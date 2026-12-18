@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"net/netip"
 	"time"
 )
@@ -58,7 +59,27 @@ type Spec struct {
 	// pushed it to (Build.Push). Empty means the engine's own registry.
 	// PullAuth is then that registry's login.
 	BuildRegistry string
+	// Files are put in the workload once it's made, before it starts: a
+	// service's file secrets. An engine that can't lists "secrets" in
+	// Caps.Unsupported and refuses a Spec with any.
+	Files []File
 }
+
+// File is one file put in a workload (Spec.Files). Data may be a secret:
+// String and GoString leave it out.
+type File struct {
+	Path string // absolute, in the workload
+	Data []byte
+	Mode uint32 // permission bits
+	UID  int
+	GID  int
+}
+
+// String names the file and its size, never its contents.
+func (f File) String() string { return fmt.Sprintf("%s (%d bytes)", f.Path, len(f.Data)) }
+
+// GoString is String, so %#v leaves the contents out too.
+func (f File) GoString() string { return f.String() }
 
 // Build is one image build.
 type Build struct {
@@ -81,10 +102,12 @@ type Build struct {
 
 // Healthcheck is a compose healthcheck.
 type Healthcheck struct {
-	Test     []string
-	Interval time.Duration
-	Timeout  time.Duration
-	Retries  int
+	Test          []string
+	Interval      time.Duration
+	Timeout       time.Duration
+	Retries       int
+	StartPeriod   time.Duration // checks that fail in it don't count
+	StartInterval time.Duration // between checks in StartPeriod
 }
 
 // State is a workload's lifecycle state. The values are Docker's, and
@@ -125,11 +148,18 @@ type Workload struct {
 	// ExitCode and Health are known from Inspect, not List.
 	ExitCode int
 	Health   string
+	// Restarts is how many times the engine has restarted it after it
+	// exited, by its restart policy, known from Inspect.
+	Restarts int
 	// IPs are its own addresses, where the node can probe its ports.
 	IPs []netip.Addr
 	// Ports maps each port in its Spec to the address the node reaches it
 	// at, such as "127.0.0.1:49153" on Docker.
 	Ports map[int]string
+	// Volumes names the volumes it mounts writable, known from Inspect.
+	// An engine whose Remove already lets a workload shut down, as
+	// Kubernetes's does, may leave it empty.
+	Volumes []string
 }
 
 // Running reports whether the workload is running.

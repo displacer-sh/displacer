@@ -1,6 +1,8 @@
 package node
 
 import (
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -140,6 +142,31 @@ func labelPorts(labels map[string]string) []int {
 	for _, p := range splitList(labels[LabelPorts]) {
 		if n, err := strconv.Atoi(p); err == nil {
 			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// joinConditions writes depends_on conditions as a label value
+// (LabelConditions), sorted by service.
+func joinConditions(conds map[string]string) string {
+	parts := make([]string, 0, len(conds))
+	for _, d := range slices.Sorted(maps.Keys(conds)) {
+		parts = append(parts, d+"="+conds[d])
+	}
+	return strings.Join(parts, ",")
+}
+
+// labelConditions reads a container's conditions label: nil without one.
+func labelConditions(labels map[string]string) map[string]string {
+	v, ok := labels[LabelConditions]
+	if !ok {
+		return nil
+	}
+	out := map[string]string{}
+	for _, p := range splitList(v) {
+		if d, c, ok := strings.Cut(p, "="); ok {
+			out[d] = c
 		}
 	}
 	return out

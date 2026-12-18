@@ -684,6 +684,10 @@ export interface RemoteNode {
 
 
 //////////
+// source: startreals.go
+
+
+//////////
 // source: state.go
 
 
@@ -851,6 +855,14 @@ export interface ServiceStatus {
    * fork's allocated ports, else the base's.
    */
   hostPorts?: HostPort[];
+  /**
+   * Replicas is how many containers run a service with replicas
+   * (deploy.replicas) where it runs, and Ready how many of them are
+   * running and healthy. Both are 0 for a service that runs one, or
+   * that runs one because its node can't run more.
+   */
+  replicas?: number /* int */;
+  ready?: number /* int */;
 }
 /**
  * TeamBaseStatus is the team's base an instance runs on.
@@ -872,6 +884,11 @@ export interface HostPort {
   container: number /* int */;
   ip: string;
   host: number /* int */;
+  /**
+   * Replica is the one of the service's replicas the port reaches, from
+   * 1, when a published range gives each its own; 0 for any of them.
+   */
+  replica?: number /* int */;
 }
 /**
  * PlaceResult is what placing a service did: where it went from and to,

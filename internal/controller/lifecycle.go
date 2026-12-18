@@ -56,8 +56,9 @@ func (c *Controller) up(ctx context.Context) error {
 		c.startRoutes()
 		c.adopting = true
 	}
+	c.atUp = true
 	err := c.reconcile(ctx)
-	c.adopting = false
+	c.adopting, c.atUp = false, false
 	if err != nil {
 		c.problem("up failed: %v", err)
 		return err
@@ -302,35 +303,54 @@ func unsupportedBy(s *compose.Service, caps wire.Caps) []string {
 			out = append(out, n)
 		}
 	}
+	if slices.Contains(caps.Unsupported, "secrets") {
+		for _, kind := range []string{"secret", "config"} {
+			if slices.ContainsFunc(s.Secrets, func(sec compose.Secret) bool { return sec.Kind == kind }) {
+				out = append(out, kind+"s")
+			}
+		}
+	}
 	return out
 }
 
-// start builds (if needed) and runs the real container on node n, and
-// clears any proxy for it there.
+// start builds (if needed) and runs the real container on node n, waits
+// until it's ready, and clears any proxy for it there.
 func (c *Controller) start(ctx context.Context, svc, n string) error {
+	_, err := c.launch(ctx, svc, n, false)
+	return err
+}
+
+// launch is start. With noWait, on a node that can (wire.FeatWaitService),
+// it returns once the container has started, and the caller waits for it
+// with WaitService; waited reports whether it waited for it here instead.
+func (c *Controller) launch(ctx context.Context, svc, n string, noWait bool) (waited bool, err error) {
 	tgt := c.nodeFor(n)
 	spec := c.runSpec(svc, n)
 	spec.Fingerprint = c.fingerprintOf(svc, spec) // read before the build: a later edit starts it again
-	spec, err := c.gateSpec(ctx, n, spec)
+	spec.NoWait = noWait                          // after it: how a container starts is no input
+	spec, err = c.gateSpec(ctx, n, spec)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if err := ReadSecrets(c.proj.Services[svc], &spec); err != nil {
+		return false, err
 	}
 	built := c.recordBuilt(ctx, svc)
 	if s := c.proj.Services[svc]; s.Build != nil {
 		c.say(Event{Kind: KindBuild, Service: svc, To: n, Outcome: OutcomeStarted}, "building %s on %s", svc, n)
 		if err := c.build(ctx, tgt, s, spec.Image); err != nil {
-			return fmt.Errorf("build: %w", err)
+			return false, fmt.Errorf("build: %w", err)
 		}
 	}
 	if err := tgt.RunService(ctx, spec); err != nil {
-		return err
+		return false, err
 	}
 	built()
 	c.learnPorts(ctx, n, svc)
 	if err := tgt.RemoveProxy(ctx, wire.Ref{Project: c.id, Service: svc}); err != nil {
-		return err
+		return false, err
 	}
-	return c.restartSharers(ctx, svc, n)
+	return !spec.NoWait, c.restartSharers(ctx, svc, n)
 }
 
 // restartSharers makes again the containers on n that share svc's
