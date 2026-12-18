@@ -64,8 +64,11 @@ build-linux: ## the same for Linux servers (arm64 and amd64), static
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build $(LDFLAGS) -o bin/displacer-linux-arm64 ./cmd/displacer
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build $(LDFLAGS) -o bin/displacer-linux-amd64 ./cmd/displacer
 
-# The release key stays offline: this target only reads it, and minisign
-# asks for its password. It never makes a key.
+# This target only reads the release key, and never makes one. minisign asks
+# for its password, or reads it from RELEASE_KEY_PASSWORD when that's set, as
+# a release built in CI does. SPARKLE_KEY_FILE is Sparkle's private
+# key (generate_keys -x); without it generate_appcast takes it from the
+# keychain.
 release: ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published (default: its GitHub release), SIGN_IDENTITY and NOTARY_PROFILE for the Mac, MAC=0 for Linux alone)
 	@test -n "$(RELEASE_KEY)" || { echo "set RELEASE_KEY to the minisign secret key's path"; exit 1; }
 ifneq ($(MAC),0)
@@ -90,11 +93,15 @@ ifneq ($(MAC),0)
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" NOTARY_LOG=$(NOTARY_LOG) macos/notarize.sh $(DIST)/displacer-$(VERSION)-darwin-*
 	$(MAKE) app-dist
 	cp bin/Displacer.zip $(DIST)/Displacer-$(VERSION).zip
-	$(SPARKLE_BIN)/generate_appcast --download-url-prefix "$(RELEASE_URL)/" $(DIST)
+	$(SPARKLE_BIN)/generate_appcast $(if $(SPARKLE_KEY_FILE),--ed-key-file "$(SPARKLE_KEY_FILE)") --download-url-prefix "$(RELEASE_URL)/" $(DIST)
 endif
 	go run ./cmd/release manifest -version $(VERSION) -out $(DIST)/manifest.json -notes releases $(if $(filter 0,$(MAC)),,-appcast appcast.xml) \
 		$(foreach p,$(RELEASE_PLATFORMS),$(p)=$(DIST)/displacer-$(VERSION)-$(p))
-	$(MINISIGN) -S -s "$(RELEASE_KEY)" -t "displacer $(VERSION)" -x $(DIST)/manifest.json.minisig -m $(DIST)/manifest.json
+	@if [ -n "$${RELEASE_KEY_PASSWORD:-}" ]; then \
+		printf '%s\n' "$$RELEASE_KEY_PASSWORD" | $(MINISIGN) -S -s "$(RELEASE_KEY)" -t "displacer $(VERSION)" -x $(DIST)/manifest.json.minisig -m $(DIST)/manifest.json; \
+	else \
+		$(MINISIGN) -S -s "$(RELEASE_KEY)" -t "displacer $(VERSION)" -x $(DIST)/manifest.json.minisig -m $(DIST)/manifest.json; \
+	fi
 	go run ./cmd/release verify -keys "$(RELEASE_KEYS)" $(DIST)/manifest.json
 	$(MAKE) packages
 ifneq ($(MAC),0)

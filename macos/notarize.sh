@@ -4,7 +4,8 @@
 #   NOTARY_PROFILE=displacer-notary macos/notarize.sh PATH...
 #
 # NOTARY_PROFILE names credentials saved in the keychain once with
-# `xcrun notarytool store-credentials`. Each PATH must
+# `xcrun notarytool store-credentials`, looked up in NOTARY_KEYCHAIN when
+# that's set (CI's own keychain) and the default keychain otherwise. Each PATH must
 # be signed with a Developer ID (macos/sign.sh with SIGN_IDENTITY).
 # NOTARY_TIMEOUT is how long to wait for each answer (default 30m): a new
 # team's first submissions can take hours.
@@ -37,7 +38,7 @@ for p in "$@"; do
 	*)
 		if [ "${NOTARY_WAIT:-0}" != 1 ]; then
 			echo "submitting $name"
-			xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" >"$work/out" 2>&1 || {
+			xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} >"$work/out" 2>&1 || {
 				cat "$work/out" >&2
 				exit 1
 			}
@@ -50,14 +51,14 @@ for p in "$@"; do
 		;;
 	esac
 	echo "notarizing $name"
-	xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait --timeout "${NOTARY_TIMEOUT:-30m}" >"$work/out" 2>&1 || {
+	xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait --timeout "${NOTARY_TIMEOUT:-30m}" >"$work/out" 2>&1 || {
 		cat "$work/out" >&2
 		exit 1
 	}
 	cat "$work/out"
 	grep -q 'status: Accepted' "$work/out" || {
 		id=$(sed -n 's/^ *id: //p' "$work/out" | head -1)
-		[ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" >&2
+		[ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} >&2
 		exit 1
 	}
 	case "$p" in

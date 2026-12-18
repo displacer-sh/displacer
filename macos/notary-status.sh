@@ -15,7 +15,7 @@ set -eu
 rc=0
 while read -r name id; do
 	[ -n "$id" ] || continue
-	out=$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" 2>&1) || {
+	out=$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} 2>&1) || {
 		printf '%s: notarytool failed:\n%s\n' "$name" "$out" >&2
 		exit 2
 	}
@@ -25,7 +25,7 @@ while read -r name id; do
 	Accepted) ;;
 	"In Progress") [ "$rc" -eq 1 ] || rc=2 ;;
 	*)
-		xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" >&2 || true
+		xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} >&2 || true
 		rc=1
 		;;
 	esac
