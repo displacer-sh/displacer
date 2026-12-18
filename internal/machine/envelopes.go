@@ -82,6 +82,9 @@ func (m *Machine) Secrets(ctx context.Context, owner, env string) (map[string]st
 	if owner == "" {
 		return nil, errors.New("a team base can't use an environment yet")
 	}
+	if trust.AgentOnlyEnv(env) {
+		return nil, fmt.Errorf("environment %s is for displacer itself and never goes into a container", env)
+	}
 	return m.open(ctx, env)
 }
 

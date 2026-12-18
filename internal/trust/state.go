@@ -85,6 +85,7 @@ type State struct {
 	envs       map[string]Env
 	envMax     map[string]uint64 // highest version each env name has had, kept after env.remove
 	minBuild   string            // the team's minimum build, "" for none
+	repos      map[string]Repo   // by lowercased full name
 }
 
 // NewState returns an empty state, ready for a team record.
@@ -99,6 +100,7 @@ func NewState() *State {
 		retiredTLS: map[string]bool{},
 		envs:       map[string]Env{},
 		envMax:     map[string]uint64{},
+		repos:      map[string]Repo{},
 	}
 }
 

@@ -69,9 +69,8 @@ type Options struct {
 // runs them: two at once on the same repo would run git in the same
 // directory together.
 type Manager struct {
-	o     Options
-	git   git
-	moved chan wire.RepoHead
+	o   Options
+	git git
 
 	mu     sync.Mutex
 	states map[string]State // lowercased repo -> checkout
@@ -83,18 +82,7 @@ func New(o Options) *Manager {
 		o.Log = slog.Default()
 	}
 	return &Manager{o: o, git: git{bin: cmpStr(o.Git, "git"), protocols: cmpStr(o.Protocols, "https")},
-		moved: make(chan wire.RepoHead, 64), states: map[string]State{}}
-}
-
-// Moved is told a repo's default branch moved, as the hub's MRepoMoved
-// says. It queues an update for Run and never blocks. When 64 updates are
-// already queued it drops this one, and the next poll catches up.
-func (m *Manager) Moved(head wire.RepoHead) {
-	select {
-	case m.moved <- head:
-	default:
-		m.o.Log.Warn("checkout updates queued up; leaving this one to the poll", "repo", head.Repo)
-	}
+		states: map[string]State{}}
 }
 
 // Checkout returns a repo's checkout, if there is one. repo is matched
@@ -118,9 +106,8 @@ func (m *Manager) Checkouts() []State {
 	return out
 }
 
-// Run updates checkouts until ctx ends: every repo now and on each poll,
-// and one repo when [Manager.Moved] says it moved. Updates run one at a
-// time. Its caller owns the goroutine and should wait for Run to return.
+// Run updates checkouts until ctx ends: every repo now and on each poll.
+// Updates run one at a time. Its caller owns the goroutine and should wait for Run to return.
 func (m *Manager) Run(ctx context.Context) {
 	next := time.NewTimer(0)
 	defer next.Stop()
@@ -131,14 +118,10 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-next.C:
 			wait := m.o.Poll
 			if err := m.SyncAll(ctx); err != nil {
-				m.o.Log.Warn("checkouts: couldn't ask the hub", "err", err)
+				m.o.Log.Warn("checkouts: couldn't list repos", "err", err)
 				wait = m.o.Retry
 			}
 			next.Reset(wait)
-		case head := <-m.moved:
-			if err := m.Update(ctx, head.Repo, head.SHA); err != nil {
-				m.o.Log.Warn("checkout update", "repo", head.Repo, "err", err)
-			}
 		}
 	}
 }
@@ -159,8 +142,8 @@ func (m *Manager) SyncAll(ctx context.Context) error {
 	return nil
 }
 
-// Update brings a repo's checkout to its default branch's tip. hint is the
-// SHA the Source announced, if any. The tip the remote reports wins, so a
+// Update brings a repo's checkout to its branch's tip. hint is a SHA
+// someone announced, if any. The tip the remote reports wins, so a
 // stale or replayed announcement can't move a checkout back.
 //
 // Update asks the Source for a fresh token and checks its answer, then
@@ -177,7 +160,7 @@ func (m *Manager) Update(ctx context.Context, repo, hint string) error {
 		return err
 	}
 	if !ValidRepo(tok.Repo) || !strings.EqualFold(tok.Repo, repo) || !validBranch(tok.Branch) {
-		return fmt.Errorf("the hub's answer for %s doesn't name it or a branch", repo)
+		return fmt.Errorf("the token's answer for %s doesn't name it or a branch", repo)
 	}
 	dir := m.dirFor(repo)
 	if err := os.MkdirAll(m.o.Dir, 0o755); err != nil {

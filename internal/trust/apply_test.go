@@ -193,6 +193,8 @@ func TestApply_MemberSigningAdminKinds_Refused(t *testing.T) {
 		KindEnvRemove:     EnvRemoveBody{Name: "dev"},
 		KindAdminAdd:      AdminBody{Person: f.member, Key: f.memDev.Public()},
 		KindAdminRemove:   AdminBody{Person: f.owner, Key: f.admin.Public()},
+		KindRepoSet:       RepoSetBody{Repo: "acme/api", Branch: "main"},
+		KindRepoRemove:    RepoRemoveBody{Repo: "acme/api"},
 	}
 	for kind, body := range bodies {
 		t.Run(kind, func(t *testing.T) {

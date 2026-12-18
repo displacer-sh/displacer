@@ -2,68 +2,39 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"path/filepath"
 	"time"
 
 	"displacer.sh/displacer/internal/gitcheckout"
-	"displacer.sh/displacer/internal/mesh"
-	"displacer.sh/displacer/internal/tunnel"
-	"displacer.sh/displacer/internal/wire"
+	"displacer.sh/displacer/internal/machine"
 )
 
-// agentCheckouts makes an agent's checkout manager, which asks the hub
-// it joined for repos and tokens, and the RPC the hub calls when a branch
-// moves.
-func agentCheckouts(e *env, o agentOpts, m **mesh.Mesh) (*gitcheckout.Manager, map[string]mesh.RPC) {
-	repos := gitcheckout.New(gitcheckout.Options{Dir: filepath.Join(o.stateDir, "repos"), Source: hubSource{m},
+// agentCheckouts makes an agent's checkout manager, or nil when this build
+// can't mint tokens ([Extension.RepoTokens]). What it fetches comes from the
+// team's signed repo records, and its tokens from the team's own GitHub
+// App, sealed to this machine and opened here. The hub plays no part.
+func agentCheckouts(e *env, o agentOpts, mach *machine.Machine) *gitcheckout.Manager {
+	if e.ext.RepoTokens == nil {
+		return nil
+	}
+	tokens := e.ext.RepoTokens(&Host{e: e}, mach.GitHubApp)
+	src := gitcheckout.Pinned{Tokens: tokens, Pins: machinePins(mach)}
+	return gitcheckout.New(gitcheckout.Options{Dir: filepath.Join(o.stateDir, "repos"), Source: src,
 		Poll: e.cfg.Agent.RepoPoll, Retry: time.Minute, Protocols: e.cfg.Agent.GitProtocols, Log: e.log})
-	moved := func(_ context.Context, _ *tunnel.Peer, params json.RawMessage) (any, error) {
-		var h wire.RepoHead
-		if err := json.Unmarshal(params, &h); err != nil {
-			return nil, err
+}
+
+// machinePins lists the repos the team's log gives this machine.
+func machinePins(mach *machine.Machine) func() ([]gitcheckout.Pin, error) {
+	return func() ([]gitcheckout.Pin, error) {
+		var out []gitcheckout.Pin
+		for _, r := range mach.Repos() {
+			out = append(out, gitcheckout.Pin{Repo: r.Repo, Branch: r.Branch})
 		}
-		repos.Moved(h)
-		return nil, nil
+		return out, nil
 	}
-	return repos, map[string]mesh.RPC{wire.MRepoMoved: {From: []string{mesh.KindHub}, Serve: moved}}
 }
 
-// hubSource is gitcheckout.Source over the agent's link to its hub.
-type hubSource struct{ m **mesh.Mesh }
-
-// hub is a session with the hub the agent joined.
-func (s hubSource) hub(ctx context.Context) (*tunnel.Peer, error) {
-	name := (*s.m).Hub()
-	if name == "" {
-		return nil, errors.New("not joined to the hub yet")
-	}
-	return (*s.m).Session(ctx, name)
-}
-
-// Repos asks the hub for the repos this agent may fetch.
-func (s hubSource) Repos(ctx context.Context) ([]wire.RepoHead, error) {
-	p, err := s.hub(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := wire.Need(p.Name, p.Version, wire.FeatRepos); err != nil {
-		return nil, err
-	}
-	var out []wire.RepoHead
-	return out, p.Call(ctx, wire.MRepos, struct{}{}, &out)
-}
-
-// Token asks the hub for a token that may read repo.
-func (s hubSource) Token(ctx context.Context, repo string) (wire.RepoToken, error) {
-	p, err := s.hub(ctx)
-	if err != nil {
-		return wire.RepoToken{}, err
-	}
-	if err := wire.Need(p.Name, p.Version, wire.FeatRepos); err != nil {
-		return wire.RepoToken{}, err
-	}
-	var t wire.RepoToken
-	return t, p.Call(ctx, wire.MRepoToken, wire.RepoTokenParams{Repo: repo}, &t)
-}
+// AppValues opens the team's GitHub App on this machine, as
+// [Extension.RepoTokens] is given it. It fails while the App isn't sealed
+// to this machine, so a build mints nothing until an admin has made one.
+type AppValues func(ctx context.Context) (map[string]string, error)

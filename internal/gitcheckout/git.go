@@ -109,17 +109,5 @@ func (g git) head(ctx context.Context, dir string) (string, error) {
 	return g.run(ctx, dir, wire.RepoToken{}, "rev-parse", "--verify", "--quiet", "HEAD")
 }
 
-// shaRE matches a full SHA-1 or SHA-256 object name. branchRE is the
-// first check on a branch name: no leading dash or slash, nothing a shell
-// or refspec would read specially.
-var (
-	shaRE    = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
-	branchRE = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]{0,199}$`)
-)
-
-// validBranch keeps a branch name the hub sent from being read as an
-// option or escaping refs/heads.
-func validBranch(b string) bool {
-	return branchRE.MatchString(b) && !strings.Contains(b, "..") && !strings.HasSuffix(b, ".lock") &&
-		!strings.HasSuffix(b, "/") && !strings.Contains(b, "//")
-}
+// shaRE matches a full SHA-1 or SHA-256 object name.
+var shaRE = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)

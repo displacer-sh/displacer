@@ -112,8 +112,9 @@ type Agent struct {
 	// database server on this agent (their role's CONNECTION LIMIT).
 	SharedConnLimit int `env:"DISPLACER_SHARED_CONN_LIMIT" envDefault:"20"`
 	// RepoPoll is how often the agent asks GitHub where each repo's
-	// default branch is, besides when the hub says it moved.
-	RepoPoll time.Duration `env:"DISPLACER_REPO_POLL" envDefault:"15m"`
+	// branch is. Nothing announces pushes, so this is how soon a push
+	// reaches a checkout.
+	RepoPoll time.Duration `env:"DISPLACER_REPO_POLL" envDefault:"1m"`
 	// GitProtocols are the git transports a checkout may use, colon
 	// separated: https, or https:file for a local test repo.
 	GitProtocols string `env:"DISPLACER_GIT_PROTOCOLS" envDefault:"https"`
@@ -187,16 +188,10 @@ type Hub struct {
 	STUN     string `env:"DISPLACER_HUB_STUN" envDefault:":3478"`   // UDP, for hole punching
 	Name     string `env:"DISPLACER_HUB_NAME" envDefault:"hub"`
 	StateDir string `env:"DISPLACER_HUB_STATE"` // its key, token and name pins; default Dir/hub
-	// WebhookListen is where the hub takes the GitHub App's webhooks;
-	// empty takes none (agents then only poll).
-	WebhookListen string `env:"DISPLACER_HUB_WEBHOOK_LISTEN"`
-	// WebhookDomain makes the hub terminate TLS itself with a Let's
-	// Encrypt certificate for this name (WebhookListen must be its :443).
-	// Empty serves plain HTTP, for a TLS-terminating proxy in front.
-	WebhookDomain string `env:"DISPLACER_HUB_WEBHOOK_DOMAIN"`
-	// GitHubAPI is GitHub's REST API, for GitHub Enterprise Server.
+	// GitHubAPI is GitHub's REST API, for GitHub Enterprise Server: where
+	// a team's servers mint tokens with the team's own GitHub App.
 	GitHubAPI string `env:"DISPLACER_GITHUB_API_URL" envDefault:"https://api.github.com/"`
-	// GitHubWeb is GitHub's site, where the GitHub App is created.
+	// GitHubWeb is GitHub's site, where a team's GitHub App is created.
 	GitHubWeb string `env:"DISPLACER_GITHUB_URL" envDefault:"https://github.com"`
 }
 

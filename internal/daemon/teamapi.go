@@ -148,6 +148,7 @@ func (d *Daemon) teamRoutes(mux *http.ServeMux) {
 		}
 		return d.dev.Summary()
 	})
+	d.repoRoutes(mux)
 	post(mux, "/v1/machines/tag", func(ctx context.Context, in MachineTagRequest) (any, error) {
 		return nil, d.dev.TagMachine(ctx, in.Name, in.Tags)
 	})

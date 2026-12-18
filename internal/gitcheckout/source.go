@@ -7,11 +7,8 @@ import (
 )
 
 // Source is where a [Manager] learns which repos it may fetch and gets a
-// token to fetch each one. It's the package's extension point: an agent
-// that joined a hub uses one that asks the hub over the tunnel, and a hub
-// with no way to mint tokens lists no repos, so the agent keeps no
-// checkouts. Another source, such as a fixed list with a personal token,
-// only has to meet the contract below.
+// token to fetch each one. An agent uses [Pinned]. Another source, such as
+// a fixed list with a personal token, only has to meet the contract below.
 //
 // The Manager calls a Source from the goroutine running [Manager.Run],
 // one call at a time, or from whatever goroutine calls [Manager.SyncAll]

@@ -32,5 +32,8 @@ func (s *State) Clone() *State {
 	for k, v := range s.envs {
 		c.envs[k] = v.clone()
 	}
+	for k, v := range s.repos {
+		c.repos[k] = v.clone()
+	}
 	return c
 }

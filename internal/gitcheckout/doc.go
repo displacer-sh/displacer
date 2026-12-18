@@ -1,15 +1,15 @@
-// Package gitcheckout keeps, on an agent, a checkout of the default branch
-// of each repo the agent may fetch.
+// Package gitcheckout keeps, on an agent, a checkout of a branch of each
+// repo the team's signed records give the agent's machine.
 //
 // A [Source] says which repos those are and hands out a short-lived token
-// for each. An agent's source is usually the hub it joined, asked over the
-// tunnel. A [Manager] asks the source for its repos, then
-// for each one asks git where the branch's tip is and, if the checkout
-// isn't there yet, makes a shallow fetch over HTTPS with the token and
-// checks the tip out. [Manager.Run] does that for every repo at start and
-// on a slow poll, and for one repo whenever [Manager.Moved] says its
-// branch moved. That signal is only a hint: the tip git reports always
-// wins, so a stale or replayed announcement can't move a checkout back.
+// for each. An agent's source is [Pinned]: the repos and branches come from
+// the team's log, and the tokens from the team's own GitHub App, minted on
+// the machine itself. A [Manager] asks the source for its repos, then for
+// each one asks git where the branch's tip is and, if the checkout isn't
+// there yet, makes a shallow fetch over HTTPS with the token and checks the
+// tip out. [Manager.Run] does that for every repo at start and on each
+// poll. The tip git reports always wins, so nothing can move a checkout
+// back.
 //
 // The package runs nothing from a checkout. It records where each one is
 // as a [State], in memory and in Dir/checkouts.json, and tells

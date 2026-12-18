@@ -1,10 +1,7 @@
 package gitcheckout
 
 import (
-	"log/slog"
 	"testing"
-
-	"displacer.sh/displacer/internal/wire"
 )
 
 func TestValidRepo_Names_AcceptedOrRefused(t *testing.T) {
@@ -61,16 +58,5 @@ func TestValidBranch_Names_AcceptedOrRefused(t *testing.T) {
 				t.Errorf("validBranch(%q) = %v, want %v", tt.in, got, tt.want)
 			}
 		})
-	}
-}
-
-func TestManagerMoved_QueueFull_NeverBlocks(t *testing.T) {
-	t.Parallel()
-	m := New(Options{Dir: t.TempDir(), Log: slog.New(slog.DiscardHandler)})
-	for range cap(m.moved) + 10 {
-		m.Moved(wire.RepoHead{Repo: "acme/api"})
-	}
-	if len(m.moved) != cap(m.moved) {
-		t.Fatalf("queued %d, want %d", len(m.moved), cap(m.moved))
 	}
 }

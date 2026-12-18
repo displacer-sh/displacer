@@ -223,14 +223,6 @@ func (c Config) validateUpdateAndHub(p *problems) {
 	if c.Update.Every < time.Minute {
 		p.bad("DISPLACER_UPDATE_EVERY", "must be at least 1m")
 	}
-	if c.Hub.WebhookDomain != "" && c.Hub.WebhookListen == "" {
-		p.bad("DISPLACER_HUB_WEBHOOK_DOMAIN", "needs DISPLACER_HUB_WEBHOOK_LISTEN (the domain's :443)")
-	}
-	if a := c.Hub.WebhookListen; a != "" {
-		if _, _, err := net.SplitHostPort(a); err != nil {
-			p.bad("DISPLACER_HUB_WEBHOOK_LISTEN", fmt.Sprintf("%q: want host:port, like :443", a))
-		}
-	}
 	if c.Agent.Hub != "" && c.Agent.HubToken == "" {
 		p.bad("DISPLACER_HUB_TOKEN", "is required with DISPLACER_HUB")
 	}

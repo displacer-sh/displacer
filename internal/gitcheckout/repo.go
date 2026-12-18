@@ -1,13 +1,14 @@
 package gitcheckout
 
-import "regexp"
-
-// repoRE matches GitHub's owner and repo name characters and lengths.
-var repoRE = regexp.MustCompile(`^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$`)
+import "displacer.sh/displacer/internal/trust"
 
 // ValidRepo reports whether s is a GitHub repo's full name, "owner/name".
-// Every side of a checkout uses this one check, so the agent and whatever
-// hands out its tokens agree on what a repo is. A name ending in "." is
-// refused, which also rules out "." and "..", so a repo's name is always
-// safe as a directory under the checkouts' Dir.
-func ValidRepo(s string) bool { return repoRE.MatchString(s) && s[len(s)-1] != '.' }
+// Every side of a checkout uses this one check, [trust.ValidRepo], so the
+// agent, the team's signed records and whatever hands out tokens agree on
+// what a repo is. A repo's name is always safe as a directory under the
+// checkouts' Dir.
+func ValidRepo(s string) bool { return trust.ValidRepo(s) }
+
+// validBranch keeps a branch name from being read as an option or
+// escaping refs/heads, as [trust.ValidBranch] says.
+func validBranch(b string) bool { return trust.ValidBranch(b) }

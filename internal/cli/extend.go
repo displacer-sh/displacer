@@ -8,6 +8,7 @@ import (
 
 	"displacer.sh/displacer/internal/config"
 	"displacer.sh/displacer/internal/daemon"
+	"displacer.sh/displacer/internal/gitcheckout"
 	"displacer.sh/displacer/internal/mesh"
 	"displacer.sh/displacer/internal/tunnel"
 )
@@ -35,10 +36,18 @@ type Extension struct {
 	// hub is serving. Hub returns the RPCs to serve, and stop, which ends
 	// whatever Hub started and waits for it. The hub adds its own
 	// one-time token RPC (wire.MHubNodeToken) over the map. Without Hub,
-	// the hub answers wire.MRepos with [NoRepos]; a build that sets Hub
-	// and wants agents' checkouts to work answers it itself.
+	// the hub answers wire.MRepos with [NoRepos], which older agents still
+	// ask.
 	Hub func(ctx context.Context, h *Host, stateDir string, peer func(name string) (*tunnel.Peer, error)) (
 		rpcs map[string]mesh.RPC, stop func(), err error)
+
+	// RepoTokens lets `displacer agent` keep checkouts of the team's repos:
+	// it returns what mints the agent's tokens, given app, which opens the
+	// team's own GitHub App sealed to this machine. It's called once as the
+	// agent starts, and app should be called when a token is needed, since
+	// an admin may seal the App later. Without RepoTokens an agent keeps no
+	// checkouts.
+	RepoTokens func(h *Host, app AppValues) gitcheckout.TokenSource
 }
 
 // Help groups an [Extension]'s commands can join, as headings in

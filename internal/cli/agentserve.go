@@ -50,11 +50,8 @@ func serveAgent(ctx context.Context, e *env, o agentOpts, up *selfUpdates, ready
 		return err
 	}
 	var m *mesh.Mesh
-	var repos *gitcheckout.Manager
+	repos := agentCheckouts(e, o, mach)
 	rpcs := map[string]mesh.RPC{}
-	if o.hub != "" {
-		repos, rpcs = agentCheckouts(e, o, &m)
-	}
 	for name, r := range mach.RPCs() {
 		rpcs[name] = r
 	}

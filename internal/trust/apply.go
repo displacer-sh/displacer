@@ -48,6 +48,8 @@ var handlers = map[string]handler{
 	KindEnvSet:        applyEnvSet,
 	KindEnvRemove:     applyEnvRemove,
 	KindMinBuild:      applyMinBuild,
+	KindRepoSet:       applyRepoSet,
+	KindRepoRemove:    applyRepoRemove,
 }
 
 // signer is who signed a record, as the state knows them. One key may be

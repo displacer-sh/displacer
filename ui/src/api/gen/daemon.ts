@@ -1329,6 +1329,20 @@ export interface EnvView {
 }
 
 //////////
+// source: teamrepos.go
+
+/**
+ * RepoRequest signs which Branch of the GitHub repo Repo ("owner/name")
+ * the machines with any of Tags keep checked out, or every machine when
+ * Tags is empty. Removing a repo needs only Repo.
+ */
+export interface RepoRequest {
+  Repo: string;
+  Branch: string;
+  Tags: string[];
+}
+
+//////////
 // source: teamview.go
 
 /**

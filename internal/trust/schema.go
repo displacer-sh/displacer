@@ -59,6 +59,8 @@ var schemas = map[string]int{
 	KindEnvSet:        1,
 	KindEnvRemove:     1,
 	KindMinBuild:      1,
+	KindRepoSet:       1,
+	KindRepoRemove:    1,
 }
 
 // ErrUpdate means a signed record or certificate holds something this
