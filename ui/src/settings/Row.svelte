@@ -38,7 +38,7 @@
     </span>
     {#if v.desc}<span class="s">{v.desc}</span>{/if}
   </span>
-  <span class="v">
+  <span class="v setv">
     {#if v.pending}<span class="mono s was">was {v.value || "not set"}</span>{/if}
     <span class="src" data-source={v.source} title={v.env}>{sourceText}</span>
     {#if v.readOnly}

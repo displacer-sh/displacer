@@ -191,6 +191,11 @@ body:is([data-view="settings"], [data-view="team"], [data-view="account"]) .cont
 .r .v > .ellip {
   flex: 0 1 auto;
 }
+/* a setting's control keeps its width: the label and its description wrap
+   beside it, rather than the control sliding back over them */
+.r .v.setv {
+  flex-shrink: 0;
+}
 .st .s {
   color: var(--text-secondary);
 }
