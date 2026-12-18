@@ -21,6 +21,7 @@ import (
 	"displacer.sh/displacer/internal/pairing"
 	"displacer.sh/displacer/internal/registry"
 	"displacer.sh/displacer/internal/tunnel"
+	"displacer.sh/displacer/internal/version"
 )
 
 // Daemon is the per-user process on the developer's machine. Make one with
@@ -84,7 +85,7 @@ func New(cfg config.Config, pairs pairing.Store, nodeName string, log *slog.Logg
 	dm := &Daemon{started: time.Now(), cfg: cfg, pairs: pairs, log: log, nodeName: nodeName, identity: id,
 		projects: map[string]*project{}, subs: map[chan controller.Event]string{},
 		suppressed: map[string]bool{}, unloadable: map[string]registration{}, pending: map[string]bool{}, links: linkWatch{up: map[string]bool{}},
-		stats: newStatsBook(cfg.Daemon.StatsEvery), warm: newWarmer(), updates: newAppUpdates(cfg.Update)}
+		stats: newStatsBook(cfg.Daemon.StatsEvery), warm: newWarmer(), updates: newAppUpdates(cfg.Update, version.Version)}
 	dm.snap = NewSnapshot(dm, 0)
 	dm.rt = node.New(dockerengine.New(d, cfg.Runtime.ProxyImage), nodeName, dm.dialPeer, node.Options{
 		ReadyTimeout: cfg.Runtime.ReadyTimeout, ProxyImage: cfg.Runtime.ProxyImage, Log: log,

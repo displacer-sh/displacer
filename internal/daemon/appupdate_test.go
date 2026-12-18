@@ -9,6 +9,7 @@ import (
 
 	"aead.dev/minisign"
 
+	"displacer.sh/displacer/internal/config"
 	"displacer.sh/displacer/internal/release"
 )
 
@@ -80,5 +81,25 @@ func TestAppUpdates_NoChannel_NothingChecked(t *testing.T) {
 	var u *appUpdates
 	if got := u.offer(t.Context(), "0.3.2", true); got.Channel || got.Kind != release.OfferNone {
 		t.Errorf("offer = %+v", got)
+	}
+}
+
+func TestAppChannel_Builds_ReleaseDefaultsToPublic(t *testing.T) {
+	const set = "https://get.example.com/manifest.json"
+	tests := []struct {
+		name, url, build, want string
+	}{
+		{"release build, none set", "", "0.3.3", release.PublicChannel},
+		{"dev build, none set", "", "0.3.3-dev.2+gabc1234", ""},
+		{"untagged build, none set", "", "0.0.0-dev", ""},
+		{"release build, one set", set, "0.3.3", set},
+		{"dev build, one set", set, "0.3.3-dev.2+gabc1234", set},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := appChannel(config.Update{URL: tt.url}, tt.build); got != tt.want {
+				t.Errorf("appChannel = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

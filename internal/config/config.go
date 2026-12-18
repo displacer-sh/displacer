@@ -170,7 +170,9 @@ type Agent struct {
 type Update struct {
 	// URL is the release channel's manifest (https, or http to a loopback
 	// address for a test channel); its signature is URL + ".minisig".
-	// Empty, the default, never updates.
+	// Empty, the default, never updates. The laptop daemon reads it for the
+	// Mac app's updates too, and a release build reads the public releases
+	// when it's empty (daemon.appChannel).
 	URL string `env:"DISPLACER_UPDATE_URL"`
 	// Keys are minisign public keys the agent trusts besides the ones
 	// built in, comma separated: for a key rotation, or a build with none.

@@ -11,11 +11,12 @@ import (
 	"displacer.sh/displacer/internal/config"
 	"displacer.sh/displacer/internal/release"
 	"displacer.sh/displacer/internal/selfupdate"
+	"displacer.sh/displacer/internal/version"
 )
 
 // The app asks the daemon whether there's a newer release for it. The
 // daemon reads the release channel (DISPLACER_UPDATE_URL, the one agents
-// update from), checks its signature, and judges what the app's version
+// update from, or the public releases for a release build: appChannel), checks its signature, and judges what the app's version
 // should be told (release.Suggest): a new minor or major is suggested with
 // its notes, a patch is only marked. The app installs with Sparkle from the
 // manifest's appcast when a person asks.
@@ -46,13 +47,26 @@ type appUpdates struct {
 	err     error
 }
 
+// appChannel is the channel the app's updates come from: DISPLACER_UPDATE_URL
+// when it's set, else the public releases for a release build. A dev build
+// with none set checks nothing, so a build made by hand is never replaced by
+// a release.
+func appChannel(c config.Update, build string) string {
+	if c.URL != "" || !version.IsRelease(build) {
+		return c.URL
+	}
+	return release.PublicChannel
+}
+
 // retryAfterFailure is how soon a failed read of the channel is tried
 // again, so a laptop that was offline hears of a release once it's back.
 const retryAfterFailure = 10 * time.Minute
 
-// newAppUpdates returns nil when no channel is set or this build trusts no
-// release key, so the app is never offered anything it couldn't verify.
-func newAppUpdates(c config.Update) *appUpdates {
+// newAppUpdates returns nil when there's no channel (appChannel) or this
+// build trusts no release key, so the app is never offered anything it
+// couldn't verify.
+func newAppUpdates(c config.Update, build string) *appUpdates {
+	c.URL = appChannel(c, build)
 	if c.URL == "" {
 		return nil
 	}

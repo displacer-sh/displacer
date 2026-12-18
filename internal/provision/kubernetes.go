@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"displacer.sh/displacer/internal/release"
+
 	"displacer.sh/displacer/internal/selfupdate"
 	"displacer.sh/displacer/internal/trust"
 )
@@ -15,10 +17,9 @@ import (
 // services in the cluster it's applied to.
 const FormatKubernetes = "kubernetes"
 
-// ReleaseChannel is the public releases' manifest. A cluster's agent
-// checks it so `displacer ps --all` and the app can say when a newer
-// release is out. It never installs one: its image is what you deploy.
-const ReleaseChannel = "https://github.com/displacer-sh/displacer/releases/latest/download/manifest.json"
+// ReleaseChannel is the public releases' manifest, which a cluster's agent
+// follows unless told otherwise.
+const ReleaseChannel = release.PublicChannel
 
 // AgentImage is where releases publish the agent's container image, one
 // tag per version.

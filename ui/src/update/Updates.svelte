@@ -44,7 +44,10 @@
         {:else if o?.channel}
           Up to date{#if checked}<span class="s">, checked {since(Date.now() - checked)}</span>{/if}
         {:else}
-          <span class="s">This build doesn't check for updates.</span>
+          <span class="s">
+            The daemon isn't checking for updates. A development build checks only when DISPLACER_UPDATE_URL names a
+            channel.
+          </span>
         {/if}
       </span>
       <span class="v">
