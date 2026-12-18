@@ -187,6 +187,9 @@ func (r *Runtime) Status(ctx context.Context, project string) ([]wire.ContainerS
 			State: string(c.State), Status: c.Status, Image: c.Image,
 			Fingerprint: c.Labels[LabelFingerprint], LabelSchema: engine.SchemaOf(c.Labels),
 		}
+		if st.Role == "service" {
+			st.Ports = labelPorts(c.Labels)
+		}
 		switch {
 		case jobDone(c):
 			st.State, st.Status = StateDone, "done "+strings.TrimPrefix(c.Status, "Exited (0) ")

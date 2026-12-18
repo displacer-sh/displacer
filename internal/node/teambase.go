@@ -134,6 +134,7 @@ func (r *Runtime) teamBaseStatus(ctx context.Context, project string) []wire.Con
 		ci, err := r.Engine.Inspect(ctx, r.containerName(b.ID, svc, "service"))
 		if err == nil {
 			cs.State, cs.Image = string(ci.State), ci.Image
+			cs.Ports = labelPorts(ci.Labels)
 			cs.Status = fmt.Sprintf("team %s's base (main @ %.7s)", b.Team, b.SHA)
 		}
 		out = append(out, cs)

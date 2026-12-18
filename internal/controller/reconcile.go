@@ -45,6 +45,7 @@ func (c *Controller) reconcile(ctx context.Context) error {
 	}
 	p := c.plan()
 	steps := []func(context.Context, plan) error{
+		c.surveyAtUp, // what already runs, and on which ports, before any proxy
 		func(ctx context.Context, p plan) error { return c.ensureProxies(ctx, p, true) }, // names resolve first
 		c.ensureShared,          // a team's server is in use before what uses it starts
 		c.ensureNeededDatabases, // an overlay's databases exist before its services start
@@ -118,33 +119,38 @@ func (c *Controller) plan() plan {
 // either.
 func (c *Controller) ensureProxies(ctx context.Context, p plan, onlyEmpty bool) error {
 	for _, sl := range sortedKeys(p.slots) {
-		w := p.slots[sl]
-		c.mu.RLock()
-		empty := !c.running[sl] && c.applied[sl] == ""
-		stale := c.applied[sl] != w.key()
-		foreign := c.foreign[sl]
-		c.mu.RUnlock()
-		if w.real || !stale || foreign || (onlyEmpty && !empty) {
-			continue
+		if err := c.ensureProxy(ctx, sl, p.slots[sl], onlyEmpty); err != nil {
+			return err
 		}
-		pl, svc := splitSlot(sl)
-		if c.skip(pl, nil) {
-			continue
-		}
-		spec := c.proxySpec(svc, w.target)
-		if w.proj != c.id {
-			spec.TargetProject = w.proj
-		}
-		if err := c.nodeFor(pl).RunProxy(ctx, spec); err != nil {
-			if c.skip(pl, err) {
-				continue
-			}
-			return fmt.Errorf("%s: proxy on %s: %w", svc, pl, err)
-		}
-		c.mu.Lock()
-		c.applied[sl] = w.key()
-		c.mu.Unlock()
 	}
+	return nil
+}
+
+// ensureProxy is ensureProxies for slot sl, which wants w.
+func (c *Controller) ensureProxy(ctx context.Context, sl string, w want, onlyEmpty bool) error {
+	if w.real {
+		return nil
+	}
+	pl, svc := splitSlot(sl)
+	spec := c.proxySpec(svc, w)
+	key := proxyKey(w, spec)
+	c.mu.RLock()
+	empty := !c.running[sl] && c.applied[sl] == ""
+	stale := c.applied[sl] != key
+	foreign := c.foreign[sl]
+	c.mu.RUnlock()
+	if !stale || foreign || (onlyEmpty && !empty) || c.skip(pl, nil) {
+		return nil
+	}
+	if err := c.nodeFor(pl).RunProxy(ctx, spec); err != nil {
+		if c.skip(pl, err) {
+			return nil
+		}
+		return fmt.Errorf("%s: proxy on %s: %w", svc, pl, err)
+	}
+	c.mu.Lock()
+	c.applied[sl] = key
+	c.mu.Unlock()
 	return nil
 }
 
@@ -174,6 +180,9 @@ func (c *Controller) startReals(ctx context.Context, p plan) error {
 		c.running[sl] = true
 		delete(c.applied, sl)
 		c.mu.Unlock()
+		if err := c.refreshProxies(ctx, p, svc); err != nil { // before what uses it starts
+			return err
+		}
 		if c.proj.Services[svc].IsJob() {
 			c.say(Event{Kind: KindRunning, Service: svc, To: pl, Outcome: OutcomeDone}, "%s ran on %s and finished", svc, pl)
 		} else {

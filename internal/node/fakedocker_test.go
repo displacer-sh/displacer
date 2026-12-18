@@ -26,6 +26,7 @@ type fakeDocker struct {
 	networks   map[string]map[string]string       // name -> labels
 	volumes    map[string]bool                    // names
 	images     map[string]bool                    // tags
+	exposed    map[string][]string                // tag -> its config's ExposedPorts ("5432/tcp")
 	execs      map[string]fakeExec                // by exec ID
 	psql       func(container, sql string) string // what a psql -c prints; nil: ""
 	ran        []fakeExec                         // every exec, in order
@@ -65,6 +66,8 @@ type fakeCreate struct {
 	// NetworkingConfig names.
 	NetworkMode string
 	Networks    []string
+	// Exposed is the create's ExposedPorts: the ports it publishes.
+	Exposed []string
 }
 
 // newFakeDocker serves a fakeDocker and returns it with a client for it.
@@ -124,7 +127,11 @@ func (f *fakeDocker) serve(w http.ResponseWriter, req *http.Request) {
 			http.Error(w, `{"message":"No such image"}`, http.StatusNotFound)
 			return
 		}
-		reply(w, map[string]any{"Id": "sha256:1", "Size": 1})
+		ports := map[string]struct{}{}
+		for _, p := range f.exposed[strings.Join(parts[1:len(parts)-1], "/")] {
+			ports[p] = struct{}{}
+		}
+		reply(w, map[string]any{"Id": "sha256:1", "Size": 1, "Config": map[string]any{"ExposedPorts": ports}})
 	case parts[0] == "images" && parts[1] == "json":
 		var tags []string
 		for t := range f.images {
@@ -160,12 +167,13 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 	}
 	if parts[1] == "create" {
 		var body struct {
-			Image      string
-			User       string
-			Env        []string
-			Labels     map[string]string
-			WorkingDir string
-			HostConfig struct {
+			Image        string
+			User         string
+			ExposedPorts map[string]struct{}
+			Env          []string
+			Labels       map[string]string
+			WorkingDir   string
+			HostConfig   struct {
 				RestartPolicy struct{ Name string }
 				CapAdd        []string
 				NetworkMode   string
@@ -178,7 +186,8 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 		f.created = append(f.created, fakeCreate{Name: name, User: body.User, Env: body.Env, Labels: body.Labels,
 			Restart: body.HostConfig.RestartPolicy.Name, WorkingDir: body.WorkingDir, CapAdd: body.HostConfig.CapAdd,
 			Platform: req.URL.Query().Get("platform"), NetworkMode: body.HostConfig.NetworkMode,
-			Networks: slices.Sorted(maps.Keys(body.NetworkingConfig.EndpointsConfig))})
+			Networks: slices.Sorted(maps.Keys(body.NetworkingConfig.EndpointsConfig)),
+			Exposed:  slices.Sorted(maps.Keys(body.ExposedPorts))})
 		reply(w, map[string]string{"Id": "id-" + name})
 		return
 	}

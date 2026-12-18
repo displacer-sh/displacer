@@ -134,6 +134,17 @@ func splitList(s string) []string {
 	return strings.Split(s, ",")
 }
 
+// labelPorts reads a container's ports label (joinInts).
+func labelPorts(labels map[string]string) []int {
+	var out []int
+	for _, p := range splitList(labels[LabelPorts]) {
+		if n, err := strconv.Atoi(p); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // joinInts writes ports as a comma-separated label value.
 func joinInts(ns []int) string {
 	parts := make([]string, len(ns))

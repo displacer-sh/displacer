@@ -326,6 +326,7 @@ func (c *Controller) start(ctx context.Context, svc, n string) error {
 		return err
 	}
 	built()
+	c.learnPorts(ctx, n, svc)
 	if err := tgt.RemoveProxy(ctx, wire.Ref{Project: c.id, Service: svc}); err != nil {
 		return err
 	}

@@ -122,6 +122,9 @@ func (c *Controller) gateSpec(ctx context.Context, n string, spec wire.ServiceSp
 	for _, d := range dropped {
 		c.event("warning: %s", wire.DroppedNote(spec.Service, n, v.Version, d))
 	}
+	if note := c.imagePortsNote(spec.Service, n, v); note != "" {
+		c.event("warning: %s", note)
+	}
 	return out, nil
 }
 
@@ -152,6 +155,9 @@ func (c *Controller) specWarnings(ctx context.Context, svc, n string) []string {
 	out := make([]string, 0, len(dropped))
 	for _, d := range dropped {
 		out = append(out, wire.DroppedNote(svc, n, v.Version, d))
+	}
+	if note := c.imagePortsNote(svc, n, v); note != "" {
+		out = append(out, note)
 	}
 	return out
 }

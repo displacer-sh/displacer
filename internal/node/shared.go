@@ -249,6 +249,7 @@ func (r *Runtime) sharedStatus(ctx context.Context, project string) []wire.Conta
 		ci, err := r.Engine.Inspect(ctx, r.sharedContainer(srv.Key))
 		if err == nil {
 			cs.State, cs.Status, cs.Image = string(ci.State), "shared (team "+srv.Key.Team+")", ci.Image
+			cs.Ports = labelPorts(ci.Labels)
 		} else if !errors.Is(err, engine.ErrNotFound) && err != nil {
 			cs.Status = err.Error()
 		}

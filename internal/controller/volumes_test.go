@@ -198,6 +198,7 @@ func TestPlace_VolumeMove_StopsCopiesStartsThenRemovesSource(t *testing.T) {
 		"box:expect dx_demo_dbdata from laptop", // ticket first
 		"laptop:send dx_demo_dbdata to box",     // then the source sends
 		"box:run db",                            // pause ends when ready
+		"box:status",                            // the ports it's reached on
 		"laptop:proxy db->box hold=false",       // release
 		"laptop:rmvol dx_demo_dbdata",           // the move stands
 	}

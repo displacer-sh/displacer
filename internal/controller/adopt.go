@@ -158,23 +158,17 @@ func (c *Controller) adoptAtUp(ctx context.Context, p plan) error {
 }
 
 // adopt keeps the instance's containers that already run as planned, on
-// every node it may have them on, and removes those the plan has no place
-// for. Nodes that don't answer are left for the reconcile that follows.
+// every node it may have them on (surveyAtUp asked each), and removes
+// those the plan has no place for. Nodes that didn't answer are left for
+// the reconcile that follows.
 // Callers hold placeMu.
 // A node with any of the instance's containers counts as used, so a node
 // the plan no longer uses is torn down.
 func (c *Controller) adopt(ctx context.Context, p plan) {
-	for _, n := range c.knownNodes() {
-		if c.skip(n, nil) {
-			continue
-		}
-		have, err := c.nodeFor(n).Status(ctx, c.id)
-		if err != nil {
-			if !c.skip(n, err) {
-				c.log.Warn("adopt: status", "node", n, "err", err)
-			}
-			continue
-		}
+	survey := c.survey
+	c.survey = nil
+	for _, n := range sortedKeys(survey) {
+		have := survey[n]
 		fps := map[string]string{}
 		want := func(svc string) string {
 			if fp, ok := fps[svc]; ok {

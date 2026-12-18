@@ -140,6 +140,12 @@ type ContainerState struct {
 	// with (engine.LabelSchema). An agent older than it leaves it out, and
 	// 0 reads as 1, as does a container made before the label existed.
 	LabelSchema int `json:"labelSchema,omitempty"`
+	// Ports are a service container's ports: the spec's, and the TCP ports
+	// its image exposes, which a compose network reaches by name too. The
+	// controller stands in for all of them on other nodes. An agent
+	// without FeatImagePorts leaves them out, and its services are reached
+	// on the compose file's ports alone.
+	Ports []int `json:"ports,omitempty"`
 }
 
 // TeamInfo is the owner's team on a machine (its own team); "" for none.

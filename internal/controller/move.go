@@ -167,11 +167,7 @@ func (c *Controller) release(ctx context.Context, svc string) {
 		if s != svc || w.real {
 			continue
 		}
-		spec := c.proxySpec(svc, w.target)
-		if w.proj != c.id {
-			spec.TargetProject = w.proj
-		}
-		if err := c.nodeFor(n).RunProxy(ctx, spec); err != nil {
+		if err := c.nodeFor(n).RunProxy(ctx, c.proxySpec(svc, w)); err != nil {
 			c.event("%s: releasing its proxy on %s: %v", svc, n, err)
 		}
 	}

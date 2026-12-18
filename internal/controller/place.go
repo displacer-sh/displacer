@@ -228,14 +228,6 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 	return spec
 }
 
-func (c *Controller) proxySpec(svc, target string) wire.ProxySpec {
-	c.mu.RLock()
-	hold := c.holding[svc] != nil
-	c.mu.RUnlock()
-	s := c.proj.Services[svc]
-	return wire.ProxySpec{Project: c.id, Service: svc, Ports: s.Ports, Target: target, Hold: hold, Aliases: s.Aliases}
-}
-
 func (c *Controller) build(ctx context.Context, n Node, s *compose.Service, tag string) error {
 	tarCtx, err := TarContext(s.Build.Context, s.Build.Dockerfile)
 	if err != nil {

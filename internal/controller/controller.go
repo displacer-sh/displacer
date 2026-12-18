@@ -104,6 +104,9 @@ type Controller struct {
 	foreign       map[string]bool   // "node/svc" -> a container from a newer displacer holds it: left alone
 	applied       map[string]string // "node/svc" -> proxy target it was created with
 	used          map[string]bool   // nodes the instance has containers on
+	// ports are the ports each service's container reported where it
+	// runs: its compose file's and its image's (ports.go).
+	ports map[string][]int
 
 	// base only
 	overlays map[*Controller]bool
@@ -138,6 +141,9 @@ type Controller struct {
 	// adopting is set by up for the reconcile that follows: it keeps the
 	// containers already running as planned (adopt.go). Callers hold placeMu.
 	adopting bool
+	// survey is what each node answered for the instance in that
+	// reconcile (surveyAtUp), for adopt. Callers hold placeMu.
+	survey map[string][]wire.ContainerState
 
 	// overlay only
 	forks     map[string]bool   // services this overlay runs itself
@@ -202,7 +208,7 @@ func New(d Deps) *Controller {
 		forks: map[string]bool{}, pinned: map[string]bool{}, built: map[string]string{},
 		hostPorts: map[string]int{}, running: map[string]bool{}, foreign: map[string]bool{},
 		down: map[string]bool{}, teamSvcs: map[string]bool{}, owed: map[string]bool{}, away: map[string]Away{},
-		applied: map[string]string{}, used: map[string]bool{}, overlays: map[*Controller]bool{}, shared: map[string]wire.SharedServer{}, own: map[string]bool{},
+		applied: map[string]string{}, used: map[string]bool{}, ports: map[string][]int{}, overlays: map[*Controller]bool{}, shared: map[string]wire.SharedServer{}, own: map[string]bool{},
 		leftoverWait: 30 * time.Second, leftovers: map[string][]string{}, needs: map[string]Need{}, routerPort: d.RouterPort, env: append([]EnvContributor{EnvContributorFunc(databaseEnvVars)}, d.Env...)}
 }
 

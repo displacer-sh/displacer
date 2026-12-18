@@ -226,4 +226,8 @@ type NewVolume struct {
 type ImageInfo struct {
 	ID   string
 	Size int64
+	// Ports are the TCP ports the image exposes (EXPOSE), sorted. On a
+	// compose network they're reachable whether the compose file names
+	// them or not. An engine that can't read them leaves them out.
+	Ports []int
 }

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/distribution/reference"
 	"github.com/moby/moby/api/types/build"
@@ -61,7 +64,31 @@ func (c *Client) Image(ctx context.Context, ref string) (ImageInfo, error) {
 	if err != nil {
 		return ImageInfo{}, wrap(err)
 	}
-	return ImageInfo{ID: res.ID, Size: res.Size}, nil
+	info := ImageInfo{ID: res.ID, Size: res.Size}
+	if res.Config != nil {
+		info.Ports = exposedTCP(res.Config.ExposedPorts)
+	}
+	return info, nil
+}
+
+// exposedTCP is the single TCP ports of an image's ExposedPorts ("5432/tcp",
+// or "5432" for TCP), sorted. UDP ports and ranges are left out: a stand-in
+// forwards single TCP ports.
+func exposedTCP(exposed map[string]struct{}) []int {
+	var out []int
+	for k := range exposed {
+		num, proto, _ := strings.Cut(k, "/")
+		if proto != "" && !strings.EqualFold(proto, "tcp") {
+			continue
+		}
+		p, err := strconv.Atoi(num)
+		if err != nil || p < 1 || p > 65535 {
+			continue
+		}
+		out = append(out, p)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // ImagesInUse is the IDs of the images every container on the engine was

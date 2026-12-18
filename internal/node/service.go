@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,6 +57,7 @@ func (r *Runtime) RunService(ctx context.Context, s wire.ServiceSpec) error {
 			return fmt.Errorf("image %s: %w", s.Image, err)
 		}
 	}
+	r.addImagePorts(ctx, &s)
 	id, err := r.createService(ctx, s)
 	unlock()
 	if err != nil {
@@ -139,6 +141,35 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 	}
 	r.sleep.touch(name, time.Now())
 	return id, r.Engine.Start(ctx, id)
+}
+
+// addImagePorts adds the TCP ports s's image exposes to s.Ports. On a
+// compose network every one of them is reachable by the service's name,
+// declared or not, so they're published like the declared ones: tunnel
+// streams reach them, and the ports label tells the controller to stand in
+// for them on other nodes (ContainerState.Ports). An image the engine
+// can't read leaves s.Ports as the compose file has them. A service in
+// another's network has no ports of its own.
+func (r *Runtime) addImagePorts(ctx context.Context, s *wire.ServiceSpec) {
+	if s.NetworkOf != "" {
+		return
+	}
+	info, err := r.Engine.Image(ctx, s.Image)
+	if err != nil {
+		r.opts.Log.Debug("image ports", "image", s.Image, "err", err)
+		return
+	}
+	s.Ports = mergePorts(s.Ports, info.Ports)
+}
+
+// mergePorts is the ports in a or b, sorted, each once.
+func mergePorts(a, b []int) []int {
+	if len(b) == 0 {
+		return a
+	}
+	out := append(slices.Clone(a), b...)
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // ensureImageFor is EnsureImage by the service's pull_policy and platform.

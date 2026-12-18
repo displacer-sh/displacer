@@ -200,7 +200,8 @@ func TestReload_Overlay_RestartsOnlyItsOwnChangedForks(t *testing.T) {
 			o.forks = map[string]bool{"api": true}
 			o.running = map[string]bool{"laptop/api": true}
 			o.used = map[string]bool{"laptop": true}
-			o.applied = map[string]string{"laptop/db": want{target: "laptop", proj: "demo"}.key()}
+			dbProxy := want{target: "laptop", proj: "demo"}
+			o.applied = map[string]string{"laptop/db": proxyKey(dbProxy, o.proxySpec("db", dbProxy))}
 			laptop.fps[o.id+"/api"] = o.fingerprintOf("api", o.runSpec("api", "laptop"))
 
 			p := reloadProject(dir, "api", "db")
