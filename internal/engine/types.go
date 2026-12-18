@@ -73,6 +73,10 @@ type Build struct {
 	// empty for none and the last stage.
 	Args   map[string]string
 	Target string
+	// Login is the login a build pulls ref (a base image) with, in the
+	// same form as Spec.PullAuth; "" is anonymous. Nil pulls every base
+	// anonymously. Docker offers it to BuildKit; Kubernetes ignores it.
+	Login func(ref string) string
 }
 
 // Healthcheck is a compose healthcheck.

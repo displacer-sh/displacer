@@ -293,9 +293,11 @@ func (r *Runtime) Exec(ctx context.Context, p wire.ExecParams) (wire.ExecResult,
 }
 
 // Build builds an image from a tar context. On an engine that runs builds
-// from a registry, it pushes to the team registry the caller may use.
+// from a registry, it pushes to the team registry the caller may use. Its
+// base images are pulled with the logins the caller would pull them with.
 func (r *Runtime) Build(ctx context.Context, tarCtx io.Reader, p wire.BuildParams) error {
 	prefix, login := r.buildTarget(ctx)
+	pull := func(ref string) string { return r.login(ctx, ref).Header() }
 	return r.Engine.ImageBuild(ctx, tarCtx, engine.Build{Tag: p.Tag, Dockerfile: p.Dockerfile,
-		Push: prefix, PushAuth: login.Header(), Args: p.Args, Target: p.Target})
+		Push: prefix, PushAuth: login.Header(), Args: p.Args, Target: p.Target, Login: pull})
 }

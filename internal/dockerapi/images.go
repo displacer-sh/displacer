@@ -3,6 +3,7 @@ package dockerapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -129,12 +130,23 @@ func buildOptions(b engine.Build) client.ImageBuildOptions {
 // error. It builds with BuildKit when the engine's default builder is
 // BuildKit, as docker compose does: Dockerfiles count on it for # syntax
 // lines, RUN --mount, heredocs and the predefined $BUILDPLATFORM and
-// $TARGETARCH. The engine takes the tar as BuildKit's context, so no
-// session is needed.
-func (c *Client) ImageBuild(ctx context.Context, tarCtx io.Reader, b engine.Build) error {
+// $TARGETARCH. The engine takes the tar as BuildKit's context, and a
+// session (startBuildSession) answers BuildKit's requests for registry
+// credentials with b.Login's, anonymous where it has none.
+func (c *Client) ImageBuild(ctx context.Context, tarCtx io.Reader, b engine.Build) (err error) {
 	opts := buildOptions(b)
 	if ping, err := c.api.Ping(ctx, client.PingOptions{}); err == nil && ping.BuilderVersion == build.BuilderBuildKit {
 		opts.Version = build.BuilderBuildKit
+		s, err := c.startBuildSession(ctx, b.Login)
+		if err != nil {
+			return fmt.Errorf("build session: %w", err)
+		}
+		opts.SessionID = s.ID()
+		defer func() {
+			if serr := s.Stop(); err != nil && serr != nil {
+				err = fmt.Errorf("%w (build session: %w)", err, serr)
+			}
+		}()
 	}
 	res, err := c.api.ImageBuild(ctx, tarCtx, opts)
 	if err != nil {
