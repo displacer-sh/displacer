@@ -62,7 +62,7 @@ func convert(sc types.ServiceConfig, secrets types.Secrets) (*Service, error) {
 	}
 	s.Env = environment(sc.Environment)
 
-	if err := convertPorts(s, sc); err != nil {
+	if err := convertPorts(s, sc, warn); err != nil {
 		return nil, err
 	}
 	if s.HTTPPort, err = httpPort(s, ext.HTTPPort); err != nil {
@@ -166,12 +166,14 @@ func limits(sc types.ServiceConfig) (memory int64, cpus float64) {
 	return memory, cpus
 }
 
-// convertPorts fills Ports and Published; only TCP is supported.
-func convertPorts(s *Service, sc types.ServiceConfig) error {
+// convertPorts fills Ports and Published. displacer carries TCP only: a
+// UDP port is left out with a warning, and the rest of the service runs.
+func convertPorts(s *Service, sc types.ServiceConfig, warn func(string, ...any)) error {
 	ports := map[int]bool{}
 	for _, pc := range sc.Ports {
 		if pc.Protocol != "" && pc.Protocol != "tcp" {
-			return fmt.Errorf("ports: %d/%s: only tcp is supported", pc.Target, pc.Protocol)
+			warn("ports %d/%s is not published: displacer carries tcp only", pc.Target, pc.Protocol)
+			continue
 		}
 		ports[int(pc.Target)] = true
 		if pc.Published == "" {
@@ -187,7 +189,8 @@ func convertPorts(s *Service, sc types.ServiceConfig) error {
 	}
 	for _, e := range sc.Expose {
 		if strings.HasSuffix(e, "/udp") {
-			return fmt.Errorf("expose %q: only tcp is supported", e)
+			warn("expose %s is left out: displacer carries tcp only", e)
+			continue
 		}
 		p, err := strconv.Atoi(strings.TrimSuffix(e, "/tcp"))
 		if err != nil {

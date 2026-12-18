@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/distribution/reference"
+	"github.com/moby/moby/api/types/build"
 	"github.com/moby/moby/client"
 	"github.com/moby/moby/client/pkg/jsonmessage"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
@@ -98,9 +99,17 @@ func buildOptions(b engine.Build) client.ImageBuildOptions {
 }
 
 // ImageBuild builds tag from a tar context stream, returning the first build
-// error.
+// error. It builds with BuildKit when the engine's default builder is
+// BuildKit, as docker compose does: Dockerfiles count on it for # syntax
+// lines, RUN --mount, heredocs and the predefined $BUILDPLATFORM and
+// $TARGETARCH. The engine takes the tar as BuildKit's context, so no
+// session is needed.
 func (c *Client) ImageBuild(ctx context.Context, tarCtx io.Reader, b engine.Build) error {
-	res, err := c.api.ImageBuild(ctx, tarCtx, buildOptions(b))
+	opts := buildOptions(b)
+	if ping, err := c.api.Ping(ctx, client.PingOptions{}); err == nil && ping.BuilderVersion == build.BuilderBuildKit {
+		opts.Version = build.BuilderBuildKit
+	}
+	res, err := c.api.ImageBuild(ctx, tarCtx, opts)
 	if err != nil {
 		return err
 	}

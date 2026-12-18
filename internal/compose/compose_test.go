@@ -81,7 +81,6 @@ services:
 func TestLoad_Unsupported_Errors(t *testing.T) {
 	t.Parallel()
 	for name, yml := range map[string]string{
-		"udp":       "services: {a: {image: x, ports: ['53:53/udp']}}",
 		"placement": "services: {a: {image: x, x-displacer: {placement: Cloud_VM}}}",
 		"no image":  "services: {a: {command: hi}}",
 		"bad dep":   "services: {a: {image: x, depends_on: [b]}}",

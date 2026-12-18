@@ -91,10 +91,13 @@ func TestLoad_Unapplied_Warned(t *testing.T) {
 		{"start_period", "{image: x, healthcheck: {test: [CMD, 'true'], start_period: 5s}}", "healthcheck.start_period is not applied"},
 		{"aliased link", "{image: x, links: ['b:db']}", "links is not applied"},
 		{"pull daily", "{image: x, pull_policy: daily}", "pull_policy daily is applied as missing"},
+		{"udp port", "{image: x, ports: ['5000:5000/udp', '5000:5000']}", "ports 5000/udp is not published"},
+		{"udp expose", "{image: x, expose: ['53/udp']}", "expose 53/udp is left out"},
+		{"file secret mode", "{image: x, secrets: [{source: s, mode: 0400}]}", "secrets s: uid, gid and mode aren't applied"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p := load(t, "services:\n  a: "+tc.svc+"\n  b: {image: y}\nnetworks: {back: {}}\nvolumes: {v: {}}\n")
+			p := load(t, "services:\n  a: "+tc.svc+"\n  b: {image: y}\nnetworks: {back: {}}\nvolumes: {v: {}}\nsecrets: {s: {file: ./s}}\n")
 			got := strings.Join(p.Warnings(), "\n")
 			if !strings.Contains(got, "service a: "+tc.want) {
 				t.Errorf("warnings = %q, want one with %q", got, tc.want)
