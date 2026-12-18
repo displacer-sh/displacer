@@ -103,7 +103,7 @@ func (r *Runtime) RunProxy(ctx context.Context, p wire.ProxySpec) error {
 
 	err = r.Engine.StandIn(ctx, engine.StandIn{
 		Name: r.containerName(p.Project, p.Service, "proxy"), Scope: r.netName(p.Project),
-		Alias: p.Service, Image: r.opts.ProxyImage, Labels: r.labels(p.Project, p.Service, "proxy"),
+		Alias: p.Service, Aliases: p.Aliases, Image: r.opts.ProxyImage, Labels: r.labels(p.Project, p.Service, "proxy"),
 		Secret: px.secret, Targets: targets,
 	})
 	if err != nil {

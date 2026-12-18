@@ -13,8 +13,9 @@ import (
 	"displacer.sh/displacer/internal/wire"
 )
 
-// convert turns a compose-go service into a displacer Service.
-func convert(sc types.ServiceConfig) (*Service, error) {
+// convert turns a compose-go service into a displacer Service. secrets
+// are the project's top-level secrets, which the service's refer to.
+func convert(sc types.ServiceConfig, secrets types.Secrets) (*Service, error) {
 	s := &Service{
 		Name:       sc.Name,
 		Image:      sc.Image,
@@ -69,6 +70,14 @@ func convert(sc types.ServiceConfig) (*Service, error) {
 	}
 	if err := convertVolumes(s, sc.Volumes); err != nil {
 		return nil, err
+	}
+	mounts, err := secretMounts(sc, secrets, warn)
+	if err != nil {
+		return nil, err
+	}
+	s.Volumes = append(s.Volumes, mounts...)
+	if sc.ContainerName != "" && sc.ContainerName != sc.Name {
+		s.Aliases = []string{sc.ContainerName}
 	}
 	for d := range sc.DependsOn {
 		s.DependsOn = append(s.DependsOn, d)

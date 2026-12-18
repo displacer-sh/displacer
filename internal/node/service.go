@@ -112,7 +112,7 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) (string
 	spec := engine.Spec{
 		Name: name, Image: s.Image, Cmd: s.Cmd, Entrypoint: s.Entrypoint, User: s.User, Env: s.Env,
 		Labels: labels, Ports: s.Ports, Binds: s.Binds, VolumeRequests: s.VolumeRequests, Memory: s.Memory, NanoCPUs: s.NanoCPUs,
-		Scope: r.netName(s.Project), Aliases: []string{s.Service}, Job: s.Job, Built: !s.Pull,
+		Scope: r.netName(s.Project), Aliases: append([]string{s.Service}, s.Aliases...), Job: s.Job, Built: !s.Pull,
 		PullAuth: pullAuth, BuildRegistry: buildRegistry,
 	}
 	if s.NetworkOf != "" {

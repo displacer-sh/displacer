@@ -97,6 +97,10 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 		}
 		s.Sleep, s.DependsOn = "", nil
 	}
+	if len(s.Aliases) > 0 && !has(FeatAliases) {
+		s.Aliases = nil
+		dropped = append(dropped, Dropped{Setting: "container_name", Feature: FeatAliases})
+	}
 	if len(s.VolumeRequests) > 0 && !has(FeatVolumeSizes) {
 		s.VolumeRequests = nil
 		dropped = append(dropped, Dropped{Setting: "x-displacer.size on its volumes", Feature: FeatVolumeSizes})

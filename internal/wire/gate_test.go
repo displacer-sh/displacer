@@ -36,6 +36,8 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 		{"run options on a node with them", ServiceSpec{Service: "api", Run: &RunOptions{WorkingDir: "/src"}}, all, nil, "", func(s ServiceSpec) bool { return s.Run.WorkingDir == "/src" }},
 		{"network of a service on a node without it", ServiceSpec{Service: "dashboard", NetworkOf: "server"}, but(FeatNetworkOf), nil, FeatNetworkOf, nil},
 		{"network of a service on a node with it", ServiceSpec{Service: "dashboard", NetworkOf: "server"}, all, nil, "", func(s ServiceSpec) bool { return s.NetworkOf == "server" }},
+		{"aliases on a node without them", ServiceSpec{Service: "db", Aliases: []string{"app-db"}}, but(FeatAliases), []string{FeatAliases}, "", func(s ServiceSpec) bool { return s.Aliases == nil }},
+		{"aliases on a node with them", ServiceSpec{Service: "db", Aliases: []string{"app-db"}}, all, nil, "", func(s ServiceSpec) bool { return len(s.Aliases) == 1 }},
 		{"empty run options anywhere", ServiceSpec{Service: "api", Run: &RunOptions{PullPolicy: PullMissing}}, none, nil, "", nil},
 	}
 	for _, tt := range tests {

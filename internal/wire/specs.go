@@ -44,6 +44,10 @@ type ServiceSpec struct {
 	// same node, with no ports of its own. A node without FeatNetworkOf is
 	// refused it.
 	NetworkOf string `json:"networkOf,omitempty"`
+	// Aliases are the service's other names in its project's network
+	// (its compose container_name). A node without FeatAliases gets the
+	// spec without them: the service runs, reached by its name alone.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 // Healthcheck is a service's compose healthcheck. Interval and Timeout are
@@ -67,6 +71,9 @@ type ProxySpec struct {
 	// Hold keeps new connections waiting, retrying Target, while the
 	// service moves there, instead of refusing them.
 	Hold bool `json:"hold,omitempty"`
+	// Aliases are the service's other names, which the stand-in holds
+	// too (ServiceSpec.Aliases). A node without FeatAliases ignores them.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 // Ref names a project, or one of its services, for the methods that need

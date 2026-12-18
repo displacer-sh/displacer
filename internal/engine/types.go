@@ -149,6 +149,8 @@ type StandIn struct {
 	Scope string
 	// Alias is the service's name, which the stand-in holds in Scope.
 	Alias string
+	// Aliases are the service's other names, which it holds too.
+	Aliases []string
 	// Image runs the stand-in, on engines that need one.
 	Image string
 	// Labels are displacer's labels, as on any workload.

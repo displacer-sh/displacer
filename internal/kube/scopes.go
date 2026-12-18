@@ -178,7 +178,7 @@ func (e *Engine) StandIn(ctx context.Context, s engine.StandIn) error {
 	if _, err := e.Create(ctx, engine.Spec{
 		Name: s.Name, Image: s.Image, Entrypoint: []string{"sh", "-c"},
 		Cmd:    []string{engine.StandInScript(sc.TargetHost, s.Targets, s.Secret)},
-		Labels: s.Labels, Scope: s.Scope, Aliases: []string{s.Alias}, Ports: ports,
+		Labels: s.Labels, Scope: s.Scope, Aliases: append([]string{s.Alias}, s.Aliases...), Ports: ports,
 	}); err != nil {
 		return err
 	}

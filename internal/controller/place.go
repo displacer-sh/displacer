@@ -196,7 +196,7 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 		Project: id, Service: svc, Image: ImageTag(id, s), Pull: s.Build == nil,
 		Cmd: s.Command, Entrypoint: s.Entrypoint, User: s.User, Env: slices.Clone(s.Env), Ports: s.Ports,
 		DependsOn: s.DependsOn, Sleep: s.Sleep, Memory: s.Memory, NanoCPUs: int64(s.CPUs * 1e9),
-		Job: s.IsJob(), Run: s.Run, NetworkOf: s.NetworkOf,
+		Job: s.IsJob(), Run: s.Run, NetworkOf: s.NetworkOf, Aliases: s.Aliases,
 	}
 	for i, v := range s.Volumes {
 		src := v.Source
@@ -232,7 +232,8 @@ func (c *Controller) proxySpec(svc, target string) wire.ProxySpec {
 	c.mu.RLock()
 	hold := c.holding[svc] != nil
 	c.mu.RUnlock()
-	return wire.ProxySpec{Project: c.id, Service: svc, Ports: c.proj.Services[svc].Ports, Target: target, Hold: hold}
+	s := c.proj.Services[svc]
+	return wire.ProxySpec{Project: c.id, Service: svc, Ports: s.Ports, Target: target, Hold: hold, Aliases: s.Aliases}
 }
 
 func (c *Controller) build(ctx context.Context, n Node, s *compose.Service, tag string) error {

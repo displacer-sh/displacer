@@ -28,9 +28,6 @@ func names(as []attr) []string {
 // attributes that would tie it to one container on one machine, or that
 // it doesn't run yet and the service would be wrong without.
 func refuseUnapplied(sc types.ServiceConfig) error {
-	if sc.ContainerName != "" {
-		return fmt.Errorf("container_name: displacer names containers itself, and other services reach this one as %s; remove container_name", sc.Name)
-	}
 	if _, err := networkOf(sc.NetworkMode); err != nil {
 		return err
 	}
@@ -44,7 +41,6 @@ func refuseUnapplied(sc types.ServiceConfig) error {
 	}
 	refused := names([]attr{
 		{"volumes_from", len(sc.VolumesFrom) > 0},
-		{"secrets", len(sc.Secrets) > 0},
 		{"configs", len(sc.Configs) > 0},
 		{"gpus", len(sc.Gpus) > 0},
 		{"deploy.resources.reservations.devices", sc.Deploy != nil && sc.Deploy.Resources.Reservations != nil && len(sc.Deploy.Resources.Reservations.Devices) > 0},

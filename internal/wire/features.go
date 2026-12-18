@@ -60,6 +60,7 @@ const (
 	FeatBench          = "bench"          // OpBench
 	FeatVolumeZstd     = "volumeZstd"     // VolumeParams.Encoding, VolumeCopied.Wire
 	FeatHubUpdate      = "hubUpdate"      // MHubUpdate, MHubRelease: hubs
+	FeatAliases        = "aliases"        // ServiceSpec.Aliases, ProxySpec.Aliases
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -97,6 +98,7 @@ var Features = []Feature{
 	{FeatBench, 1, "0.2.0", "measure the link to it (machine bench)", ""},
 	{FeatVolumeZstd, 1, "0.2.0", "take volumes compressed", ""},
 	{FeatHubUpdate, 1, "0.3.0", "update itself when asked (hub update)", ""},
+	{FeatAliases, 1, "0.3.4", "answer to a service's container_name", ""},
 }
 
 // LookupFeature returns the feature named name.

@@ -53,14 +53,13 @@ func TestLoad_RunOptions_Applied(t *testing.T) {
 func TestLoad_CantApply_Refused(t *testing.T) {
 	t.Parallel()
 	for name, svc := range map[string]string{
-		"container_name":  "{image: x, container_name: api}",
+		"env secret":      "{image: x, secrets: [e]}",
 		"network_mode":    "{image: x, network_mode: host}",
 		"pid":             "{image: x, pid: host}",
 		"ipc service":     "{image: x, ipc: 'service:b'}",
 		"scale":           "{image: x, scale: 2}",
 		"replicas":        "{image: x, deploy: {replicas: 3}}",
 		"volumes_from":    "{image: x, volumes_from: [b]}",
-		"secrets":         "{image: x, secrets: [s]}",
 		"gpus":            "{image: x, gpus: all}",
 		"post_start":      "{image: x, post_start: [{command: [echo]}]}",
 		"npipe volume":    "{image: x, volumes: [{type: npipe, source: a, target: b}]}",
@@ -70,7 +69,7 @@ func TestLoad_CantApply_Refused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := filepath.Join(t.TempDir(), "compose.yaml")
-			yml := "services:\n  a: " + svc + "\n  b: {image: y}\nsecrets: {s: {file: ./s}}\n"
+			yml := "services:\n  a: " + svc + "\n  b: {image: y}\nsecrets: {s: {file: ./s}, e: {environment: HOME}}\n"
 			if err := os.WriteFile(f, []byte(yml), 0o644); err != nil {
 				t.Fatal(err)
 			}
