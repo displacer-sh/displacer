@@ -62,6 +62,9 @@ func convert(sc types.ServiceConfig, cp *types.Project) (*Service, error) {
 	}
 	s.Env = environment(sc.Environment)
 	s.Replicas = max(sc.GetScale(), 1)
+	if s.Restart, err = restartPolicy(sc.Restart); err != nil {
+		return nil, err
+	}
 
 	if err := convertPorts(s, sc, warn); err != nil {
 		return nil, err

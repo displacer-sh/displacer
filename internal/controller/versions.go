@@ -130,7 +130,28 @@ func (c *Controller) gateSpec(ctx context.Context, n string, spec wire.ServiceSp
 	if note != "" {
 		c.event("warning: %s", note)
 	}
+	out, note = c.engineRestart(ctx, n, out)
+	if note != "" {
+		c.event("warning: %s", note)
+	}
 	return out, nil
+}
+
+// engineRestart is spec as node n's engine runs it: restarted unless
+// stopped, and a note saying so, where the engine can't leave a service
+// exited (Caps.Unsupported lists "restart", as Kubernetes's does: a
+// Deployment's pods always restart).
+func (c *Controller) engineRestart(ctx context.Context, n string, spec wire.ServiceSpec) (wire.ServiceSpec, string) {
+	if !wire.RunsOnce(spec.Restart) {
+		return spec, ""
+	}
+	caps, err := c.nodeFor(n).Caps(ctx)
+	if err != nil || !slices.Contains(caps.Unsupported, "restart") {
+		return spec, ""
+	}
+	note := fmt.Sprintf("%s restarts on %s whenever it exits, not as its restart: %s says: %s runs a service that way", spec.Service, n, spec.Restart, caps.Engine)
+	spec.Restart = ""
+	return spec, note
 }
 
 // engineReplicas is spec as node n's engine runs it: with one container,

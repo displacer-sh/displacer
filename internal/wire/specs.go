@@ -85,6 +85,12 @@ type ServiceSpec struct {
 	// without FeatReplicas gets the spec without them and runs one.
 	Replicas       int      `json:"replicas,omitempty"`
 	ReplicaAliases []string `json:"replicaAliases,omitempty"`
+	// Restart is compose's restart policy (RestartNo, RestartAlways,
+	// "on-failure[:N]"); "" is RestartUnlessStopped. With no or on-failure
+	// a container that exits 0 stays exited, and the node reports it done,
+	// as it does a job. A node without FeatRestart gets the spec without
+	// it, and restarts the service unless it's stopped.
+	Restart string `json:"restart,omitempty"`
 }
 
 // The values of ServiceSpec.Conditions: depends_on's service_started,

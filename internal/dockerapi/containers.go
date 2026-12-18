@@ -23,8 +23,8 @@ type ContainerSpec = engine.Spec
 // Healthcheck is a compose healthcheck.
 type Healthcheck = engine.Healthcheck
 
-// ContainerCreate creates a container that restarts unless stopped (a
-// job never restarts), with each of its ports published on a random
+// ContainerCreate creates a container that restarts by its restart
+// policy, unless stopped by default (a job never restarts), with each of its ports published on a random
 // loopback port.
 func (c *Client) ContainerCreate(ctx context.Context, s ContainerSpec) (string, error) {
 	exposed := network.PortSet{}
@@ -57,10 +57,7 @@ func (c *Client) ContainerCreate(ctx context.Context, s ContainerSpec) (string, 
 			s.Scope: {Aliases: s.Aliases},
 		}}
 	}
-	restart := container.RestartPolicy{Name: container.RestartPolicyUnlessStopped}
-	if s.Job {
-		restart = container.RestartPolicy{Name: container.RestartPolicyDisabled}
-	}
+	restart := restartPolicy(s)
 	hc := &container.HostConfig{
 		PortBindings:  bindings,
 		Binds:         s.Binds,
@@ -161,4 +158,21 @@ func PublishedPort(ci container.InspectResponse, port int) string {
 		return b[0].HostPort
 	}
 	return ""
+}
+
+// restartPolicy is s's restart policy as Docker takes it: none for a job,
+// unless-stopped when s names none.
+func restartPolicy(s engine.Spec) container.RestartPolicy {
+	if s.Job {
+		return container.RestartPolicy{Name: container.RestartPolicyDisabled}
+	}
+	switch s.Restart.Policy {
+	case engine.RestartNo:
+		return container.RestartPolicy{Name: container.RestartPolicyDisabled}
+	case engine.RestartAlways:
+		return container.RestartPolicy{Name: container.RestartPolicyAlways}
+	case engine.RestartOnFailure:
+		return container.RestartPolicy{Name: container.RestartPolicyOnFailure, MaximumRetryCount: s.Restart.MaxRetries}
+	}
+	return container.RestartPolicy{Name: container.RestartPolicyUnlessStopped}
 }

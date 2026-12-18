@@ -60,10 +60,14 @@
 //
 // Jobs (wire.ServiceSpec.Job) are one-shot services: a container with no
 // restart policy that [Runtime.RunService] waits on until it exits, rather
-// than until it's ready. Exit 0 is done. Anything else fails the start, so
+// than until it's ready, however long it runs: Options.ReadyTimeout
+// doesn't bound it. Exit 0 is done. Anything else fails the start, so
 // whatever waits on the job doesn't start. A finished job is left exited,
 // and the sleep rules leave it alone. It isn't asleep, waking what depends
 // on it doesn't run it again, and a running one isn't stopped for idling.
+// A service whose compose restart policy is no or on-failure
+// (wire.ServiceSpec.Restart, LabelRestart) is the same once it exits 0:
+// done, never asleep, and never woken or put to sleep.
 //
 // # Idle sleep
 //

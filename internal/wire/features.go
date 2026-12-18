@@ -69,6 +69,7 @@ const (
 	FeatDependsConds   = "dependsConds"   // ServiceSpec.Conditions
 	FeatReplicas       = "replicas"       // ServiceSpec.Replicas and ReplicaAliases, ContainerState.Replicas and Ready, Header.Replica
 	FeatNetworkMode    = "networkMode"    // ServiceSpec.NetworkMode, MHostPorts
+	FeatRestart        = "restart"        // ServiceSpec.Restart
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -115,6 +116,7 @@ var Features = []Feature{
 	{FeatDependsConds, 1, "0.3.4", "wake a sleeping service's dependencies only as far as depends_on asks", ""},
 	{FeatReplicas, 1, "0.3.4", "run a service's deploy.replicas", ""},
 	{FeatNetworkMode, 1, "0.3.4", "run a service with network_mode host or none", ""},
+	{FeatRestart, 1, "0.3.4", "run a service with compose's restart policy", ""},
 }
 
 // LookupFeature returns the feature named name.

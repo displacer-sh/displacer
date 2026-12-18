@@ -83,7 +83,6 @@ func TestLoad_Unapplied_Warned(t *testing.T) {
 	for _, tc := range []struct{ name, svc, want string }{
 		{"dns", "{image: x, dns: 1.1.1.1}", "dns is not applied"},
 		{"logging", "{image: x, logging: {driver: syslog}}", "logging is not applied"},
-		{"restart", "{image: x, restart: 'no'}", "restart (displacer restarts"},
 		{"networks", "{image: x, networks: [back]}", "networks (every service"},
 		{"build ssh", "{build: {context: ., ssh: [default]}}", "build.ssh is not applied"},
 		{"aliased link", "{image: x, links: ['b:db']}", "links is not applied"},

@@ -34,8 +34,8 @@ type Engine interface {
 // Workloads create, run and look at workloads. A name or an ID works
 // wherever an id is asked for.
 type Workloads interface {
-	// Create makes a workload from s, not started. It restarts unless
-	// stopped. A job never restarts.
+	// Create makes a workload from s, not started. It restarts by
+	// s.Restart, unless stopped when that's "". A job never restarts.
 	Create(ctx context.Context, s Spec) (id string, err error)
 	// Start starts a created or stopped workload.
 	Start(ctx context.Context, id string) error

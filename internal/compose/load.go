@@ -111,7 +111,10 @@ func loadWith(path string, env map[string]string) (*Project, error) {
 // loadProject runs compose-go's loader on one file. The project name is
 // displacer's identity for the instance (container labels, state), so it
 // comes only from the file's name: or its directory. A COMPOSE_PROJECT_NAME
-// that happens to be set in the environment is ignored.
+// that happens to be set in the environment is ignored. ${PWD} is the
+// compose file's directory, as it is when someone runs docker compose
+// there: the daemon loads a project from wherever it started, and the
+// project's directory is the only answer that holds wherever it loads.
 func loadProject(ctx context.Context, path, dir string, env map[string]string) (*types.Project, error) {
 	withEnv := cli.WithOsEnv
 	if env != nil {
@@ -132,5 +135,6 @@ func loadProject(ctx context.Context, path, dir string, env map[string]string) (
 		return nil, err
 	}
 	delete(opts.Environment, consts.ComposeProjectName)
+	opts.Environment["PWD"] = dir
 	return opts.LoadProject(ctx)
 }

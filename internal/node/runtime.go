@@ -173,9 +173,10 @@ func (r *Runtime) ensureNetwork(ctx context.Context, project string) (listenHost
 }
 
 // Status reports a project's containers on this node, with the team's
-// shared servers and base standing in for the member's own. A job that
-// exited 0 is StateDone, and a service stopped while it sleeps is
-// StateAsleep. Other jobs, running or failed, keep the engine's words.
+// shared servers and base standing in for the member's own. A job, or a
+// service that runs once (restart no or on-failure), that exited 0 is
+// StateDone, and a service stopped while it sleeps is StateAsleep. Other
+// ones that run once, running or failed, keep the engine's words.
 func (r *Runtime) Status(ctx context.Context, project string) ([]wire.ContainerState, error) {
 	cs, err := r.Engine.List(ctx, LabelProject+"="+project, LabelNode+"="+r.Name)
 	if err != nil {
@@ -193,9 +194,9 @@ func (r *Runtime) Status(ctx context.Context, project string) ([]wire.ContainerS
 			st.Ports = labelPorts(c.Labels)
 		}
 		switch {
-		case jobDone(c):
+		case finished(c):
 			st.State, st.Status = StateDone, "done "+strings.TrimPrefix(c.Status, "Exited (0) ")
-		case isJob(c.Labels):
+		case runsOnce(c.Labels):
 		case asleep(st.Role, c.State):
 			st.State, st.Status = StateAsleep, StateAsleep
 		}

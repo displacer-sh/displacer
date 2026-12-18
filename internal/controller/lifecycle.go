@@ -320,10 +320,15 @@ func unsupportedBy(s *compose.Service, caps wire.Caps) []string {
 }
 
 // start builds (if needed) and runs the real container on node n, waits
-// until it's ready, and clears any proxy for it there.
+// until it's ready (a job: until it has finished, saying now and then
+// that it still runs), and clears any proxy for it there.
 func (c *Controller) start(ctx context.Context, svc, n string) error {
-	_, err := c.launch(ctx, svc, n, false)
-	return err
+	job := c.proj.Services[svc].IsJob()
+	waited, err := c.launch(ctx, svc, n, job)
+	if err != nil || waited || !job {
+		return err
+	}
+	return c.waitService(ctx, svc, n)
 }
 
 // launch is start. With noWait, on a node that can (wire.FeatWaitService),

@@ -98,6 +98,11 @@ type Service struct {
 	// deploy.replicas or scale: at least 1. They run on one node, behind
 	// the service's one name, and move together (replicas.go).
 	Replicas int
+	// Restart is compose's restart policy: wire.RestartNo, RestartAlways
+	// or "on-failure[:N]", and "" for unless-stopped or none set. With no
+	// or on-failure the service is done once it exits 0, like a job
+	// (RunsOnce). A job runs with no restart policy whatever this says.
+	Restart string
 	// Warnings name the compose attributes the service sets that
 	// displacer reads but doesn't apply (unapplied.go).
 	Warnings []string

@@ -86,7 +86,7 @@ func (c *Controller) startReal(ctx, gctx context.Context, p plan, svc string, ga
 	}
 	close(gates[svc].started)
 	if !waited {
-		err := c.nodeFor(pl).WaitService(gctx, wire.Ref{Project: c.id, Service: svc})
+		err := c.waitService(gctx, svc, pl)
 		if err != nil && !c.leaveUnhealthy(svc, err) {
 			return fmt.Errorf("%s: %w", svc, err)
 		}

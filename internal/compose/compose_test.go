@@ -246,3 +246,48 @@ services:
 		}
 	}
 }
+
+func TestLoad_PWD_IsComposeFileDirectory(t *testing.T) {
+	yml := `
+services:
+  db:
+    image: postgres:17
+    environment: {HERE: "${PWD}"}
+    volumes: [data:/var/lib/postgresql/data]
+volumes:
+  data:
+    driver_opts: {o: bind, type: none, device: "${PWD}/data"}
+`
+	tests := []struct {
+		name string
+		load func(string) (*Project, error)
+	}{
+		{"process environment", Load},
+		{"given environment", func(p string) (*Project, error) { return LoadEnv(p, map[string]string{"PWD": "/elsewhere"}) }},
+		{"empty environment", func(p string) (*Project, error) { return LoadEnv(p, nil) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PWD", "/root")
+			dir, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := filepath.Join(dir, "compose.yaml")
+			if err := os.WriteFile(f, []byte(yml), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			p, err := tt.load(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			db := p.Services["db"]
+			if want := []string{"HERE=" + dir}; !reflect.DeepEqual(db.Env, want) {
+				t.Errorf("env = %v, want %v", db.Env, want)
+			}
+			if got, want := db.Volumes[0].Made.DriverOpts["device"], dir+"/data"; got != want {
+				t.Errorf("device = %q, want %q", got, want)
+			}
+		})
+	}
+}

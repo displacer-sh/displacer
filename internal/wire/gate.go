@@ -131,6 +131,12 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 		dropped = append(dropped, Dropped{Setting: ReplicasSetting(s.Replicas), Feature: FeatReplicas})
 		s.Replicas, s.ReplicaAliases = 0, nil
 	}
+	if s.Restart != "" && !has(FeatRestart) {
+		if RunsOnce(s.Restart) { // always is as good as unless-stopped
+			dropped = append(dropped, Dropped{Setting: RestartSetting(s.Restart), Feature: FeatRestart})
+		}
+		s.Restart = ""
+	}
 	if len(s.VolumeRequests) > 0 && !has(FeatVolumeSizes) {
 		s.VolumeRequests = nil
 		dropped = append(dropped, Dropped{Setting: "x-displacer.size on its volumes", Feature: FeatVolumeSizes})
@@ -142,6 +148,12 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 // without, for DroppedNote: it runs one container instead.
 func ReplicasSetting(n int) string {
 	return fmt.Sprintf("deploy.replicas: %d (it runs one)", n)
+}
+
+// RestartSetting names a restart policy as a setting a node runs a
+// service without, for DroppedNote: it restarts the service instead.
+func RestartSetting(policy string) string {
+	return fmt.Sprintf("restart: %s (it restarts it unless stopped)", policy)
 }
 
 // GateBuild refuses a build of name (a service or its tag) with args or a

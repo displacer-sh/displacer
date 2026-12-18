@@ -59,6 +59,9 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 		{"replicas on a node without them: it runs one", ServiceSpec{Service: "worker", Replicas: 3, ReplicaAliases: []string{"app-worker-1", "app-worker-2", "app-worker-3"}}, but(FeatReplicas), []string{FeatReplicas}, "", func(s ServiceSpec) bool { return s.Replicas == 0 && s.ReplicaAliases == nil }},
 		{"replicas on a node with them", ServiceSpec{Service: "worker", Replicas: 3, ReplicaAliases: []string{"app-worker-1", "app-worker-2", "app-worker-3"}}, all, nil, "", func(s ServiceSpec) bool { return s.Replicas == 3 && len(s.ReplicaAliases) == 3 }},
 		{"one replica anywhere", ServiceSpec{Service: "worker", Replicas: 1}, none, nil, "", nil},
+		{"restart no on a node without it: it restarts unless stopped", ServiceSpec{Service: "init", Restart: RestartNo}, but(FeatRestart), []string{FeatRestart}, "", func(s ServiceSpec) bool { return s.Restart == "" }},
+		{"restart always on a node without it: dropped, silently", ServiceSpec{Service: "api", Restart: RestartAlways}, but(FeatRestart), nil, "", func(s ServiceSpec) bool { return s.Restart == "" }},
+		{"restart on-failure on a node with it", ServiceSpec{Service: "init", Restart: "on-failure:3"}, all, nil, "", func(s ServiceSpec) bool { return s.Restart == "on-failure:3" }},
 		{"empty run options anywhere", ServiceSpec{Service: "api", Run: &RunOptions{PullPolicy: PullMissing}}, none, nil, "", nil},
 	}
 	for _, tt := range tests {

@@ -208,6 +208,9 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 	if s.Replicas > 1 {
 		spec.Replicas, spec.ReplicaAliases = s.Replicas, s.ReplicaAliases(p.Name)
 	}
+	if !s.IsJob() {
+		spec.Restart = s.Restart
+	}
 	for i, v := range s.Volumes {
 		src := v.Source
 		if !v.Bind {

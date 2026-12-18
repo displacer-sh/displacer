@@ -12,14 +12,14 @@ import (
 type sleeper struct {
 	name, project, service string
 	awake, idle, never     bool
-	ports, job             bool
+	ports, job             bool // job: a job, or another that runs once (runsOnce)
 	deps                   []string
 }
 
 // sleeperOf reads what the sleep rules need from a container's labels.
 func sleeperOf(name string, labels map[string]string, awake bool) sleeper {
 	return sleeper{name: name, project: labels[LabelProject], service: labels[LabelService], awake: awake,
-		never: labels[LabelSleep] == "never", ports: labels[LabelPorts] != "", job: isJob(labels), deps: splitList(labels[LabelDepends])}
+		never: labels[LabelSleep] == "never", ports: labels[LabelPorts] != "", job: runsOnce(labels), deps: splitList(labels[LabelDepends])}
 }
 
 // decide picks the awake, idle containers to put to sleep, in the order

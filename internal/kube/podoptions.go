@@ -20,8 +20,10 @@ import (
 // unsupported is the compose attributes a pod has no equivalent for
 // (Caps.Unsupported). A service's alias Service selects one workload, so
 // this engine runs one container of a service with replicas: the node
-// runs one, and the laptop says so.
-var unsupported = []string{"devices", "ulimits", "init", "stop_signal", "security_opt", "network_mode", "secrets", "replicas"}
+// runs one, and the laptop says so. A Deployment's pods always restart,
+// so a service with restart no or on-failure restarts here too, and the
+// laptop says that as well.
+var unsupported = []string{"devices", "ulimits", "init", "stop_signal", "security_opt", "network_mode", "secrets", "replicas", "restart"}
 
 // applyOptions sets a service's compose options on its pod. It refuses
 // what a pod can't carry, and pull_policy never: a registry image is

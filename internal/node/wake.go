@@ -164,7 +164,9 @@ func needOf(conds map[string]string, d string) need {
 // ensureUp is ensureAwake, going only as far as n. Only a stopped
 // container is asleep and woken: one restarting after a crash, or not
 // started yet, is left to its engine, and waited for only if n is
-// needReady. held names the locks this goroutine already holds.
+// needReady. One that runs once (a job, restart no or on-failure) never
+// sleeps, so it's left as it is. held names the locks this goroutine
+// already holds.
 func (r *Runtime) ensureUp(ctx context.Context, project, service string, n need, held map[string]bool) error {
 	name := r.containerName(project, service, "service")
 	if held[name] {
@@ -180,7 +182,7 @@ func (r *Runtime) ensureUp(ctx context.Context, project, service string, n need,
 	}()
 	r.sleep.touch(name, time.Now()) // a sleep that waits for the lock now leaves it be
 	ci, err := r.Engine.Inspect(ctx, name)
-	if err != nil || ci.Running() || isJob(ci.Labels) {
+	if err != nil || ci.Running() || runsOnce(ci.Labels) {
 		return err
 	}
 	ports := splitList(ci.Labels[LabelPorts])
@@ -279,8 +281,9 @@ func (r *Runtime) wakeFollowers(ctx context.Context, project, service string) {
 
 // waitAwake waits for a container to be ready: healthy when it has a
 // healthcheck, else running with one of its ports accepting connections.
-// It gives up at once on one that keeps restarting. woke says whether it
-// waits for a container it woke, which fails as soon as it's unhealthy.
+// It gives up at once on one that exited or keeps restarting, and waits
+// through one Docker is restarting after a crash. woke says whether it
+// waits for a container it woke, which fails as soon as it runs unhealthy.
 func (r *Runtime) waitAwake(ctx context.Context, id string, ports []string, woke bool) error {
 	exited, late := "exited", "not ready"
 	if woke {
@@ -294,15 +297,15 @@ func (r *Runtime) waitAwake(ctx context.Context, id string, ports []string, woke
 		switch {
 		case keepsRestarting(ci):
 			return r.restartError(ctx, ci)
+		case ci.Stopped():
+			return notRunning(ci, exited)
 		case ci.Health != "":
 			switch {
 			case ci.Health == engine.HealthHealthy:
 				return nil
-			case ci.Health == engine.HealthUnhealthy && woke:
+			case ci.Health == engine.HealthUnhealthy && woke && ci.Running():
 				return fmt.Errorf("%s woke unhealthy", ci.Name)
 			}
-		case ci.Stopped():
-			return notRunning(ci, exited)
 		case ci.Running() && (len(ports) == 0 || accepting(ctx, ci, ports)):
 			return nil
 		}

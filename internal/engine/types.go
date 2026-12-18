@@ -53,6 +53,9 @@ type Spec struct {
 	NanoCPUs int64
 	// Job is a one-shot workload. It's never restarted.
 	Job bool
+	// Restart is when the engine starts the workload again after it
+	// exits; the zero value is unless it's stopped. A job ignores it.
+	Restart Restart
 	// Built means Image is a tag ImageBuild made on this engine, not a
 	// registry's name.
 	Built bool
@@ -288,3 +291,20 @@ type ImageInfo struct {
 	// them or not. An engine that can't read them leaves them out.
 	Ports []int
 }
+
+// Restart is when an engine starts a workload again after it exits:
+// compose's restart policy.
+type Restart struct {
+	// Policy is RestartNo, RestartAlways, RestartOnFailure, or "" for
+	// unless it's stopped.
+	Policy string
+	// MaxRetries bounds RestartOnFailure's restarts; 0 is no bound.
+	MaxRetries int
+}
+
+// Restart policies (Restart.Policy).
+const (
+	RestartNo        = "no"
+	RestartAlways    = "always"
+	RestartOnFailure = "on-failure"
+)

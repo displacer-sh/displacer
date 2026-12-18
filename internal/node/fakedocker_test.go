@@ -230,7 +230,7 @@ func (f *fakeDocker) serveContainers(w http.ResponseWriter, req *http.Request, p
 			"State": map[string]any{"Status": status, "Running": c.running, "ExitCode": c.exitCode,
 				"Health": map[string]string{"Status": "healthy"}},
 			"Config": map[string]any{"Image": c.image, "Labels": c.labels}, "Mounts": mounts})
-	case parts[2] == "start" && isJob(c.labels): // runs and exits at once
+	case parts[2] == "start" && runsOnce(c.labels): // runs and exits at once
 		c.ran, c.exitCode = true, f.jobExit
 		w.WriteHeader(http.StatusNoContent)
 	case parts[2] == "start":

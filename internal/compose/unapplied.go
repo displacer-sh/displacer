@@ -108,11 +108,6 @@ func warnUnapplied(sc types.ServiceConfig, warn func(string, ...any)) {
 	ignored = append(ignored, unappliedDeploy(sc)...)
 	ignored = append(ignored, unappliedBuild(sc.Build)...)
 	ignored = append(ignored, unappliedVolumes(sc.Volumes)...)
-	switch sc.Restart {
-	case "", types.RestartPolicyAlways, types.RestartPolicyUnlessStopped:
-	default:
-		ignored = append(ignored, "restart (displacer restarts a service unless it's stopped)")
-	}
 	for _, a := range ignored {
 		warn("%s is not applied", a)
 	}

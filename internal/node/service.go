@@ -131,6 +131,11 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) ([]stri
 	if s.Job {
 		labels[LabelJob] = "true"
 	}
+	if s.Restart != "" && !s.Job && !slices.Contains(r.Engine.Caps().Unsupported, unsupportedRestart) {
+		labels[LabelRestart] = s.Restart
+	} else {
+		s.Restart = ""
+	}
 	if s.Fingerprint != "" {
 		labels[LabelFingerprint] = s.Fingerprint
 	}
@@ -140,7 +145,7 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) ([]stri
 	spec := engine.Spec{
 		Name: name, Image: s.Image, Cmd: s.Cmd, Entrypoint: s.Entrypoint, User: s.User, Env: s.Env,
 		Labels: labels, Ports: s.Ports, Binds: s.Binds, VolumeRequests: s.VolumeRequests, Memory: s.Memory, NanoCPUs: s.NanoCPUs,
-		Scope: r.netName(s.Project), Aliases: append([]string{s.Service}, s.Aliases...), Job: s.Job, Built: !s.Pull,
+		Scope: r.netName(s.Project), Aliases: append([]string{s.Service}, s.Aliases...), Job: s.Job, Restart: engineRestart(s.Restart), Built: !s.Pull,
 		PullAuth: pullAuth, BuildRegistry: buildRegistry, VolumeOptions: volumeOptions(s.VolumeOptions), Files: files,
 	}
 	if s.NetworkOf != "" {

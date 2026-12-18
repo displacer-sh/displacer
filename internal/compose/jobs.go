@@ -18,8 +18,9 @@ import (
 // often a volume they share, and volumes are per node), so it runs where
 // they run: it has no placement of its own, and is forked with them.
 //
-// restart: "no" alone doesn't make a job: it's compose's default too, so
-// an unset restart can't be told from one, and a server may set it.
+// restart: "no" alone doesn't make a job, since a server may set it. It
+// runs once where it's placed, like any service, and is done once it
+// exits 0 (Service.RunsOnce, restart.go).
 
 // markJobs fills JobFor on every service another one waits on to complete.
 func markJobs(p *Project, cp *types.Project) {
