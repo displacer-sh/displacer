@@ -649,6 +649,7 @@ export interface MapDecor {
   containers: { [key: string]: MapContainer};
   worktrees: MapWorktree[];
   idle: number /* int */; // worktrees not up
+  stale?: number /* int */; // worktrees up but stale (MapWorktree.Stale)
   lines: { [key: string]: string[][]};
   hub?: MapHub;
   alone?: boolean; // no servers: the invite
@@ -742,6 +743,12 @@ export interface MapWorktree {
   dir?: string; // where its checkout is
   uses: string[];
   sync?: number /* int */; // what `displacer sync` would fork or redeploy (a worktree)
+  /**
+   * Stale: nobody seems to be working in it (staleOf), so the list
+   * leaves it out until asked. StaleReason says why, for a person.
+   */
+  stale?: boolean;
+  staleReason?: string;
 }
 /**
  * MapAgent is the coding agent at work in a worktree: Slug its maker's
@@ -1120,6 +1127,10 @@ export interface Notice {
  */
 export interface Snapshot {
 }
+
+//////////
+// source: stale.go
+
 
 //////////
 // source: stats.go

@@ -70,12 +70,22 @@ skips one whose version it has drawn.
     if (narrow()) pop = !pop;
     else folded = !folded;
   }
-  function away(e: PointerEvent) {
-    if (pop && !(e.target as Element).closest(".wts")) pop = false;
+  // Escape closes the worktree panel: from inside it, and when it floats
+  // over a narrow window from anywhere that has no Escape of its own (a
+  // picked card, a dialog, the filter). A click elsewhere leaves it open.
+  // Capture runs before the map's own Escape clears the picked card.
+  function escape(e: KeyboardEvent) {
+    const t = e.target as Element;
+    if (e.key !== "Escape" || !(pop || !folded) || t.closest?.("input[type=search]")) return;
+    if (document.querySelector("dialog[open]")) return;
+    const inside = !!t.closest?.(".wts");
+    if (!inside && !(pop && t === document.body && !canvas?.S.picked)) return;
+    if (pop) pop = false;
+    else folded = true;
   }
 </script>
 
-<svelte:document onpointerdown={away} />
+<svelte:document onkeydowncapture={escape} />
 
 <div class="map" class:wt-c={folded} class:wt-pop={pop} bind:this={els.root} data-testid="map">
   <Strip

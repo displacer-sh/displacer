@@ -1,7 +1,9 @@
 /**
  * The Map over the demo's "problem" world: shop's machines and containers
  * draw, the strip says which rows are worktrees, its explanation goes when
- * dismissed, and a worktree's map shows that worktree.
+ * dismissed, stale worktrees hide behind a switch, the narrow window's
+ * panel stays open through a click on the map, and a worktree's map shows
+ * that worktree.
  *
  * @module
  */
@@ -67,6 +69,57 @@ test("the strip says which rows are worktrees", async ({ page }) => {
 
   await row.click();
   await expect(page.locator(".mcard.wcard")).toContainText("fix/cart-total");
+  expect(seen).toEqual([]);
+});
+
+test("stale worktrees hide until shown, and the filter finds them", async ({ page }) => {
+  const seen = errors(page);
+  await page.goto("/p/shop/map");
+  const strip = page.getByRole("navigation", { name: "Worktrees" });
+  const stale = strip.locator('.wt[data-key="chore-deps-bump"]');
+  await expect(strip.locator('.wt[data-key="fix-cart-total"]')).toBeVisible();
+  await expect(stale).toBeHidden();
+  await expect(strip.locator(".wsec", { hasText: "Worktrees" })).toContainText("9");
+
+  const show = strip.getByRole("button", { name: "Show 1 stale worktree" });
+  await show.click();
+  await expect(stale).toBeVisible();
+  await expect(stale).toHaveAttribute("title", /^Nothing main lacks, untouched for 5 days$/);
+  await strip.getByRole("button", { name: "Hide stale" }).click();
+  await expect(stale).toBeHidden();
+
+  await strip.getByRole("searchbox", { name: "Filter worktrees" }).fill("deps");
+  await expect(stale).toBeVisible();
+  await expect(strip.getByRole("button", { name: /stale/ })).toHaveCount(0);
+
+  // the choice outlasts the page
+  await strip.getByRole("searchbox", { name: "Filter worktrees" }).fill("");
+  await strip.getByRole("button", { name: "Show 1 stale worktree" }).click();
+  await page.reload();
+  await expect(page.locator('.wt[data-key="chore-deps-bump"]')).toBeVisible();
+  expect(seen).toEqual([]);
+});
+
+test("the narrow window's worktree panel stays open until closed", async ({ page }) => {
+  const seen = errors(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.goto("/p/shop/map");
+  const map = page.getByTestId("map");
+  const tog = page.getByRole("navigation", { name: "Worktrees" }).getByRole("button", { name: "Worktrees" });
+  await tog.click();
+  await expect(map).toHaveClass(/wt-pop/);
+  await map.locator(".canvas").click({ position: { x: 600, y: 400 } });
+  await expect(map).toHaveClass(/wt-pop/);
+  await page.locator('.wt[data-key="fix-cart-total"]').click();
+  await expect(map).toHaveClass(/wt-pop/);
+  // Escape closes the worktree's card first, then the panel
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(map).not.toHaveClass(/wt-pop/);
+  await tog.click();
+  await expect(map).toHaveClass(/wt-pop/);
+  await tog.click();
+  await expect(map).not.toHaveClass(/wt-pop/);
   expect(seen).toEqual([]);
 });
 

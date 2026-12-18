@@ -26,7 +26,8 @@ type MapDecor struct {
 	Hosts      map[string]MapHost      `json:"hosts"`
 	Containers map[string]MapContainer `json:"containers"`
 	Worktrees  []MapWorktree           `json:"worktrees"`
-	Idle       int                     `json:"idle"` // worktrees not up
+	Idle       int                     `json:"idle"`            // worktrees not up
+	Stale      int                     `json:"stale,omitempty"` // worktrees up but stale (MapWorktree.Stale)
 	Lines      map[string][][2]string  `json:"lines"`
 	Hub        *MapHub                 `json:"hub,omitempty"`
 	Alone      bool                    `json:"alone,omitempty"` // no servers: the invite
@@ -111,6 +112,10 @@ type MapWorktree struct {
 	Dir      string    `json:"dir,omitempty"`   // where its checkout is
 	Uses     []string  `json:"uses"`
 	Sync     int       `json:"sync,omitempty"` // what `displacer sync` would fork or redeploy (a worktree)
+	// Stale: nobody seems to be working in it (staleOf), so the list
+	// leaves it out until asked. StaleReason says why, for a person.
+	Stale       bool   `json:"stale,omitempty"`
+	StaleReason string `json:"staleReason,omitempty"`
 }
 
 // MapAgent is the coding agent at work in a worktree: Slug its maker's

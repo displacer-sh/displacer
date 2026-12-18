@@ -32,10 +32,11 @@ type GitStat struct {
 	Added      int       `json:"added"`
 	Deleted    int       `json:"deleted"`
 	LastCommit time.Time `json:"lastCommit,omitzero"`
+	Touched    time.Time `json:"touched,omitzero"` // the last sign of work in it (changes.Stat)
 }
 
 func gitStat(s changes.Stat) *GitStat {
-	return &GitStat{Ahead: s.Ahead, Files: s.Files, Added: s.Added, Deleted: s.Deleted, LastCommit: s.LastCommit}
+	return &GitStat{Ahead: s.Ahead, Files: s.Files, Added: s.Added, Deleted: s.Deleted, LastCommit: s.LastCommit, Touched: s.Touched}
 }
 
 func (s Suggestions) empty() bool { return len(s.Fork) == 0 && len(s.Redeploy) == 0 }

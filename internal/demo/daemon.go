@@ -139,6 +139,7 @@ func (d *Daemon) addProject(p project) {
 			if b == "feat/billing" {
 				ov.Suggestions = &controller.Suggestions{Fork: map[string]string{"api": "api/ changed"}}
 			}
+			ov.Git = d.gitStat(b)
 			if hasService(base, "db") {
 				name := strings.ReplaceAll(p.name, "-", "_")
 				ov.Databases = []controller.DatabaseStatus{{Service: "db", Engine: "postgres", Mode: "copy", Name: name + "__" + strings.NewReplacer("/", "_", "-", "_").Replace(b),
@@ -147,6 +148,18 @@ func (d *Daemon) addProject(p project) {
 		}
 		d.statuses[id] = ov
 	}
+}
+
+// gitStat is how far a worktree has moved from main. chore/deps-bump was
+// merged days ago and nobody has touched it since, so the Map calls it
+// stale; the others have work of their own from this morning.
+func (d *Daemon) gitStat(branch string) *controller.GitStat {
+	if branch == "chore/deps-bump" {
+		t := d.started.Add(-5 * 24 * time.Hour)
+		return &controller.GitStat{LastCommit: t, Touched: t}
+	}
+	t := d.started.Add(-2 * time.Hour)
+	return &controller.GitStat{Ahead: 2, Files: 3, Added: 48, Deleted: 11, LastCommit: t, Touched: t}
 }
 
 // baseServices spreads a project's base containers over its machines:

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"displacer.sh/displacer/internal/compose"
 )
@@ -168,5 +169,22 @@ func TestNumstat_TextAndBinary_TotalsLines(t *testing.T) {
 	a, d := numstat("10\t2\tsrc/a.go\n-\t-\tlogo.png\n3\t0\tREADME.md\n")
 	if a != 13 || d != 2 {
 		t.Errorf("numstat = +%d -%d, want +13 -2", a, d)
+	}
+}
+
+func TestTouched_ChangedFile_IsItsTime(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	last := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	write(t, filepath.Join(dir, "a.go"), "x\n")
+	later := last.Add(48 * time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "a.go"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	if got := touched(dir, nil, last); !got.Equal(last) {
+		t.Errorf("no paths: touched = %v, want %v", got, last)
+	}
+	if got := touched(dir, []string{"a.go", "gone.go"}, last); !got.Equal(later) {
+		t.Errorf("touched = %v, want %v", got, later)
 	}
 }

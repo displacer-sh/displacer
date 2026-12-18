@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/instance"
@@ -128,7 +129,7 @@ func mapInputsOf(ctx context.Context, b Backend, id string) (mapInputs, error) {
 		return mapInputs{}, err
 	}
 	in := b.Info()
-	src := mapInputs{in: in, base: st, rates: b.EdgeRates(id), extra: b.MapExtra(st.Project),
+	src := mapInputs{in: in, base: st, rates: b.EdgeRates(id), extra: b.MapExtra(st.Project), now: time.Now(),
 		hostOf: func(machine string, local bool) string {
 			if local {
 				return localHost()

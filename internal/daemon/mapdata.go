@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"time"
 
 	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/maplayout"
@@ -33,6 +34,7 @@ type mapInputs struct {
 	rates    map[[2]string]Rate
 	extra    MapExtra
 	hostOf   func(machine string, local bool) string // a machine's host mark key
+	now      time.Time                               // when it is read: staleness counts from it
 }
 
 // wtHues are the worktrees' colours, in order; past them a worktree is grey.
@@ -86,7 +88,11 @@ func buildMap(src mapInputs) (maplayout.Input, MapDecor) {
 			hue = wtHues[n]
 		}
 		n++
-		d.Worktrees = append(d.Worktrees, b.worktree(ov, hue, agents[ov.ID]))
+		row := b.worktree(ov, hue, agents[ov.ID])
+		if row.Stale, row.StaleReason = staleOf(ov, row, src.now); row.Stale {
+			d.Stale++
+		}
+		d.Worktrees = append(d.Worktrees, row)
 	}
 	shown := map[string]bool{}
 	for _, name := range machines.order {

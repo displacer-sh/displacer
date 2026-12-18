@@ -2,6 +2,9 @@
 The worktree strip: main on its own as the base, then the project's
 worktrees, each saying what it is (its branch, or its checkout), what it runs
 of its own, and its coding agent. Folded, it's a strip of colour bars.
+It stays open until its chevron or Escape closes it (views/Map.svelte). Worktrees
+the daemon judged stale are left out until the person shows them, which is
+remembered per project; the filter always searches them all.
 -->
 <script lang="ts">
   import { post } from "../api/client";
@@ -21,8 +24,13 @@ of its own, and its coding agent. Folded, it's a strip of colour bars.
     expanded,
     ontoggle,
     onopen,
-  }: { canvas: MapCanvas | null; project: string; expanded: boolean; ontoggle: () => void; onopen: () => void } =
-    $props();
+  }: {
+    canvas: MapCanvas | null;
+    project: string;
+    expanded: boolean;
+    ontoggle: () => void;
+    onopen: () => void;
+  } = $props();
 
   const EXPLAINED = "map-worktrees";
   const view = $derived.by(() => {
@@ -35,15 +43,39 @@ of its own, and its coding agent. Folded, it's a strip of colour bars.
   const main = $derived(view?.worktrees.find((w) => w.main));
   const others = $derived(view?.worktrees.filter((w) => !w.main) ?? []);
   const total = $derived(others.length + (view?.idle ?? 0));
+  const stale = $derived(others.filter((w) => w.stale).length);
   let q = $state("");
+  const staleKey = $derived("displacer-map-stale:" + project);
+  let showStale = $state(false);
+  $effect(() => {
+    showStale = readStale(staleKey);
+  });
   let closed = $state(false);
   const explained = $derived(closed || (fleet.prefs.value?.dismissed ?? []).includes(EXPLAINED));
   let syncing = $state<string | null>(null);
 
   const match = (w: MapWorktree) => {
     const f = q.trim().toLowerCase();
-    return !f || w.main || w.branch.toLowerCase().includes(f) || w.key.toLowerCase().includes(f);
+    if (!f) return w.main || showStale || !w.stale || w.key === sel;
+    return w.main || w.branch.toLowerCase().includes(f) || w.key.toLowerCase().includes(f);
   };
+
+  function readStale(key: string): boolean {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function toggleStale() {
+    showStale = !showStale;
+    try {
+      localStorage.setItem(staleKey, showStale ? "1" : "0");
+    } catch {
+      /* storage is unavailable: the choice lasts this page only */
+    }
+  }
 
   async function dismiss() {
     closed = true;
@@ -78,7 +110,14 @@ of its own, and its coding agent. Folded, it's a strip of colour bars.
 {/snippet}
 
 {#snippet row(w: MapWorktree)}
-  <label class="wt hue-{w.hue}" class:main={w.main} data-key={w.key} hidden={!match(w)}>
+  <label
+    class="wt hue-{w.hue}"
+    class:main={w.main}
+    class:stale={w.stale}
+    data-key={w.key}
+    hidden={!match(w)}
+    title={w.staleReason ?? null}
+  >
     <input
       class="sr"
       type="radio"
@@ -181,6 +220,13 @@ of its own, and its coding agent. Folded, it's a strip of colour bars.
             Agents' worktrees show here
           </span>
         </div>
+      {/if}
+      {#if stale && !q.trim()}
+        <button class="wt fold wstale" type="button" aria-expanded={showStale} onclick={toggleStale}>
+          <span class="chev">{@html icon("chevron-right")}</span><span>
+            {showStale ? "Hide stale" : "Show " + count(stale, "stale worktree")}
+          </span>
+        </button>
       {/if}
       {#if view.idle}
         <a class="wt fold" href={paths.activity(view.id)}>

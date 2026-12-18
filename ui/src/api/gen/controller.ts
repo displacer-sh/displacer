@@ -117,6 +117,7 @@ export interface GitStat {
   added: number /* int */;
   deleted: number /* int */;
   lastCommit?: string /* RFC 3339 */;
+  touched?: string /* RFC 3339 */; // the last sign of work in it (changes.Stat)
 }
 /**
  * SyncResult is what Sync did.
