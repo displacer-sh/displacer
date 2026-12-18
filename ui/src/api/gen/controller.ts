@@ -546,6 +546,10 @@ export interface HTTPRoute {
 }
 
 //////////
+// source: hostnet.go
+
+
+//////////
 // source: localnode.go
 
 /**
@@ -831,6 +835,11 @@ export interface ServiceStatus {
    * (network_mode: service:X): it runs and moves with that one.
    */
   networkOf?: string;
+  /**
+   * NetworkMode is "host" for a service in its machine's own network,
+   * which moves only when shifted, and "none" for one with no network.
+   */
+  networkMode?: string;
   /**
    * Own: the project shares this service with a team, but this person
    * (or this worktree) runs a server of their own (`team own`).

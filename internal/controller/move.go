@@ -25,8 +25,12 @@ const maxHold = 10 * time.Minute
 func (c *Controller) moveWithData(ctx context.Context, res PlaceResult, m *volumeMove) (PlaceResult, error) {
 	svc, from, to := m.svc, m.from, m.to
 	ch := Change{Kind: ChangeMove, Service: svc, From: from, To: to, Outcome: OutcomeStarted}
-	c.changed(ch, "%s: moving to %s with its data: %d volume(s), %s; it pauses while they copy",
-		svc, to, len(m.volumes), HumanBytes(m.total()))
+	if len(m.volumes) == 0 { // a host-networked service (hostnet.go)
+		c.changed(ch, "%s: moving to %s; it pauses while it stops on %s, since it runs with host networking", svc, to, from)
+	} else {
+		c.changed(ch, "%s: moving to %s with its data: %d volume(s), %s; it pauses while they copy",
+			svc, to, len(m.volumes), HumanBytes(m.total()))
+	}
 	if err := c.prepareImage(ctx, svc, to); err != nil {
 		ch.Outcome, ch.Step, ch.Error = OutcomeFailed, "image", err.Error()
 		c.changed(ch, "%s: failed before stopping it: %v", svc, err)
@@ -72,7 +76,11 @@ func (c *Controller) moveWithData(ctx context.Context, res PlaceResult, m *volum
 	}
 	res.Notes = append(res.Notes, c.removeVolumes(ctx, from, m.volumes)...)
 	ch.Outcome = OutcomeDone
-	c.changed(ch, "%s: moved with %s of data; paused %s", svc, HumanBytes(copied), res.Paused)
+	if len(m.volumes) == 0 {
+		c.changed(ch, "%s: moved; paused %s", svc, res.Paused)
+	} else {
+		c.changed(ch, "%s: moved with %s of data; paused %s", svc, HumanBytes(copied), res.Paused)
+	}
 	return res, c.saveState()
 }
 
@@ -167,7 +175,7 @@ func (c *Controller) release(ctx context.Context, svc string) {
 	for _, sl := range sortedKeys(p.slots) {
 		w := p.slots[sl]
 		n, s := splitSlot(sl)
-		if s != svc || w.real {
+		if s != svc || !w.proxied() {
 			continue
 		}
 		if err := c.nodeFor(n).RunProxy(ctx, c.proxySpec(svc, w)); err != nil {

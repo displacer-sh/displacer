@@ -251,6 +251,7 @@ func fromInspect(ci container.InspectResponse) engine.Workload {
 			}
 		}
 	}
+	hostPorts(ci, w.Ports)
 	return w
 }
 

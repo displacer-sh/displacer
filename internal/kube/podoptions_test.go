@@ -73,12 +73,16 @@ func TestPodSpec_NoEquivalent_Refused(t *testing.T) {
 		{"pull never", engine.Options{PullPolicy: "never"}, "pull_policy never"},
 		{"bad hostname", engine.Options{Hostname: "Box_1"}, "hostname"},
 		{"another's network", engine.Options{}, "network_mode: service:X"},
+		{"host network", engine.Options{}, "network_mode host"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			s := engine.Spec{Name: "a", Image: "x", Options: tc.o}
 			if tc.name == "another's network" {
 				s.NetworkOf = "dx_demo_box_server"
+			}
+			if tc.name == "host network" {
+				s.NetworkMode = engine.NetworkHost
 			}
 			_, err := podSpec(s)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {

@@ -71,6 +71,9 @@ func (c *Controller) PlaceWith(ctx context.Context, svc, pl string, opts PlaceOp
 	if err == nil {
 		res.Notes = append(res.Notes, c.specWarnings(ctx, svc, to)...)
 	}
+	if err == nil && res.From != res.To && c.proj.Services[svc].HostNetwork() {
+		res.Notes = append(res.Notes, hostMoveNote(svc, to))
+	}
 	if err == nil && !c.IsOverlay() && res.From != res.To {
 		c.retargetOverlays(ctx)
 	}
@@ -113,6 +116,9 @@ func (c *Controller) place(ctx context.Context, svc, to string, opts PlaceOption
 			}
 		}
 		res.Notes = append(kept, notes...)
+		if m == nil && err == nil {
+			m = hostMove(c.proj.Services[svc], from, to)
+		}
 		if err != nil {
 			c.say(Event{Kind: KindMove, Service: svc, From: from, To: to, Outcome: OutcomeFailed, Error: err.Error()},
 				"%s: not moving to %s: %v", svc, to, err)
@@ -196,7 +202,7 @@ func SpecFor(p *compose.Project, id, svc string) wire.ServiceSpec {
 		Project: id, Service: svc, Image: ImageTag(id, s), Pull: s.Build == nil,
 		Cmd: s.Command, Entrypoint: s.Entrypoint, User: s.User, Env: slices.Clone(s.Env), Ports: s.Ports,
 		DependsOn: s.DependsOn, Sleep: s.Sleep, Memory: s.Memory, NanoCPUs: int64(s.CPUs * 1e9),
-		Job: s.IsJob(), Run: s.Run, NetworkOf: s.NetworkOf, Aliases: s.Aliases, Secrets: secretFiles(s),
+		Job: s.IsJob(), Run: s.Run, NetworkOf: s.NetworkOf, NetworkMode: s.NetworkMode, Aliases: s.Aliases, Secrets: secretFiles(s),
 		Conditions: dependsConditions(p, svc),
 	}
 	if s.Replicas > 1 {

@@ -128,6 +128,7 @@ var rpcCapability = map[string]string{
 	wire.MStats:          "",
 	wire.MTeamInfo:       "",
 	wire.MCaps:           "",
+	wire.MHostPorts:      policy.Run,
 	wire.MUpdate:         AdminOnly,
 }
 

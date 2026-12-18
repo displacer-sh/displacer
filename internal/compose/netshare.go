@@ -12,16 +12,16 @@ import (
 // and moves with X. NetworkOf is X.
 
 // networkOf is the service a network_mode names, "" for the project's own
-// network. host, none and container: tie a service to one machine and are
-// refused.
+// network or for host and none (hostnet.go). container: names a container
+// outside the project, which may be on any machine, and is refused.
 func networkOf(mode string) (string, error) {
 	switch {
-	case mode == "" || mode == "bridge" || mode == "default":
+	case mode == "" || mode == "bridge" || mode == "default" || mode == NetworkHost || mode == NetworkNone:
 		return "", nil
 	case strings.HasPrefix(mode, "service:"):
 		return strings.TrimPrefix(mode, "service:"), nil
 	}
-	return "", fmt.Errorf("network_mode %s: displacer runs each service on its project's own network, so it can be reached at its name wherever it runs; service:NAME is the one other mode it supports", mode)
+	return "", fmt.Errorf("network_mode %s: displacer runs each service on its project's own network, so it can be reached at its name wherever it runs; service:NAME, host and none are the other modes it supports", mode)
 }
 
 // checkNetworkOf refuses a network_mode: service:X that displacer can't
@@ -38,6 +38,8 @@ func checkNetworkOf(p *Project) error {
 			return fmt.Errorf("service %s: network_mode names unknown service %q", name, s.NetworkOf)
 		case x.Name == name:
 			return fmt.Errorf("service %s: network_mode can't name the service itself", name)
+		case x.NetworkMode != "":
+			return fmt.Errorf("service %s: network_mode names %s, which runs with network_mode %s; give %s network_mode %s too", name, x.Name, x.NetworkMode, name, x.NetworkMode)
 		case x.NetworkOf != "":
 			return fmt.Errorf("service %s: network_mode names %s, which shares %s's network itself; name %s", name, x.Name, x.NetworkOf, x.NetworkOf)
 		case len(s.Ports) > 0:

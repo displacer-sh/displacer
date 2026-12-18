@@ -36,6 +36,12 @@ type Spec struct {
 	// NetworkOf is the workload whose network this one joins, by its
 	// name: it then has no Scope, Aliases or Ports of its own.
 	NetworkOf string
+	// NetworkMode is NetworkHost for a workload in its machine's own
+	// network, which listens on the machine's Ports itself (nothing
+	// published, and Workload.Ports reports them on the machine's
+	// loopback), or NetworkNone for one with no network. Either has no
+	// Scope or Aliases. "" is the usual: in Scope.
+	NetworkMode string
 	// Scope is where the workload runs, as made by EnsureScope.
 	Scope string
 	// Aliases are the workload's names in Scope.

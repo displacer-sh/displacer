@@ -64,18 +64,24 @@ func hostPorts(published string, replicas int) ([]PortMapping, error) {
 }
 
 // applyReplicas runs one container of a job, which runs to its end once
-// per start, and of a service in another's network, whose replicas would
-// all hold the same ports there; each is warned about. A published range
-// a job had for its replicas keeps its first port.
+// per start, of a service in another's network or the host's, whose
+// replicas would all hold the same ports there, and of one with no
+// network; each is warned about. A published range a job had for its
+// replicas keeps its first port.
 func applyReplicas(p *Project) {
 	for _, name := range p.SortedNames() {
 		s := p.Services[name]
-		if s.Replicas <= 1 || !s.Follows() {
+		if s.Replicas <= 1 || !s.Follows() && s.NetworkMode == "" {
 			continue
 		}
 		why := "a one-shot job runs once"
-		if s.NetworkOf != "" {
+		switch {
+		case s.NetworkOf != "":
 			why = "it shares " + s.NetworkOf + "'s network, where replicas would hold the same ports"
+		case s.NetworkMode == NetworkHost:
+			why = "it runs with network_mode: host, where replicas would hold the same ports on its machine"
+		case s.NetworkMode == NetworkNone:
+			why = "it runs with network_mode: none, with no network for its replicas to share"
 		}
 		s.Warnings = append(s.Warnings, fmt.Sprintf("deploy.replicas: %d is not applied: %s, so it runs one container", s.Replicas, why))
 		s.Replicas = 1

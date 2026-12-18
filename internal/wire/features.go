@@ -68,6 +68,7 @@ const (
 	FeatHealthStart    = "healthStart"    // Healthcheck.StartPeriod and StartInterval
 	FeatDependsConds   = "dependsConds"   // ServiceSpec.Conditions
 	FeatReplicas       = "replicas"       // ServiceSpec.Replicas and ReplicaAliases, ContainerState.Replicas and Ready, Header.Replica
+	FeatNetworkMode    = "networkMode"    // ServiceSpec.NetworkMode, MHostPorts
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -113,6 +114,7 @@ var Features = []Feature{
 	{FeatHealthStart, 1, "0.3.4", "give a healthcheck compose's start_period and start_interval", ""},
 	{FeatDependsConds, 1, "0.3.4", "wake a sleeping service's dependencies only as far as depends_on asks", ""},
 	{FeatReplicas, 1, "0.3.4", "run a service's deploy.replicas", ""},
+	{FeatNetworkMode, 1, "0.3.4", "run a service with network_mode host or none", ""},
 }
 
 // LookupFeature returns the feature named name.

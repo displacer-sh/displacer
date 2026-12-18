@@ -54,7 +54,7 @@ func TestLoad_CantApply_Refused(t *testing.T) {
 	t.Parallel()
 	for name, svc := range map[string]string{
 		"external secret": "{image: x, secrets: [e]}",
-		"network_mode":    "{image: x, network_mode: host}",
+		"network_mode":    "{image: x, network_mode: 'container:abc'}",
 		"pid":             "{image: x, pid: host}",
 		"ipc service":     "{image: x, ipc: 'service:b'}",
 		"volumes_from":    "{image: x, volumes_from: [b]}",

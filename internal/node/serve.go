@@ -185,6 +185,13 @@ func (r *Runtime) rpc(ctx context.Context, owner, method string, params json.Raw
 		return r.ForgetBuilds(ctx, owner, p)
 	case wire.MCaps:
 		return r.Caps(), nil
+	case wire.MHostPorts:
+		var p wire.HostPortsParams
+		if err := json.Unmarshal(params, &p); err != nil {
+			return nil, err
+		}
+		p.Project = r.scope(owner, p.Project)
+		return r.HostPorts(ctx, p)
 	case wire.MTeamInfo, wire.MUseShared, wire.MSharedDatabase, wire.MTeamBase:
 		return r.teamRPC(ctx, owner, method, params)
 	case wire.MWarmImage:

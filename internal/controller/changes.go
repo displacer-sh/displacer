@@ -69,7 +69,8 @@ func (c *Controller) suggest(r changes.Report) Suggestions {
 	s := Suggestions{Fork: map[string]string{}, Redeploy: map[string]string{}}
 	may := func(svc string) bool {
 		_, sug := s.Fork[svc]
-		return !c.forks[svc] && !c.pinned[svc] && !sug && c.proj.Services[svc].Fork != compose.ForkNever
+		cs := c.proj.Services[svc] // a host-networked one forks only when asked (hostnet.go)
+		return !c.forks[svc] && !c.pinned[svc] && !sug && cs.Fork != compose.ForkNever && !cs.HostNetwork()
 	}
 	for _, svc := range r.Changed() {
 		if may(svc) {

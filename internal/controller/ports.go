@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/wire"
 )
 
@@ -152,7 +153,7 @@ func (c *Controller) surveyAtUp(ctx context.Context, p plan) error {
 // on none on node n, whose build doesn't report its image's. "" if not.
 func (c *Controller) imagePortsNote(svc, n string, v NodeVersion) string {
 	s := c.proj.Services[svc]
-	if n == c.localName() || v.Has(wire.FeatImagePorts) || s == nil || len(s.Ports) > 0 || s.NetworkOf != "" || s.IsJob() {
+	if n == c.localName() || v.Has(wire.FeatImagePorts) || s == nil || len(s.Ports) > 0 || s.NetworkOf != "" || s.NetworkMode == compose.NetworkNone || s.IsJob() {
 		return ""
 	}
 	f, _ := wire.LookupFeature(wire.FeatImagePorts)

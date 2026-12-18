@@ -87,6 +87,9 @@ type Service struct {
 	// NetworkOf is the service whose network it shares (network_mode:
 	// service:X, netshare.go); "" for the project's own network.
 	NetworkOf string
+	// NetworkMode is NetworkHost or NetworkNone for a service that runs
+	// outside the project's network (hostnet.go); "" for the rest.
+	NetworkMode string
 	// Aliases are the service's other names in its project's network:
 	// its container_name. displacer names the container itself, but other
 	// services may reach this one by that name.

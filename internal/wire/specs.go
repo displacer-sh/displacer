@@ -52,6 +52,11 @@ type ServiceSpec struct {
 	// same node, with no ports of its own. A node without FeatNetworkOf is
 	// refused it.
 	NetworkOf string `json:"networkOf,omitempty"`
+	// NetworkMode is "host" for a service in its machine's own network,
+	// reached on the machine's ports, and "none" for one with no network
+	// (compose's network_mode); "" for the project's network. A node
+	// without FeatNetworkMode is refused it.
+	NetworkMode string `json:"networkMode,omitempty"`
 	// Aliases are the service's other names in its project's network
 	// (its compose container_name). A node without FeatAliases gets the
 	// spec without them: the service runs, reached by its name alone.

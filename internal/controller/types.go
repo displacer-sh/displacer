@@ -96,6 +96,9 @@ type ServiceStatus struct {
 	// NetworkOf is the service whose network this one shares
 	// (network_mode: service:X): it runs and moves with that one.
 	NetworkOf string `json:"networkOf,omitempty"`
+	// NetworkMode is "host" for a service in its machine's own network,
+	// which moves only when shifted, and "none" for one with no network.
+	NetworkMode string `json:"networkMode,omitempty"`
 	// Own: the project shares this service with a team, but this person
 	// (or this worktree) runs a server of their own (`team own`).
 	Own bool `json:"own,omitempty"`

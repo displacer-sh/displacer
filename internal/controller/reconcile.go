@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/wire"
 )
 
@@ -19,12 +20,18 @@ func splitSlot(sl string) (n, svc string) {
 // want is what one slot should hold: the real container, or a proxy to
 // instance proj on node target.
 type want struct {
-	real   bool
-	target string // proxy: node to forward to
-	proj   string // proxy: instance to reach there
+	real bool
+	// standIn: the real container and, beside it, a proxy to it, for a
+	// service with no name of its own on the project's network (hostnet.go).
+	standIn bool
+	target  string // proxy: node to forward to
+	proj    string // proxy: instance to reach there
 }
 
 func (w want) key() string { return w.target + "|" + w.proj }
+
+// proxied reports whether the slot has a proxy.
+func (w want) proxied() bool { return !w.real || w.standIn }
 
 // plan is an instance's desired layout.
 type plan struct {
@@ -99,10 +106,14 @@ func (c *Controller) plan() plan {
 		}
 	}
 	for n := range p.used {
-		for name := range c.proj.Services {
+		for name, s := range c.proj.Services {
 			switch {
+			case s.NetworkMode == compose.NetworkNone && (!own(name) || p.placement[name] != n):
+				// no network, so no name to stand in for
 			case !own(name):
 				p.slots[slot(n, name)] = want{target: basePlacement[name], proj: c.base.id}
+			case p.placement[name] == n && s.HostNetwork():
+				p.slots[slot(n, name)] = want{real: true, standIn: true, target: n, proj: c.id}
 			case p.placement[name] == n:
 				p.slots[slot(n, name)] = want{real: true}
 			default:
@@ -128,7 +139,7 @@ func (c *Controller) ensureProxies(ctx context.Context, p plan, onlyEmpty bool) 
 
 // ensureProxy is ensureProxies for slot sl, which wants w.
 func (c *Controller) ensureProxy(ctx context.Context, sl string, w want, onlyEmpty bool) error {
-	if w.real {
+	if !w.proxied() {
 		return nil
 	}
 	pl, svc := splitSlot(sl)

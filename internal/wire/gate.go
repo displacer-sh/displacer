@@ -90,6 +90,9 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 	if s.NetworkOf != "" && !has(FeatNetworkOf) {
 		return refuse(FeatNetworkOf, "run "+s.Service+" in "+s.NetworkOf+"'s network")
 	}
+	if s.NetworkMode != "" && !has(FeatNetworkMode) {
+		return refuse(FeatNetworkMode, "run "+s.Service+" with network_mode "+s.NetworkMode)
+	}
 	if len(s.Secrets) > 0 && !has(FeatSecretFiles) {
 		return refuse(FeatSecretFiles, "run "+s.Service+" with its file secrets")
 	}

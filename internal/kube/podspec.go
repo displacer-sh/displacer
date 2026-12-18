@@ -20,6 +20,11 @@ func podSpec(s engine.Spec) (corev1.PodSpec, error) {
 	if s.NetworkOf != "" {
 		return corev1.PodSpec{}, fmt.Errorf("%s: a pod can't join another workload's network (network_mode: service:X)", s.Name)
 	}
+	if s.NetworkMode != "" {
+		// hostNetwork: true would put it on whichever cluster node the pod
+		// lands on, sharing that node's ports with everything else there.
+		return corev1.PodSpec{}, fmt.Errorf("%s: a pod doesn't run with network_mode %s here", s.Name, s.NetworkMode)
+	}
 	policy := corev1.PullAlways
 	if s.Built {
 		policy = corev1.PullIfNotPresent

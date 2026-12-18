@@ -43,6 +43,7 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 		{"aliases on a node with them", ServiceSpec{Service: "db", Aliases: []string{"app-db"}}, all, nil, "", func(s ServiceSpec) bool { return len(s.Aliases) == 1 }},
 		{"volume options on a node without them", ServiceSpec{Service: "kong", VolumeOptions: tmpfsVol}, but(FeatVolumeOptions), []string{FeatVolumeOptions}, "", func(s ServiceSpec) bool { return s.VolumeOptions == nil }},
 		{"volume options on a node with them", ServiceSpec{Service: "kong", VolumeOptions: tmpfsVol}, all, nil, "", func(s ServiceSpec) bool { return s.VolumeOptions["dx_k_prefix"].DriverOpts["type"] == "tmpfs" }},
+		{"host network on a node without it", ServiceSpec{Service: "mon", NetworkMode: "host"}, but(FeatNetworkMode), nil, FeatNetworkMode, nil},
 		{"secrets on a node without them", ServiceSpec{Service: "db", Secrets: []SecretFile{{Name: "pw", Target: "/run/secrets/pw", Data: []byte("x")}}}, but(FeatSecretFiles), nil, FeatSecretFiles, nil},
 		{"secrets on a node with them", ServiceSpec{Service: "db", Secrets: []SecretFile{{Name: "pw", Target: "/run/secrets/pw", Data: []byte("x")}}}, all, nil, "", func(s ServiceSpec) bool { return string(s.Secrets[0].Data) == "x" }},
 		{"no wait on a node without waitService: it waits, silently", ServiceSpec{Service: "api", NoWait: true}, but(FeatWaitService), nil, "", func(s ServiceSpec) bool { return !s.NoWait }},

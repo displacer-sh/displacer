@@ -71,6 +71,10 @@ func (c *Client) ContainerCreate(ctx context.Context, s ContainerSpec) (string, 
 		hc.NetworkMode = container.NetworkMode("container:" + s.NetworkOf)
 		netCfg = nil
 	}
+	if s.NetworkMode != "" { // its ports are the host's own: nothing to publish
+		hc.NetworkMode = container.NetworkMode(s.NetworkMode)
+		hc.PortBindings, netCfg = nil, nil
+	}
 	if err := applyOptions(s.Options, cfg, hc); err != nil {
 		return "", fmt.Errorf("%s: %w", s.Name, err)
 	}

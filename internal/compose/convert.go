@@ -90,6 +90,7 @@ func convert(sc types.ServiceConfig, cp *types.Project) (*Service, error) {
 	if err := applyModes(s, ext); err != nil {
 		return nil, err
 	}
+	applyNetworkMode(s, sc.NetworkMode, warn)
 	s.Memory, s.CPUs = limits(sc)
 	s.Migrate = ext.Migrate
 	if s.Database, err = database(ext.Database, s); err != nil {

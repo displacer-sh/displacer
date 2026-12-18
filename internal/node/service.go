@@ -149,6 +149,9 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) ([]stri
 		}
 		labels[LabelNetworkOf] = s.NetworkOf
 	}
+	if s.NetworkMode != "" {
+		outsideNetwork(&spec, s)
+	}
 	if s.Run != nil {
 		spec.Options = engine.Options(*s.Run)
 		spec.Options.Labels = nil
@@ -223,7 +226,7 @@ func (r *Runtime) createReplicas(ctx context.Context, spec engine.Spec, s wire.S
 // can't read leaves s.Ports as the compose file has them. A service in
 // another's network has no ports of its own.
 func (r *Runtime) addImagePorts(ctx context.Context, s *wire.ServiceSpec) {
-	if s.NetworkOf != "" {
+	if s.NetworkOf != "" || s.NetworkMode == engine.NetworkNone {
 		return
 	}
 	info, err := r.Engine.Image(ctx, s.Image)

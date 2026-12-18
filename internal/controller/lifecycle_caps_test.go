@@ -30,6 +30,9 @@ func TestCanRun_EngineCaps_RefusesWhatItCantRun(t *testing.T) {
 		{"network of a service on a cluster", compose.Service{Image: "x", NetworkOf: "server"},
 			wire.Caps{Engine: "kubernetes", Unsupported: []string{"network_mode"}}, "shares server's network"},
 		{"network of a service on docker", compose.Service{Image: "x", NetworkOf: "server"}, wire.DockerCaps, ""},
+		{"host network on a cluster", compose.Service{Image: "x", NetworkMode: compose.NetworkHost},
+			wire.Caps{Engine: "kubernetes", Unsupported: []string{"network_mode"}}, "runs with network_mode host"},
+		{"host network on docker", compose.Service{Image: "x", NetworkMode: compose.NetworkHost}, wire.DockerCaps, ""},
 		{"devices on docker", compose.Service{Image: "x", Run: &wire.RunOptions{Devices: []string{"/dev/fuse"}}}, wire.DockerCaps, ""},
 	}
 	for _, tt := range tests {

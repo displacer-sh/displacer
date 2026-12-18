@@ -71,6 +71,9 @@ const (
 	// Added with starting services together: an older agent answers
 	// "unknown method", and is never sent ServiceSpec.NoWait either.
 	MWaitService = "waitService" // Ref: wait until a started service is ready, or a job has finished
+	// Added with host networking (FeatNetworkMode): an older agent answers
+	// "unknown method", and is never sent a host-networked service either.
+	MHostPorts = "hostPorts" // HostPortsParams -> HostPorts: which of a host-networked service's ports are taken
 
 	// Mesh methods, handled by the mesh rather than the runtime.
 	MIntroduce = "introduce" // a laptop tells an agent about another agent

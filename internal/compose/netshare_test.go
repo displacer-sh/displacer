@@ -37,7 +37,7 @@ services:
 func TestLoad_NetworkOf_RefusedWhereItCantRun(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, services, want string }{
-		{"host", `a: {image: x, network_mode: host}`, "network_mode host"},
+		{"shares a host-networked one", "a: {image: x, network_mode: \"service:b\"}\n  b: {image: x, network_mode: host}", "give a network_mode host too"},
 		{"container", `a: {image: x, network_mode: "container:abc"}`, "network_mode container:abc"},
 		{"chain", "a: {image: x, network_mode: \"service:b\"}\n  b: {image: x, network_mode: \"service:c\"}\n  c: {image: x}", "shares c's network itself"},
 		{"ports", "a: {image: x, network_mode: \"service:b\", expose: [\"80\"]}\n  b: {image: x}", "no ports of its own"},

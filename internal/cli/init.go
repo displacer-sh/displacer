@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/defaults"
 )
@@ -104,6 +105,7 @@ func runInit(ctx context.Context, e *env, o initOptions) error {
 			return err
 		}
 	}
+	warnHostNetwork(p)
 	if st := e.runningStatus(ctx, ident.ID(), proj.File); st != nil {
 		printMoves(p, *st)
 	}
@@ -134,7 +136,7 @@ func (e *env) runningStatus(ctx context.Context, id, file string) *controller.St
 func printMoves(p *placementPlan, st controller.Status) {
 	first := true
 	for _, s := range st.Services {
-		if st.Base != "" && !s.Forked {
+		if st.Base != "" && !s.Forked || s.NetworkMode == compose.NetworkHost { // it moves only when shifted
 			continue
 		}
 		node := p.nodeOf(p.suggest[s.Service].Placement, st.LocalNode)

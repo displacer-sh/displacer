@@ -45,6 +45,7 @@ func (c *Controller) up(ctx context.Context) error {
 	if err := c.preparePlacements(ctx); err != nil {
 		return err
 	}
+	c.noteHostNetwork()
 	if c.IsOverlay() {
 		for _, n := range c.knownNodes() {
 			if err := c.nodeFor(n).Teardown(ctx, c.id); err != nil && !errors.Is(err, ErrNotConnected) {
@@ -248,7 +249,7 @@ func (c *Controller) validate(ctx context.Context, svc, n string) error {
 		return fmt.Errorf("%s %s, so it can only run on this machine (%s)", svc, why, c.localName())
 	}
 	if n == c.localName() {
-		return nil
+		return c.checkHostPorts(ctx, svc, n)
 	}
 	if err := c.nodes.Ensure(ctx, n); err != nil {
 		return fmt.Errorf("%s: %w", svc, err)
@@ -261,6 +262,9 @@ func (c *Controller) validate(ctx context.Context, svc, n string) error {
 		return err
 	}
 	if err := c.checkSpec(ctx, svc, n); err != nil {
+		return err
+	}
+	if err := c.checkHostPorts(ctx, svc, n); err != nil {
 		return err
 	}
 	for _, f := range c.proj.NetworkSharers(svc) { // they go where svc goes
@@ -286,6 +290,8 @@ func canRun(s *compose.Service, svc, n string, caps wire.Caps) error {
 		why = "has named volumes, and they can't be moved there yet"
 	case s.NetworkOf != "" && slices.Contains(caps.Unsupported, "network_mode"):
 		why = "shares " + s.NetworkOf + "'s network (network_mode: service:" + s.NetworkOf + ")"
+	case s.NetworkMode != "" && slices.Contains(caps.Unsupported, "network_mode"):
+		why = "runs with network_mode " + s.NetworkMode
 	case len(unsupportedBy(s, caps)) > 0:
 		why = "sets " + strings.Join(unsupportedBy(s, caps), ", ") + ", which " + caps.Engine + " can't apply"
 	default:
@@ -347,8 +353,10 @@ func (c *Controller) launch(ctx context.Context, svc, n string, noWait bool) (wa
 	}
 	built()
 	c.learnPorts(ctx, n, svc)
-	if err := tgt.RemoveProxy(ctx, wire.Ref{Project: c.id, Service: svc}); err != nil {
-		return false, err
+	if s := c.proj.Services[svc]; !s.HostNetwork() { // its stand-in here is its name (hostnet.go)
+		if err := tgt.RemoveProxy(ctx, wire.Ref{Project: c.id, Service: svc}); err != nil {
+			return false, err
+		}
 	}
 	return !spec.NoWait, c.restartSharers(ctx, svc, n)
 }

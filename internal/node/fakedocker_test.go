@@ -23,18 +23,19 @@ import (
 // containers, exec, networks, volumes and images, kept in memory.
 type fakeDocker struct {
 	mu         sync.Mutex
-	containers map[string]*fakeContainer          // by name
-	networks   map[string]map[string]string       // name -> labels
-	volumes    map[string]bool                    // names
-	images     map[string]bool                    // tags
-	exposed    map[string][]string                // tag -> its config's ExposedPorts ("5432/tcp")
-	execs      map[string]fakeExec                // by exec ID
-	psql       func(container, sql string) string // what a psql -c prints; nil: ""
-	ran        []fakeExec                         // every exec, in order
-	created    []fakeCreate                       // every container created
-	jobExit    int                                // the code a job container exits with when started
-	pulls      []fakePull                         // every image pull, in order
-	stops      []string                           // every container stopped, in order
+	containers map[string]*fakeContainer                   // by name
+	networks   map[string]map[string]string                // name -> labels
+	volumes    map[string]bool                             // names
+	images     map[string]bool                             // tags
+	exposed    map[string][]string                         // tag -> its config's ExposedPorts ("5432/tcp")
+	execs      map[string]fakeExec                         // by exec ID
+	psql       func(container, sql string) string          // what a psql -c prints; nil: ""
+	execOut    func(container string, cmd []string) string // what any other exec prints; nil: ""
+	ran        []fakeExec                                  // every exec, in order
+	created    []fakeCreate                                // every container created
+	jobExit    int                                         // the code a job container exits with when started
+	pulls      []fakePull                                  // every image pull, in order
+	stops      []string                                    // every container stopped, in order
 }
 
 // fakePull is one image pull: what was asked for, with which X-Registry-Auth,
@@ -272,6 +273,8 @@ func (f *fakeDocker) serveExec(w http.ResponseWriter, req *http.Request, parts [
 				out += f.psql(e.container, e.cmd[i+1])
 			}
 		}
+	} else if f.execOut != nil {
+		out += f.execOut(e.container, e.cmd)
 	}
 	_, _ = io.Copy(io.Discard, req.Body) // unread, it would reset the connection on close
 	conn, buf, err := w.(http.Hijacker).Hijack()

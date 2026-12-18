@@ -141,7 +141,9 @@ func placeService(ctx context.Context, cl *daemon.Client, project, svc, where st
 		return err
 	}
 	fmt.Printf("%s: %s → %s in %s\n", r.Service, r.From, r.To, time.Since(t0).Round(time.Millisecond))
-	if r.Paused != "" {
+	if r.Paused != "" && r.Copied == 0 { // nothing to copy: a host-networked service pauses anyway
+		fmt.Printf("callers waited %s\n", r.Paused)
+	} else if r.Paused != "" {
 		fmt.Printf("moved %s of volume data; callers waited %s\n", controller.HumanBytes(r.Copied), r.Paused)
 	}
 	printNotes(r.Notes)

@@ -144,7 +144,7 @@ func (c *Controller) advise(rep *changes.Report) []AdviceItem {
 // service is the base's, so neither may move.
 func (c *Controller) mayMove(svc string) bool {
 	s := c.proj.Services[svc]
-	if s.Follows() {
+	if s.Follows() || s.HostNetwork() { // a host-networked one moves only when asked (hostnet.go)
 		return false
 	}
 	if c.IsOverlay() && !c.forks[svc] {

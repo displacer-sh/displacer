@@ -80,6 +80,10 @@ func (c *Controller) HomeWith(ctx context.Context, o HomeOptions) HomeResult {
 		if from == here || !c.forked(svc) {
 			continue
 		}
+		if c.proj.Services[svc].HostNetwork() { // it moves only when shifted (hostnet.go)
+			c.event("%s stays on %s: it runs with host networking, so it moves only when you shift it", svc, from)
+			continue
+		}
 		if err := c.validate(ctx, svc, here); err != nil {
 			res.Failed = append(res.Failed, HomeFailure{Service: svc, Error: err.Error()})
 			continue
