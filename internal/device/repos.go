@@ -1,6 +1,7 @@
 package device
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -55,6 +56,11 @@ func (d *Device) reposReadable() error {
 	st, err := d.State()
 	if err != nil {
 		return err
+	}
+	if !trust.BuildAtLeast(st.MinBuild(), trust.ReposSince) && !trust.BuildAtLeast(d.o.Build, trust.ReposSince) {
+		return fmt.Errorf("repo records need displacer %s or newer on every laptop and server, and this device runs %s: "+
+			"update it, and the rest of the team, then run `displacer team min-build %s`",
+			trust.ReposSince, cmp.Or(d.o.Build, "an unnamed build"), trust.ReposSince)
 	}
 	if !trust.BuildAtLeast(st.MinBuild(), trust.ReposSince) {
 		return fmt.Errorf("older displacer builds can't read repo records and would stop reading the team's log: "+

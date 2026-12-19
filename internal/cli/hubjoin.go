@@ -36,13 +36,13 @@ by name (hub:NAME).
   displacer hub join hub.example.com:7443 9a1e...`,
 		Args: cobra.ExactArgs(2),
 		PreRun: func(cmd *cobra.Command, _ []string) {
-			defaultString(cmd, "node", &nodeName, e.nodeName())
+			defaultString(cmd, "node", &nodeName, e.runningNodeName(cmd.Context()))
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return joinHubAt(cmd.Context(), e, nodeName, args[0], args[1])
 		},
 	}
-	cmd.Flags().StringVar(&nodeName, "node", "", "this machine's node name (default $DISPLACER_NODE, else the saved name, else the hostname)")
+	cmd.Flags().StringVar(&nodeName, "node", "", "this machine's node name (default the running daemon's, else $DISPLACER_NODE, the saved name or the hostname)")
 	return cmd
 }
 

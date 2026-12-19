@@ -39,6 +39,9 @@ type Machine struct {
 	Key  PublicKey `json:"key"`
 	TLS  string    `json:"tls"`
 	Tags []string  `json:"tags"`
+	// Addr is where it listens, from machine.add's optional part: ""
+	// when it was added through the hub, or by an older build.
+	Addr string `json:"addr,omitempty"`
 }
 
 // Admin is an admin key and the person it belongs to.

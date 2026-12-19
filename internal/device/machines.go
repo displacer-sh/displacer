@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"displacer.sh/displacer/internal/pairing"
 	"displacer.sh/displacer/internal/statefile"
 	"displacer.sh/displacer/internal/trust"
 	"displacer.sh/displacer/internal/tunnel"
@@ -44,7 +45,11 @@ func (d *Device) Machines() ([]MachineInfo, error) {
 	}
 	out := []MachineInfo{}
 	for _, m := range st.Machines() {
-		out = append(out, MachineInfo{Name: m.Name, Tags: m.Tags, TLS: m.TLS, Key: m.Key.ID(), Addr: addrs[m.Name]})
+		addr, ok := addrs[m.Name]
+		if !ok {
+			addr = m.Addr // where the admin who added it reached it
+		}
+		out = append(out, MachineInfo{Name: m.Name, Tags: m.Tags, TLS: m.TLS, Key: m.Key.ID(), Addr: addr})
 	}
 	return out, nil
 }
@@ -267,6 +272,9 @@ func (d *Device) ConfirmMachine(ctx context.Context, name string, tags []string)
 		tags = []string{}
 	}
 	body := trust.MachineAddBody{Name: name, Key: of.offer.Key, TLS: of.offer.TLS, Tags: slices.Sorted(slices.Values(tags))}
+	if !strings.HasPrefix(of.addr, pairing.ViaHub) && of.addr != "" {
+		body.Optional = &trust.MachineAddOptional{Addr: of.addr}
+	}
 	if _, err := d.adminRecord(ctx, trust.KindMachineAdd, body); err != nil {
 		return MachineInfo{}, err
 	}
@@ -284,7 +292,8 @@ func (d *Device) ConfirmMachine(ctx context.Context, name string, tags []string)
 		}
 		after = recs[len(recs)-1].Seq
 	}
-	return MachineInfo{Name: name, Tags: body.Tags, TLS: body.TLS, Key: body.Key.ID(), Addr: of.addr}, nil
+	mi := MachineInfo{Name: name, Tags: body.Tags, TLS: body.TLS, Key: body.Key.ID(), Addr: of.addr}
+	return mi, d.afterAdding(ctx, name+" is in the team")
 }
 
 // TagMachine replaces a machine's tags. Admins only.
@@ -292,8 +301,10 @@ func (d *Device) TagMachine(ctx context.Context, name string, tags []string) err
 	if tags == nil {
 		tags = []string{}
 	}
-	_, err := d.adminRecord(ctx, trust.KindMachineTags, trust.MachineTagsBody{Name: name, Tags: slices.Sorted(slices.Values(tags))})
-	return err
+	if _, err := d.adminRecord(ctx, trust.KindMachineTags, trust.MachineTagsBody{Name: name, Tags: slices.Sorted(slices.Values(tags))}); err != nil {
+		return err
+	}
+	return d.afterAdding(ctx, name+" is tagged")
 }
 
 // RemoveMachine removes a machine from the team, forgets its address and

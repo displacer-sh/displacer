@@ -3,12 +3,14 @@ package cli
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
 	"displacer.sh/displacer/internal/daemon"
+	"displacer.sh/displacer/internal/trust"
 )
 
 // newEnvCmd is `displacer env`: environments, sets of variables and
@@ -173,6 +175,34 @@ func setEnv(cmd *cobra.Command, e *env, in daemon.EnvRequest) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("environment %s is at version %d, sealed to %d keys\n", v.Name, v.Version, len(v.Recipients))
+	ms, err := cl.Machines(cmd.Context())
+	if err != nil {
+		ms = nil
+	}
+	fmt.Println(sealedLine(v, ms))
 	return nil
+}
+
+// sealedLine says which machines environment v reaches by name, and how
+// many other keys (laptops, admins) it's sealed to. When its tags match
+// no machine yet it says so: it reaches one once one is added or tagged.
+func sealedLine(v trust.Env, ms []daemon.MachineView) string {
+	var names []string
+	for _, m := range ms {
+		if slices.Contains(v.Recipients, m.Key) {
+			names = append(names, m.Name)
+		}
+	}
+	others := len(v.Recipients) - len(names)
+	line := fmt.Sprintf("environment %s is at version %d", v.Name, v.Version)
+	switch {
+	case len(names) > 0:
+		line += ", sealed to machines " + strings.Join(names, ", ") + fmt.Sprintf(" and %d other keys (laptops and admins)", others)
+	case len(v.MachineTags) > 0:
+		line += fmt.Sprintf(", sealed to %d laptop and admin keys.\nNo machine is tagged %s yet: one gets it when it's added or tagged",
+			others, strings.Join(v.MachineTags, " or "))
+	default:
+		line += fmt.Sprintf(", sealed to %d laptop and admin keys. No machine is in the team yet: each gets it when it's added", others)
+	}
+	return line
 }

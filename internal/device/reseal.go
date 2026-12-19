@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"displacer.sh/displacer/internal/sealed"
 	"displacer.sh/displacer/internal/trust"
 )
 
@@ -50,31 +49,80 @@ func (d *Device) resealStale(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// resealFor seals every environment again that the key with ID id should
-// read but whose envelope doesn't name it. An admin key added after an
-// environment was set is one: without this the browser it belongs to
-// couldn't open the environments it manages until someone ran `displacer
-// env set`. The values stay as they are.
-func (d *Device) resealFor(ctx context.Context, id string) error {
+// resealMissing seals every environment again whose envelope leaves out
+// a key that should read it: a machine approved, added or tagged after
+// the environment was set, a person who joined later, an admin key added
+// later, or a policy that grants more. Without it they couldn't open what
+// they're meant to until someone ran `displacer env set NAME`. The values
+// stay as they are. It needs an admin key and does nothing without one.
+// resealMu keeps two runs (a command and the loop) from sealing the same
+// environment twice: the second finds nothing left to do.
+func (d *Device) resealMissing(ctx context.Context) error {
+	if _, err := d.adminKey(); err != nil {
+		return nil
+	}
+	d.resealMu.Lock()
+	defer d.resealMu.Unlock()
 	st, err := d.State()
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, e := range st.Envs() {
-		if slices.Contains(e.Recipients, id) {
-			continue
+		var missing []string
+		for _, r := range recipients(st, envBody(e)) {
+			if !slices.Contains(e.Recipients, r.ID) {
+				missing = append(missing, r.ID)
+			}
 		}
-		if !slices.ContainsFunc(recipients(st, envBody(e)), func(r sealed.Recipient) bool { return r.ID == id }) {
+		if len(missing) == 0 {
 			continue
 		}
 		if _, err := d.SetEnv(ctx, EnvChange{Name: e.Name}); err != nil {
 			errs = append(errs, fmt.Errorf("re-seal %s: %w", e.Name, err))
 			continue
 		}
-		d.o.Log.Info("environment re-sealed to a new key", "env", e.Name, "key", id)
+		d.o.Log.Info("environment re-sealed to new keys", "env", e.Name, "keys", missing)
 	}
 	return errors.Join(errs...)
+}
+
+// afterAdding re-seals what an addition (a machine, a device, a tag, an
+// admin key) should now reach. The addition itself already stands, so a
+// failure here says so.
+func (d *Device) afterAdding(ctx context.Context, what string) error {
+	if err := d.resealMissing(ctx); err != nil {
+		return fmt.Errorf("%s, but environments aren't sealed to it yet (an admin re-seals with `displacer env set NAME`): %w", what, err)
+	}
+	return nil
+}
+
+// resealLoop re-seals environments whenever the team's log grows, so an
+// addition made somewhere else (an admin in the web app, another admin's
+// laptop, a policy change) reaches the new keys as soon as an admin's
+// daemon sees it. A device that isn't an admin's does nothing.
+func (d *Device) resealLoop() {
+	for {
+		gen := d.changed()
+		l, err := d.teamLog()
+		if err != nil {
+			select {
+			case <-gen:
+				continue
+			case <-d.ctx.Done():
+				return
+			}
+		}
+		if err := d.resealMissing(d.ctx); err != nil {
+			d.o.Log.Info("re-seal environments", "err", err)
+		}
+		select {
+		case <-l.Changed():
+		case <-gen:
+		case <-d.ctx.Done():
+			return
+		}
+	}
 }
 
 // envBody is an environment's settings as an env.set body, for recipients.

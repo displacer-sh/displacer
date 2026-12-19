@@ -18,8 +18,9 @@ func newTeamRepoCmd(e *env) *cobra.Command {
 		Short: "Show or set which GitHub repos your servers keep checked out",
 		Long: `Your servers keep a checkout of a repo's branch only when an admin has
 signed it into the team's log. A server fetches the repo from github.com
-by the name signed here, on the branch signed here. The hub only hands
-out short-lived tokens to read it, so a hub can't point a server at
+by the name signed here, on the branch signed here, with read tokens it
+makes itself from the team's GitHub App (displacer team github create).
+No hub or control plane takes part, so neither can point a server at
 another repo, branch or host.
 
 Servers run displacer 0.4.0 or newer to read these records. Set the

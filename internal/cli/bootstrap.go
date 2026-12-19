@@ -70,6 +70,18 @@ func (e *env) runningClient() (*daemon.Client, error) {
 	return cl, nil
 }
 
+// runningNodeName is the node name the running daemon uses, so a command
+// run from a shell with other settings doesn't register this machine under
+// a second name; with no daemon running it's nodeName.
+func (e *env) runningNodeName(ctx context.Context) string {
+	if cl, err := e.runningClient(); err == nil {
+		if in, err := cl.Info(ctx); err == nil && in.Node != "" {
+			return in.Node
+		}
+	}
+	return e.nodeName()
+}
+
 // nodeName is this machine's node name: DISPLACER_NODE, else the name saved
 // when joining, else one from the hostname.
 func (e *env) nodeName() string {

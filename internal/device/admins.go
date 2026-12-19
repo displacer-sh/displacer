@@ -38,10 +38,7 @@ func (d *Device) AddAdminKey(ctx context.Context, person string, key trust.Publi
 	if _, err := d.record(ctx, root, trust.KindAdminAdd, trust.AdminBody{Person: person, Key: key}, appendSend); err != nil {
 		return err
 	}
-	if err := d.resealFor(ctx, key.ID()); err != nil {
-		return fmt.Errorf("the key is added, but environments aren't sealed to it yet: %w", err)
-	}
-	return nil
+	return d.afterAdding(ctx, "the key is added")
 }
 
 // RemoveAdminKey stops the admin key with ID id being one, signed with

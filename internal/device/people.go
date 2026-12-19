@@ -173,8 +173,10 @@ func (d *Device) Approve(ctx context.Context, id int64, tags []string) (wire.Ctl
 		return e, fmt.Errorf("request %d is for a %s", id, e.Kind)
 	}
 	send := func(ctx context.Context, c control.Client, r trust.Record) error { return c.Approve(ctx, id, r) }
-	_, err = d.record(ctx, k, kind, body, send)
-	return e, err
+	if _, err = d.record(ctx, k, kind, body, send); err != nil {
+		return e, err
+	}
+	return e, d.afterAdding(ctx, e.Name+" is approved")
 }
 
 // Refuse refuses a pending request. The control plane decides who may.

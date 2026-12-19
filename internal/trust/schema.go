@@ -150,3 +150,22 @@ func splitBody(r Record, known int) ([]byte, error) {
 	}
 	return json.Marshal(top)
 }
+
+// DecodeOptional decodes the "optional" object of r's body into v, taking
+// the fields v has and skipping the rest, as an older reader would skip
+// them all. A body without one leaves v as it is. A malformed one is an
+// error; callers that may ignore it do.
+func DecodeOptional(r Record, v any) error {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(r.Body, &top); err != nil {
+		return fmt.Errorf("%w: record %d: %s body is not a JSON object", ErrInvalid, r.Seq, r.Kind)
+	}
+	raw, ok := top[bodyOptional]
+	if !ok {
+		return nil
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		return fmt.Errorf("%w: record %d: %s body: optional: %w", ErrInvalid, r.Seq, r.Kind, err)
+	}
+	return nil
+}

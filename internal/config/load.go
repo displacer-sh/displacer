@@ -204,8 +204,8 @@ func (c Config) validateAgentEngine(p *problems) {
 	}
 }
 
-// validateUpdateAndHub checks the GitHub URLs, the release channel, the
-// hub's webhook listener and the agent's hub token.
+// validateUpdateAndHub checks the GitHub URLs, the release channel and
+// the agent's hub token.
 func (c Config) validateUpdateAndHub(p *problems) {
 	for v, u := range map[string]string{"DISPLACER_GITHUB_API_URL": c.Hub.GitHubAPI, "DISPLACER_GITHUB_URL": c.Hub.GitHubWeb} {
 		if pu, err := url.Parse(u); err != nil || (pu.Scheme != "https" && pu.Scheme != "http") || pu.Host == "" {

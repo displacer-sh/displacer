@@ -96,8 +96,17 @@
       />
     </label>
     <label class="sf">
-      <span>Fingerprint <span class="s">optional</span></span>
-      <input class="fld" name="fp" spellcheck="false" autocomplete="off" bind:value={fp} />
+      <span>
+        Fingerprint <span class="s">{control.startsWith("hub:") ? "required through a hub" : "recommended"}</span>
+      </span>
+      <input
+        class="fld"
+        name="fp"
+        spellcheck="false"
+        autocomplete="off"
+        required={control.startsWith("hub:")}
+        bind:value={fp}
+      />
     </label>
     {#if err}<p class="err" role="alert">{err}</p>{/if}
     <div class="sheet-acts">
@@ -126,8 +135,17 @@
       />
     </label>
     <label class="sf">
-      <span>Fingerprint <span class="s">optional</span></span>
-      <input class="fld" name="fp" spellcheck="false" autocomplete="off" bind:value={fp} />
+      <span>
+        Fingerprint <span class="s">{control.startsWith("hub:") ? "required through a hub" : "recommended"}</span>
+      </span>
+      <input
+        class="fld"
+        name="fp"
+        spellcheck="false"
+        autocomplete="off"
+        required={control.startsWith("hub:")}
+        bind:value={fp}
+      />
     </label>
     {#if err}<p class="err" role="alert">{err}</p>{/if}
     <div class="sheet-acts">

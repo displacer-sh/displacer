@@ -164,9 +164,9 @@ func enrollMachine(ctx context.Context, o agentOpts, mach *machine.Machine, m *m
 	if err != nil {
 		return fmt.Errorf("control plane %s: %w", ci.Name, err)
 	}
-	fmt.Printf("asked to join team %s through control plane %s; waiting for an admin to approve\n", team, ci.Name)
 	return mach.Join(ctx, c, machine.JoinOptions{Team: team, Code: o.join, Control: ci,
 		Words: func(w []string) {
+			fmt.Printf("asked to join team %s through control plane %s; waiting for an admin to approve\n", team, ci.Name)
 			fmt.Printf("\nthe admin's screen must show these words for this machine:\n\n    %s\n\n", strings.Join(w, " "))
 		}})
 }

@@ -94,6 +94,17 @@ type MachineAddBody struct {
 	Key  PublicKey `json:"key"`
 	TLS  string    `json:"tls"`
 	Tags []string  `json:"tags"`
+	// Optional holds what an older build may skip. Readers take it from
+	// the record with [DecodeOptional]; DecodeBody leaves it nil.
+	Optional *MachineAddOptional `json:"optional,omitempty"`
+}
+
+// MachineAddOptional is what machine.add carries that older builds skip.
+type MachineAddOptional struct {
+	// Addr is where the machine listens (host:port), as the admin who
+	// added it reached it, so every laptop in the team can reach it
+	// directly. "" for a machine reached only through the hub.
+	Addr string `json:"addr,omitempty"`
 }
 
 // MachineTagsBody replaces a machine's tags.

@@ -59,6 +59,7 @@ type Device struct {
 	o Options
 
 	mu       sync.Mutex
+	resealMu sync.Mutex // one re-seal at a time: resealMissing
 	key      trust.Key
 	log      *teamlog.Log // nil until in a team
 	team     TeamFile
@@ -158,6 +159,7 @@ func (d *Device) Start() {
 	d.renewSoon()
 	d.wg.Go(d.renewLoop)
 	d.wg.Go(d.pushLoop)
+	d.wg.Go(d.resealLoop)
 	d.mu.Lock()
 	j := d.joining
 	d.mu.Unlock()

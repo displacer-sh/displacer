@@ -83,6 +83,10 @@ func applyMachineAdd(s *State, r Record, g signer) (func(), error) {
 		return nil, invalid(r, "TLS fingerprint %s is already in use", b.TLS)
 	}
 	m := Machine{Name: b.Name, Key: b.Key.clone(), TLS: b.TLS, Tags: slices.Clone(b.Tags)}
+	var opt MachineAddOptional
+	if DecodeOptional(r, &opt) == nil {
+		m.Addr = opt.Addr
+	}
 	return func() { s.machines[b.Name] = m }, nil
 }
 
