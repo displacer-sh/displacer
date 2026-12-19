@@ -66,9 +66,6 @@ func TestCreate_TeamOfOne_RecordsVerifyAndCertIs24h(t *testing.T) {
 	if info, _ := os.Stat(filepath.Join(d.o.Dir, controlDir)); info.Mode().Perm() != 0o700 {
 		t.Errorf("control dir mode %v", info.Mode())
 	}
-	if err := d.Create(t.Context(), CreateOptions{Name: "again", Identity: "olive@acme.dev"}); !errors.Is(err, ErrInTeam) {
-		t.Errorf("second create: %v", err)
-	}
 }
 
 func TestOpen_Restart_ReloadsTeamAndControlPlane(t *testing.T) {
@@ -171,5 +168,22 @@ func TestLeave_TeamOfOne_ForgetsTeamAndKey(t *testing.T) {
 	}
 	if err := d.Create(t.Context(), CreateOptions{Name: "new", Identity: "olive@acme.dev"}); err != nil {
 		t.Errorf("create after leave: %v", err)
+	}
+}
+
+func TestCreate_InTeamOfOne_LeavesItOnlyIfUntouched(t *testing.T) {
+	t.Parallel()
+	d := soloDevice(t, nil)
+	if err := d.Create(t.Context(), CreateOptions{Name: "acme", Identity: "a@acme.dev"}); err != nil {
+		t.Fatalf("Create over an untouched team of one: %v", err)
+	}
+	if s, err := d.Summary(); err != nil || s.Name != "acme" {
+		t.Fatalf("team after Create: %+v, %v", s, err)
+	}
+	if err := d.SetPolicy(t.Context(), "grants: []\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Create(t.Context(), CreateOptions{Name: "other", Identity: "a@acme.dev"}); !errors.Is(err, ErrInTeam) {
+		t.Fatalf("Create over a used team = %v; want ErrInTeam", err)
 	}
 }

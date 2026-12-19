@@ -17,10 +17,11 @@ import (
 func TestHubUpdateRPCs_Callers_RefusedOrAnswered(t *testing.T) {
 	t.Parallel()
 	tokens := mesh.NewFileNodeTokens(filepath.Join(t.TempDir(), "node-tokens.json"))
-	if _, err := tokens.Mint("vm", "laptop", time.Now().Add(time.Hour)); err != nil {
+	tok, err := tokens.Mint("vm", "laptop", time.Now().Add(time.Hour))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tokens.Spend("vm"); err != nil {
+	if err := tokens.Spend("vm", tok); err != nil {
 		t.Fatal(err)
 	}
 	broken := &selfUpdates{what: "hub", broken: release.ErrNoKeys, log: slog.New(slog.DiscardHandler)}

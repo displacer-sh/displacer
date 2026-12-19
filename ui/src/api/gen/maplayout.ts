@@ -357,10 +357,14 @@ export interface Host {
 }
 /**
  * Hub is the team's hub; On names the host it runs on, if it is one.
+ * Centre lays the map out round it as a star (see isStar) whatever the
+ * links pull: a map of who connects to the hub, as the web app's Hub page
+ * draws, rather than of who talks to whom.
  */
 export interface Hub {
   id: string;
   on?: string;
+  centre?: boolean;
 }
 /**
  * Container is one running service of one instance, e.g. "api.feat-billing".

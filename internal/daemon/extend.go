@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"displacer.sh/displacer/internal/device"
 	"displacer.sh/displacer/internal/trust"
@@ -33,6 +34,11 @@ type Host interface {
 	Joined()
 	// Note records an event for the CLI, the app and the event log.
 	Note(format string, args ...any)
+	// HubPass is a one-time pass onto this laptop's hub for a teammate,
+	// good until expires; nil when this laptop isn't on a hub.
+	HubPass(ctx context.Context, expires time.Time) (*device.HubPass, error)
+	// JoinHub puts this laptop on the hub a pass names.
+	JoinHub(ctx context.Context, pass device.HubPass) error
 }
 
 // Extend adds exts' routes to the socket API Run serves.

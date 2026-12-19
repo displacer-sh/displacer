@@ -27,17 +27,21 @@ const nodeTokensFile = "node-tokens.json"
 // hubNodeTokenRPC answers MHubNodeToken for members. A node that itself
 // joined with a node token (a server `machine new` made) may not mint, so
 // a compromised server can't let others in. Nor may anyone mint a name
-// that's pinned already: it belongs to the node that registered it.
+// that's pinned already: it belongs to the node that registered it. An
+// open token (a teammate's invite) names no node.
 func hubNodeTokenRPC(hubName string, tokens *mesh.FileNodeTokens, pins *mesh.FilePins) mesh.RPC {
 	serve := func(_ context.Context, p *tunnel.Peer, params json.RawMessage) (any, error) {
 		var in wire.HubNodeTokenParams
 		if err := json.Unmarshal(params, &in); err != nil {
 			return nil, err
 		}
-		if !tunnel.ValidName(in.Name) || in.Name == hubName {
-			return nil, fmt.Errorf("%q can't be a node name here", in.Name)
-		}
 		if in.Revoke {
+			if in.Open {
+				return nil, errors.New("an open token isn't revoked: it expires with its invite")
+			}
+			if !tunnel.ValidName(in.Name) {
+				return nil, fmt.Errorf("%q can't be a node name here", in.Name)
+			}
 			return wire.HubNodeToken{Name: in.Name}, tokens.Revoke(in.Name, p.Name)
 		}
 		if joined, err := tokens.JoinedWithToken(p.Name); err != nil || joined {
@@ -45,6 +49,16 @@ func hubNodeTokenRPC(hubName string, tokens *mesh.FileNodeTokens, pins *mesh.Fil
 				err = errors.New("a server that joined with a one-time token can't ask for more")
 			}
 			return nil, err
+		}
+		if in.Open {
+			tok, err := tokens.MintOpen(p.Name, in.Expires)
+			if err != nil {
+				return nil, err
+			}
+			return wire.HubNodeToken{Token: tok, Expires: in.Expires.UTC()}, nil
+		}
+		if !tunnel.ValidName(in.Name) || in.Name == hubName {
+			return nil, fmt.Errorf("%q can't be a node name here", in.Name)
 		}
 		if fp, err := pins.Fingerprint(in.Name); err != nil || fp != "" {
 			if err == nil {

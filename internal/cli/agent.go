@@ -51,7 +51,7 @@ admin's laptop with displacer machine add, and check the words match. Or
 enroll it through the team's control plane with a one-time code an admin
 made for it:
 
-  displacer agent --join CODE --team TEAM --control HOST:PORT --control-fp FINGERPRINT
+  displacer agent --name NAME --join CODE --team TEAM --control HOST:PORT --control-fp FINGERPRINT
 
 It listens on --listen, joins a hub with --hub, or both. Behind NAT with no
 open port:

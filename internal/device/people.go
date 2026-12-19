@@ -23,6 +23,12 @@ type Invitation struct {
 	Expires time.Time `json:"expires"`
 	// Control is the control plane the code is good with.
 	Control ControlRef `json:"control"`
+	// Token is the whole invite as one string (InviteToken), for a
+	// person's device; "" for a machine.
+	Token string `json:"token,omitempty"`
+	// NoHub says why Token carries no pass onto the team's hub, when the
+	// inviter is on one and couldn't get a pass.
+	NoHub string `json:"noHub,omitempty"`
 }
 
 // Invite adds a person if the team doesn't have them yet, and makes a

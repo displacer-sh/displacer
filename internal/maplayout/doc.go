@@ -50,7 +50,7 @@
 // point, so all slots share one lattice.
 //
 // A star is a map whose hub pulls harder than any host: its hosts reach
-// each other mostly through it. There the hub stands first, at the
+// each other mostly through it. A hub marked Centre always makes one. There the hub stands first, at the
 // origin, and the hosts take its sides in a fixed order (see starDirs),
 // each drawn to the side beside the hosts it links to, and stand as near
 // their ray as they can, so every leg is short, straight and square to

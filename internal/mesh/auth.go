@@ -23,23 +23,28 @@ func (m *Mesh) serverConfig() tunnel.ServerConfig {
 	cfg := tunnel.ServerConfig{Identity: m.cfg.Identity, Name: m.cfg.Name, Token: m.cfg.Token, Authorize: m.authorize,
 		Version: m.cfg.Version}
 	if m.cfg.Role == RoleHub && m.cfg.NodeTokens != nil && m.cfg.Pins != nil {
-		cfg.NodeToken, cfg.AuthorizeNode = m.cfg.NodeTokens.Token, m.authorizeNode
+		cfg.NodeTokens, cfg.AuthorizeNode = m.cfg.NodeTokens.Tokens, m.authorizeNode
 	}
 	return cfg
 }
 
-// authorizeNode registers a node that proved its name's one-time token
-// (hubs). It pins the name to the node's certificate and spends the token,
-// so from then on only that certificate gets the name.
-func (m *Mesh) authorizeNode(h wire.Hello, fp string) (tunnel.Auth, error) {
+// authorizeNode registers a node that proved a one-time token, its name's
+// or an open one (hubs). It pins the name to the node's certificate and
+// spends the token, so from then on only that certificate gets the name.
+func (m *Mesh) authorizeNode(h wire.Hello, fp, token string) (tunnel.Auth, error) {
 	auth := tunnel.Auth{STUN: m.cfg.STUNPort}
 	if err := m.nameFree(h.Node, fp); err != nil {
 		return auth, err
 	}
-	if err := m.cfg.Pins.Pin(h.Node, fp); err != nil {
+	if pinned, err := m.cfg.Pins.Fingerprint(h.Node); err != nil {
+		return auth, err
+	} else if pinned != "" && pinned != fp {
+		return auth, fmt.Errorf("node name %q is registered with another certificate; choose another name", h.Node)
+	}
+	if err := m.cfg.NodeTokens.Spend(h.Node, token); err != nil {
 		return auth, err
 	}
-	if err := m.cfg.NodeTokens.Spend(h.Node); err != nil {
+	if err := m.cfg.Pins.Pin(h.Node, fp); err != nil {
 		return auth, err
 	}
 	m.cfg.Log.Info("node registered with its one-time token", "node", h.Node, "fingerprint", fp)

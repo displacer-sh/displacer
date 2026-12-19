@@ -42,9 +42,13 @@ type Host struct {
 }
 
 // Hub is the team's hub; On names the host it runs on, if it is one.
+// Centre lays the map out round it as a star (see isStar) whatever the
+// links pull: a map of who connects to the hub, as the web app's Hub page
+// draws, rather than of who talks to whom.
 type Hub struct {
-	ID string `json:"id"`
-	On string `json:"on,omitempty"`
+	ID     string `json:"id"`
+	On     string `json:"on,omitempty"`
+	Centre bool   `json:"centre,omitempty"`
 }
 
 // Container is one running service of one instance, e.g. "api.feat-billing".

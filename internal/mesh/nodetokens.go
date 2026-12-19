@@ -13,16 +13,18 @@ import (
 	"displacer.sh/displacer/internal/statefile"
 )
 
-// NodeTokens are a hub's one-time tokens, each for one node name
-// (`displacer machine new`). The shared hub token lets a node register
-// under any free name and never expires. A node token lets only its name
-// register, once, until it expires. After that the hub admits the node by
-// the certificate its name is pinned to ([Pins]).
+// NodeTokens are a hub's one-time tokens. The shared hub token lets a node
+// register under any free name and never expires. A node token lets only
+// its name register (a new server, `displacer machine new`), once, until
+// it expires. An open token lets any one free name register once (a
+// teammate's laptop, from their invite). After that the hub admits the
+// node by the certificate its name is pinned to ([Pins]).
 type NodeTokens interface {
-	// Token is name's unspent, unexpired token, or "".
-	Token(name string) string
-	// Spend marks name's token used: name registered with it.
-	Spend(name string) error
+	// Tokens are the unspent, unexpired tokens name may register with:
+	// its own node token, if it has one, and every open token.
+	Tokens(name string) []string
+	// Spend marks token used: name registered with it.
+	Spend(name, token string) error
 }
 
 // MaxNodeTokenTTL is the longest a node token lasts, as a join credential
@@ -39,9 +41,11 @@ type nodeToken struct {
 	Spent bool   `json:"spent,omitempty"`
 }
 
-// nodeTokenDoc is the node tokens file, by node name.
+// nodeTokenDoc is the node tokens file: node tokens by node name, and
+// open tokens by an ID of their own.
 type nodeTokenDoc struct {
 	Tokens map[string]nodeToken `json:"tokens"`
+	Open   map[string]nodeToken `json:"open,omitempty"`
 }
 
 // FileNodeTokens keeps node tokens in a JSON file in the hub's state.
@@ -56,7 +60,7 @@ func NewFileNodeTokens(path string) *FileNodeTokens {
 	return &FileNodeTokens{path: path, now: time.Now}
 }
 
-// Token implements NodeTokens.
+// Token is name's unspent, unexpired node token, or "".
 func (f *FileNodeTokens) Token(name string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -71,8 +75,29 @@ func (f *FileNodeTokens) Token(name string) string {
 	return t.Token
 }
 
-// Spend implements NodeTokens.
-func (f *FileNodeTokens) Spend(name string) error {
+// Tokens implements NodeTokens.
+func (f *FileNodeTokens) Tokens(name string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, err := f.load()
+	if err != nil {
+		return nil
+	}
+	var out []string
+	if t := d.Tokens[name]; !t.Spent && t.Token != "" {
+		out = append(out, t.Token)
+	}
+	for _, t := range d.Open {
+		out = append(out, t.Token)
+	}
+	return out
+}
+
+// Spend implements NodeTokens. A node token is kept as spent, so its
+// name may not mint; an open token is dropped, and its node may mint
+// like any member. An open token can't take a name a node token holds
+// for a server on its way.
+func (f *FileNodeTokens) Spend(name, token string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, err := f.load()
@@ -80,12 +105,21 @@ func (f *FileNodeTokens) Spend(name string) error {
 		return err
 	}
 	t, ok := d.Tokens[name]
-	if !ok {
-		return fmt.Errorf("no token for %s", name)
+	switch {
+	case ok && !t.Spent && t.Token == token:
+		t.Token, t.Spent = "", true
+		d.Tokens[name] = t
+		return f.save(d)
+	case ok && !t.Spent:
+		return fmt.Errorf("the name %s is kept for a server on its way; choose another", name)
 	}
-	t.Token, t.Spent = "", true
-	d.Tokens[name] = t
-	return f.save(d)
+	for id, o := range d.Open {
+		if o.Token == token {
+			delete(d.Open, id)
+			return f.save(d)
+		}
+	}
+	return fmt.Errorf("no unspent token for %s", name)
 }
 
 // JoinedWithToken reports whether name registered with a node token. Such
@@ -105,11 +139,10 @@ func (f *FileNodeTokens) Mint(name, by string, expires time.Time) (string, error
 	if !expires.After(now) || expires.After(now.Add(MaxNodeTokenTTL)) {
 		return "", fmt.Errorf("a node token lasts up to %s", MaxNodeTokenTTL)
 	}
-	raw := make([]byte, 24)
-	if _, err := rand.Read(raw); err != nil {
+	tok, err := randomHex(24)
+	if err != nil {
 		return "", err
 	}
-	tok := hex.EncodeToString(raw)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, err := f.load()
@@ -121,6 +154,43 @@ func (f *FileNodeTokens) Mint(name, by string, expires time.Time) (string, error
 	}
 	d.Tokens[name] = nodeToken{Token: tok, Expires: expires.UTC(), By: by}
 	return tok, f.save(d)
+}
+
+// MintOpen makes an open token, which any one free name may register
+// with, good until expires, asked for by node by.
+func (f *FileNodeTokens) MintOpen(by string, expires time.Time) (string, error) {
+	now := f.now()
+	if !expires.After(now) || expires.After(now.Add(MaxNodeTokenTTL)) {
+		return "", fmt.Errorf("a node token lasts up to %s", MaxNodeTokenTTL)
+	}
+	tok, err := randomHex(24)
+	if err != nil {
+		return "", err
+	}
+	id, err := randomHex(8)
+	if err != nil {
+		return "", err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, err := f.load()
+	if err != nil {
+		return "", err
+	}
+	if d.Open == nil {
+		d.Open = map[string]nodeToken{}
+	}
+	d.Open[id] = nodeToken{Token: tok, Expires: expires.UTC(), By: by}
+	return tok, f.save(d)
+}
+
+// randomHex is n random bytes in hex.
+func randomHex(n int) (string, error) {
+	raw := make([]byte, n)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw), nil
 }
 
 // Revoke drops name's unspent token. Asked for by a node other than the
@@ -172,6 +242,11 @@ func (f *FileNodeTokens) load() (nodeTokenDoc, error) {
 	for name, t := range d.Tokens {
 		if !t.Spent && !now.Before(t.Expires) {
 			delete(d.Tokens, name)
+		}
+	}
+	for id, t := range d.Open {
+		if !now.Before(t.Expires) {
+			delete(d.Open, id)
 		}
 	}
 	return d, nil

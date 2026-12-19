@@ -13,7 +13,7 @@
 
   let join: HTMLDialogElement;
   let move: HTMLDialogElement;
-  let code = $state("");
+  let invite = $state("");
   let control = $state("");
   let fp = $state("");
   let err = $state("");
@@ -28,7 +28,6 @@
   interface Joined {
     words?: string[];
     left?: string;
-    control?: { fingerprint?: string };
   }
 
   async function submit(ev: SubmitEvent, dlg: HTMLDialogElement, send: () => Promise<void>) {
@@ -47,15 +46,9 @@
   }
 
   const doJoin = async () => {
-    const r = await post<Joined>("/v1/team/join", {
-      Code: code.trim(),
-      ControlAddr: control.trim(),
-      ControlFP: fp.trim(),
-    });
+    const r = await post<Joined>("/v1/team/join", { Invite: invite.trim() });
     const notes: string[] = [];
     if (r.left) notes.push(`Left your unused team of one, ${r.left}`);
-    if (!fp.trim() && r.control?.fingerprint)
-      notes.push(`Control plane certificate ${r.control.fingerprint}: check it with your admin`);
     toast("ok", `Asked to join. Read these words to your admin: ${(r.words ?? []).join(" ")}`, notes);
   };
 
@@ -67,46 +60,19 @@
 
 <dialog class="sheet st-sheet" id="join-sheet" bind:this={join} aria-labelledby="join-t">
   <h2 id="join-t">Join a team</h2>
-  <p class="secondary">
-    Paste the invite your admin made with <code>displacer invite</code>. You then read six words to them.
-  </p>
+  <p class="secondary">Paste the invite your admin sent you, the whole line. You then read six words to them.</p>
   <form onsubmit={(e) => submit(e, join, doJoin)}>
     <label class="sf">
-      <span>Invite code</span>
-      <input
-        class="fld"
-        name="code"
-        placeholder="TEAM:CODE"
+      <span>Invite</span>
+      <textarea
+        class="fld mono"
+        name="invite"
+        rows="4"
+        placeholder="displacer join dxi1.…"
         spellcheck="false"
         autocomplete="off"
         required
-        bind:value={code}
-      />
-    </label>
-    <label class="sf">
-      <span>Control plane</span>
-      <input
-        class="fld"
-        name="control"
-        placeholder="HOST:PORT or hub:NAME"
-        spellcheck="false"
-        autocomplete="off"
-        required
-        bind:value={control}
-      />
-    </label>
-    <label class="sf">
-      <span>
-        Fingerprint <span class="s">{control.startsWith("hub:") ? "required through a hub" : "recommended"}</span>
-      </span>
-      <input
-        class="fld"
-        name="fp"
-        spellcheck="false"
-        autocomplete="off"
-        required={control.startsWith("hub:")}
-        bind:value={fp}
-      />
+        bind:value={invite}></textarea>
     </label>
     {#if err}<p class="err" role="alert">{err}</p>{/if}
     <div class="sheet-acts">

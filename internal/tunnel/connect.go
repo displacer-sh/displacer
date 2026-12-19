@@ -76,11 +76,12 @@ type ServerConfig struct {
 	// certificate's fingerprint and whether it showed it knows Token. Its
 	// Auth is attached to the Peer.
 	Authorize func(h wire.Hello, fingerprint string, tokenOK bool) (Auth, error)
-	// NodeToken, if set, gives a token only the node named node may prove
-	// (a hub's one-time token for a new server), or "". A client that
-	// proves it, and not Token, is decided by AuthorizeNode instead.
-	NodeToken     func(node string) string
-	AuthorizeNode func(h wire.Hello, fingerprint string) (Auth, error)
+	// NodeTokens, if set, gives the tokens the node named node may prove
+	// (a hub's one-time tokens: one for a new server, open ones for a
+	// teammate's laptop). A client that proves one, and not Token, is
+	// decided by AuthorizeNode, which is told which one.
+	NodeTokens    func(node string) []string
+	AuthorizeNode func(h wire.Hello, fingerprint, token string) (Auth, error)
 	// Version, if set, is sent in place of this build's (tests).
 	Version *wire.Version
 }
@@ -218,9 +219,12 @@ func serverHello(rw io.ReadWriter, cfg ServerConfig, fp string) (wire.Hello, Aut
 	token := cfg.Token
 	tokenOK := tokenShown(hello, token, fp, cfg.Identity.Fingerprint)
 	nodeOK := false
-	if !tokenOK && cfg.NodeToken != nil && cfg.AuthorizeNode != nil && ValidName(hello.Node) {
-		if t := cfg.NodeToken(hello.Node); tokenShown(hello, t, fp, cfg.Identity.Fingerprint) {
-			token, nodeOK = t, true
+	if !tokenOK && cfg.NodeTokens != nil && cfg.AuthorizeNode != nil && ValidName(hello.Node) {
+		for _, t := range cfg.NodeTokens(hello.Node) {
+			if tokenShown(hello, t, fp, cfg.Identity.Fingerprint) {
+				token, nodeOK = t, true
+				break
+			}
 		}
 	}
 	mine := ours(cfg.Version)
@@ -233,7 +237,7 @@ func serverHello(rw io.ReadWriter, cfg ServerConfig, fp string) (wire.Hello, Aut
 	case windowErr != nil:
 		err = windowErr
 	case nodeOK:
-		auth, err = cfg.AuthorizeNode(hello, fp)
+		auth, err = cfg.AuthorizeNode(hello, fp, token)
 	default:
 		auth, err = cfg.Authorize(hello, fp, tokenOK)
 	}

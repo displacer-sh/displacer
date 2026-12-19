@@ -29,7 +29,7 @@ func TestFileNodeTokens_Lifecycle_OneUseUntilForgotten(t *testing.T) {
 	if err := f.Revoke("vm", "stranger"); err == nil || f.Token("vm") == "" {
 		t.Error("another node revoked the laptop's token")
 	}
-	if err := f.Spend("vm"); err != nil {
+	if err := f.Spend("vm", tok); err != nil {
 		t.Fatal(err)
 	}
 	if f.Token("vm") != "" {

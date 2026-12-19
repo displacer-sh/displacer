@@ -81,8 +81,7 @@ test("the team page shows its people, the hub and the team's bases", async ({ pa
 
   await page.getByRole("button", { name: "Join a team…" }).click();
   const dlg = page.getByRole("dialog", { name: "Join a team" });
-  await dlg.getByLabel("Invite code").fill("acme:abc");
-  await dlg.getByLabel("Control plane").fill("control.acme.dev:7444");
+  await dlg.getByLabel("Invite").fill("displacer join dxi1.eyJjIjoiYWNtZTphYmMifQ");
   await dlg.getByRole("button", { name: "Ask to join" }).click();
   await expect(dlg.getByRole("alert")).toContainText("the demo changes nothing");
   await dlg.getByRole("button", { name: "Cancel" }).click();

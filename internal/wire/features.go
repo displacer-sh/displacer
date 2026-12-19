@@ -53,6 +53,7 @@ const (
 	FeatUpdateNow      = "updateNow"      // MUpdate, MachineStats.Release
 	FeatAgentLogs      = "agentLogs"      // OpAgentLogs
 	FeatHubNodeTokens  = "hubNodeTokens"  // MHubNodeToken: hubs
+	FeatHubOpenTokens  = "hubOpenTokens"  // HubNodeTokenParams.Open: hubs
 	FeatHubStatus      = "hubStatus"      // MHubStatus, MGitHubStatus: hubs
 	FeatRunOptions     = "runOptions"     // ServiceSpec.Run, Caps.Unsupported
 	FeatBuildArgs      = "buildArgs"      // BuildParams.Args and Target
@@ -119,6 +120,7 @@ var Features = []Feature{
 	{FeatNetworkMode, 1, "0.3.4", "run a service with network_mode host or none", ""},
 	{FeatRestart, 1, "0.3.4", "run a service with compose's restart policy", ""},
 	{FeatHostAccess, 1, "0.3.4", "read a policy that grants host", ""},
+	{FeatHubOpenTokens, 1, "0.4.0", "make one-time tokens for a teammate's laptop (invite)", ""},
 }
 
 // LookupFeature returns the feature named name.

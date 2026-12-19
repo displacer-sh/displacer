@@ -38,10 +38,20 @@ var ErrInTeam = errors.New("this device is already in a team; `displacer team le
 // device, its admin key (the device key), the control plane's key and the
 // default policy, each appended through the control plane. A failed Create
 // removes what it left. Failing to get the first certificate afterwards
-// is only logged, since the device asks again soon.
+// is only logged, since the device asks again soon. A device in an
+// untouched team of one (the daemon makes one on its first start) leaves
+// it first, as StartJoin does. One in any other team gets [ErrInTeam].
 func (d *Device) Create(ctx context.Context, co CreateOptions) error {
-	if d.InTeam() {
+	if d.InTeam() && !d.Untouched() {
 		return ErrInTeam
+	}
+	if d.InTeam() {
+		st, _ := d.State()
+		left := st.TeamName()
+		if err := d.Leave(); err != nil {
+			return err
+		}
+		d.o.Log.Info("left the untouched team of one to create another", "team", left)
 	}
 	co.Identity = strings.ToLower(strings.TrimSpace(co.Identity))
 	if !trust.ValidIdentity(co.Identity) {

@@ -52,7 +52,13 @@ type (
 	}
 	// JoinRequest joins a team with an invitation's code, through its
 	// control plane at ControlAddr showing certificate ControlFP.
-	JoinRequest struct{ Code, ControlAddr, ControlFP string }
+	JoinRequest struct {
+		Code, ControlAddr, ControlFP string
+		// Invite is the invite as pasted, in place of the three above: a
+		// token (device.InviteToken), whose hub pass puts this laptop on
+		// the team's hub first, or an older build's whole command.
+		Invite string
+	}
 	// MoveRequest moves a team of one's control plane to ControlAddr.
 	MoveRequest struct{ ControlAddr, ControlFP string }
 	// MinBuildRequest sets the team's minimum build; "" clears it.

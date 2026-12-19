@@ -505,6 +505,14 @@ a.more-n:hover {
   width: 100%;
   height: 28px;
 }
+/* a pasted invite: one long word, broken anywhere */
+.sf textarea.fld {
+  height: auto;
+  padding: 6px 8px;
+  resize: none;
+  word-break: break-all;
+  font-size: 12px;
+}
 
 /* the hidden attribute wins over a row's or a button's display */
 .st [hidden],

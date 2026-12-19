@@ -8,9 +8,13 @@ import "slices"
 
 // isStar reports whether the hub pulls harder than any host: every host
 // reaches the others mostly through it, so the map is laid out round it.
+// A hub that asks to be the Centre always makes a star.
 func isStar(in Input, af affinity) bool {
 	if in.Hub == nil {
 		return false
+	}
+	if in.Hub.Centre {
+		return true
 	}
 	total := map[string]float64{}
 	for k, w := range af.pair {
