@@ -14,6 +14,14 @@ cpus: 6
 memory: 16GiB
 disk: 100GiB
 
+# Apple's NAT (vzNAT) carries the VM's traffic out. Lima's own network
+# (192.168.5.0/24, which stays for SSH and the port below) proxies UDP in
+# user space with a new outside port for each destination, which hole
+# punching can't get through. Apple's NAT keeps one outside port per
+# socket, so agents and laptops away from this LAN reach it p2p.
+networks:
+  - vzNAT: true
+
 mounts:
   - location: ~/.local/share/displacer
     writable: false
