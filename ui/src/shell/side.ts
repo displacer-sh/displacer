@@ -41,11 +41,14 @@ export interface SideProject {
   mapOn: boolean;
 }
 
-/** SideTeam is the team at the sidebar's foot. A team of one is "Personal". */
+/**
+ * SideTeam is the team at the sidebar's foot. Personal is working solo, as
+ * the daemon judges it: the foot then shows only the account.
+ */
 export interface SideTeam {
   name: string;
   personal: boolean;
-  /** Teams: this build joins and shares teams, so the menu offers both. */
+  /** Teams: this build joins teams, so the menu offers to join one. */
   teams: boolean;
   hasHub: boolean;
   hubDown: boolean;
@@ -112,7 +115,7 @@ export function side(x: SideInput): Side {
     all: 0,
     team: {
       name: t?.name ?? "",
-      personal: !t?.name || t.people <= 1,
+      personal: !t || t.personal,
       teams: !!t?.teams,
       hasHub: false,
       hubDown: false,

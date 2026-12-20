@@ -69,7 +69,7 @@ func (e *Engine) StandIn(ctx context.Context, s engine.StandIn) error {
 	script := engine.StandInScript(sc.TargetHost, s.Targets, s.Secret)
 	id, err := e.D.ContainerCreate(ctx, engine.Spec{
 		Name: s.Name, Image: img, Entrypoint: []string{"sh", "-c"}, Cmd: []string{script},
-		Labels: s.Labels, Scope: s.Scope, Aliases: append([]string{s.Alias}, s.Aliases...),
+		Labels: grouped(s.Labels), Scope: s.Scope, Aliases: append([]string{s.Alias}, s.Aliases...),
 	})
 	if err == nil {
 		err = e.D.ContainerStart(ctx, id)

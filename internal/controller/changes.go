@@ -2,7 +2,6 @@ package controller
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -47,15 +46,6 @@ type SyncResult struct {
 	Redeployed []string `json:"redeployed,omitempty"`
 	Duration   string   `json:"duration"`
 	Notes      []string `json:"notes,omitempty"`
-}
-
-func (c *Controller) detect(ctx context.Context) (changes.Report, error) {
-	if !c.IsOverlay() {
-		return changes.Report{}, errors.New("only a worktree overlay has changes")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	return changes.Detect(ctx, c.proj, c.base.proj)
 }
 
 // suggest works out the suggestions from a report: fork what changed,

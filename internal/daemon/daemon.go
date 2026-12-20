@@ -16,6 +16,7 @@ import (
 	"displacer.sh/displacer/internal/dockerapi"
 	"displacer.sh/displacer/internal/dockerengine"
 	"displacer.sh/displacer/internal/eventlog"
+	"displacer.sh/displacer/internal/instance"
 	"displacer.sh/displacer/internal/mesh"
 	"displacer.sh/displacer/internal/node"
 	"displacer.sh/displacer/internal/pairing"
@@ -65,7 +66,14 @@ type Daemon struct {
 	attached []attachment // servers that live as long as the daemon (see Attach)
 	snap     *Snapshot    // every instance's status, kept for clients
 	updates  *appUpdates  // what the release channel offers the app; nil without a channel
+	// detecting bounds how many worktrees run change detection (git) at
+	// once (controller.Deps.DetectSlots).
+	detecting chan struct{}
+	finder    instance.Finder // the bases' worktrees, for discovery
 }
+
+// detectAtOnce is how many worktrees may run change detection at once.
+const detectAtOnce = 2
 
 // New prepares a daemon for this machine's node. nodeName is the name the
 // agents know this machine by. It needs the local Docker engine to answer,
@@ -85,7 +93,8 @@ func New(cfg config.Config, pairs pairing.Store, nodeName string, log *slog.Logg
 	dm := &Daemon{started: time.Now(), cfg: cfg, pairs: pairs, log: log, nodeName: nodeName, identity: id,
 		projects: map[string]*project{}, subs: map[chan controller.Event]string{},
 		suppressed: map[string]bool{}, unloadable: map[string]registration{}, pending: map[string]bool{}, links: linkWatch{up: map[string]bool{}},
-		stats: newStatsBook(cfg.Daemon.StatsEvery), warm: newWarmer(), updates: newAppUpdates(cfg.Update, version.Version)}
+		stats: newStatsBook(cfg.Daemon.StatsEvery), warm: newWarmer(), updates: newAppUpdates(cfg.Update, version.Version),
+		detecting: make(chan struct{}, detectAtOnce)}
 	dm.snap = NewSnapshot(dm, 0)
 	dm.rt = node.New(dockerengine.New(d, cfg.Runtime.ProxyImage), nodeName, dm.dialPeer, node.Options{
 		ReadyTimeout: cfg.Runtime.ReadyTimeout, ProxyImage: cfg.Runtime.ProxyImage, Log: log,

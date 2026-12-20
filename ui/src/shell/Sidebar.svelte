@@ -208,16 +208,15 @@
       popovertarget="who-menu"
       aria-haspopup="menu"
       aria-expanded="false"
-      aria-label={`${d.team.personal ? "Personal" : `Team ${d.team.name}`}, ${d.user || "your account"}`}
+      aria-label={d.team.personal ? d.user || "Your account" : `Team ${d.team.name}, ${d.user || "your account"}`}
       data-testid="who"
     >
       <span class="sb-tt" aria-hidden="true">{@html icon(d.team.personal ? "person" : "team")}</span><span
         class="sb-tn"
       >
-        <b>{d.team.personal ? "Personal" : d.team.name}</b>
+        <b>{d.team.personal ? d.user || "You" : d.team.name}</b>
         <span class="sb-who">
-          <span class="sb-un">{d.user || "Account"}</span>
-          {#if !d.team.personal}{@render hub(d.team)}{/if}
+          {#if !d.team.personal}<span class="sb-un">{d.user || "Account"}</span>{/if}{@render hub(d.team)}
         </span>
       </span>
       {@html icon("switcher", "sb-ud")}
@@ -227,35 +226,28 @@
       id="who-menu"
       popover
       role="menu"
-      aria-label="Team and account"
+      aria-label={d.team.personal ? "Account" : "Team and account"}
       {@attach placed("top-start")}
     >
-      <div class="sb-mh">Teams</div>
       {#if !d.team.personal}
+        <div class="sb-mh">Team</div>
         <a class="mi" role="menuitemradio" aria-checked="true" href={paths.team}>
           <span class="sb-tt" aria-hidden="true">{@html icon("team")}</span><span class="ml">
             <b>{d.team.name}</b>{@render hub(d.team)}
           </span>{@html icon("check")}
         </a>
-      {/if}
-      <a class="mi" role="menuitemradio" aria-checked={d.team.personal} href={paths.team}>
-        <span class="sb-tt" aria-hidden="true">{@html icon("person")}</span><span class="ml">
-          <b>Personal</b>
-        </span>{#if d.team.personal}{@html icon("check")}{/if}
-      </a>
-      {#if d.team.teams}
-        <a class="mi x" role="menuitem" href="{paths.team}#join">Join a team…</a>
-        <a class="mi x" role="menuitem" href="{paths.team}#share">New team…</a>
-      {/if}
-      <hr />
-      {#if !d.team.personal}
         <a class="mi x" role="menuitem" href={paths.team}>Team settings</a>
+        <hr />
       {/if}
       <a class="mi sb-me" role="menuitem" href={paths.account}>
         <span class="sb-av" aria-hidden="true">{@html icon("person")}</span><span class="ml">
           <b>{d.user || "Account"}</b><span class="sb-hub">Account</span>
         </span>
       </a>
+      {#if d.team.teams}
+        <hr />
+        <a class="mi x" role="menuitem" href="{paths.team}#join">Join a team…</a>
+      {/if}
     </div>
   </div>
 </div>

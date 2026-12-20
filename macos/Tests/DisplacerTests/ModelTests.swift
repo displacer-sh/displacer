@@ -38,8 +38,10 @@ struct DecodingTests {
         #expect(!s.ownBase)
     }
 
-    @Test("a team's title is the person's name for a team of one, else the team's", arguments: [
+    @Test("a team's title is the person's name working solo, else the team's", arguments: [
         (#"{"name":"Personal","identity":"alice@example.com","people":1}"#, "alice"),
+        (#"{"name":"Personal","identity":"alice@example.com","people":1,"personal":true}"#, "alice"),
+        (#"{"name":"acme","identity":"alice@example.com","people":1,"personal":false}"#, "acme"),
         (#"{"name":"Personal","person":"alice","people":1}"#, "alice"),
         (#"{"name":"acme","identity":"alice@example.com","people":6}"#, "acme"),
         (#"{"people":6}"#, "displacer"),

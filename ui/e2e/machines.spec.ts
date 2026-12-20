@@ -120,7 +120,7 @@ test("This Mac alone is the empty state", async ({ page }) => {
   await expect(hero.getByRole("heading", { name: /One machine\s*so far/i })).toBeVisible();
   await expect(hero).toContainText("Run displacer agent on a server or another Mac");
   await expect(hero.getByRole("link", { name: "Add a machine" })).toBeVisible();
-  await expect(hero.getByRole("link", { name: "Join a team" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Join a team/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Add a machine" })).toHaveCount(1);
   await expect(page.getByTestId("machine-card")).toHaveCount(1);
   const font = await hero.locator(".poster").evaluate((e) => getComputedStyle(e).fontFamily);

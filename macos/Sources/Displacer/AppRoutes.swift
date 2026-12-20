@@ -41,7 +41,6 @@ enum AppRoutes {
         ("POST", "/v1/projects/*/agents"),
         ("POST", "/v1/team/join"),
         ("POST", "/v1/team/leave"),
-        ("POST", "/v1/team/move"),
         ("POST", "/v1/machines/rm"),
         ("POST", "/v1/machines/offer"),
         ("POST", "/v1/machines/confirm"),

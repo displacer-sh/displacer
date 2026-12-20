@@ -38,7 +38,7 @@ func (c *Controller) Status(ctx context.Context) Status {
 	st.OwnBase = c.ownBaseChosen()
 	var rep changes.Report
 	if c.IsOverlay() {
-		r, err := c.detect(ctx)
+		r, err := c.detectRecent(ctx)
 		if err != nil {
 			st.Errors = append(st.Errors, "change detection: "+err.Error())
 		} else {

@@ -4,8 +4,6 @@ import (
 	"context"
 	"os"
 	"time"
-
-	"displacer.sh/displacer/internal/instance"
 )
 
 // discoverLoop gives every linked worktree of a running base its own
@@ -65,7 +63,7 @@ func (d *Daemon) discover(ctx context.Context) {
 func (d *Daemon) startNew(ctx context.Context, bases []string, byFile map[string]knownInstance) map[string]bool {
 	present := map[string]bool{}
 	for _, b := range bases {
-		files, err := instance.OverlayFiles(b)
+		files, err := d.finder.OverlayFiles(b)
 		if err != nil {
 			continue
 		}

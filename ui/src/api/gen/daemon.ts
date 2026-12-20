@@ -1372,7 +1372,8 @@ export interface Member {
 export interface TeamView extends device.Summary {
   inTeam: boolean;
   /**
-   * Personal: a team of one, as the switcher names it.
+   * Personal: working solo, on this daemon's own control plane (or in no
+   * team). The app shows no team then.
    */
   personal: boolean;
   members: Member[];
@@ -1454,7 +1455,10 @@ export interface TeamDetail {
   Summary: device.Summary; // zero before there is a team
   InTeam: boolean;
   /**
-   * Personal: a team of one, as the switcher names it.
+   * Personal: working solo. The team is this daemon's own, with its
+   * control plane inside it, so nobody else can join it; the app shows
+   * no team then. A team on a control plane is a team even before a
+   * second person joins.
    */
   Personal: boolean;
   People: PersonView[];
@@ -1524,5 +1528,5 @@ export interface WebTeam {
   Name: string; // the team's name; empty before there is one
   Person: string; // this person's name in it
   People: number /* int */;
-  Personal: boolean; // a team of one: shown as "Personal"
+  Personal: boolean; // working solo: the team's control plane is this daemon's own
 }

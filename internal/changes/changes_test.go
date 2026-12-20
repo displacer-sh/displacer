@@ -166,9 +166,12 @@ func TestCallers_Graph_ReverseClosure(t *testing.T) {
 
 func TestNumstat_TextAndBinary_TotalsLines(t *testing.T) {
 	t.Parallel()
-	a, d := numstat("10\t2\tsrc/a.go\n-\t-\tlogo.png\n3\t0\tREADME.md\n")
+	paths, a, d := numstat("10\t2\tsrc/a.go\x00-\t-\tlogo.png\x003\t0\tREADME.md\x00")
 	if a != 13 || d != 2 {
 		t.Errorf("numstat = +%d -%d, want +13 -2", a, d)
+	}
+	if want := []string{filepath.FromSlash("src/a.go"), "logo.png", "README.md"}; !reflect.DeepEqual(paths, want) {
+		t.Errorf("numstat paths = %v, want %v", paths, want)
 	}
 }
 
@@ -186,5 +189,39 @@ func TestTouched_ChangedFile_IsItsTime(t *testing.T) {
 	}
 	if got := touched(dir, []string{"a.go", "gone.go"}, last); !got.Equal(later) {
 		t.Errorf("touched = %v, want %v", got, later)
+	}
+}
+
+func TestDetector_CommitsAndEdits_SeenAcrossCalls(t *testing.T) {
+	t.Parallel()
+	mainDir, wt := repo(t)
+	var d Detector
+	detect := func() Report {
+		t.Helper()
+		r, err := d.Detect(t.Context(), load(t, wt), load(t, mainDir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := detect(); r.Stat.Ahead != 0 || len(r.Changed()) != 0 {
+		t.Fatalf("fresh worktree: ahead %d, changed %v", r.Stat.Ahead, r.Changed())
+	}
+	write(t, filepath.Join(wt, "web", "main.go"), "package main // edited\n")
+	if r := detect(); !reflect.DeepEqual(r.Changed(), []string{"web"}) || r.Stat.Added != 1 || r.Stat.Deleted != 1 {
+		t.Fatalf("after an edit: changed %v, +%d -%d", r.Changed(), r.Stat.Added, r.Stat.Deleted)
+	}
+	run(t, wt, "git", "commit", "-qam", "edit web")
+	write(t, filepath.Join(wt, "api", "new.go"), "package main\n")
+	r := detect()
+	if r.Stat.Ahead != 1 || r.Stat.LastCommit.IsZero() {
+		t.Errorf("after a commit: ahead %d, last commit %v", r.Stat.Ahead, r.Stat.LastCommit)
+	}
+	if want := []string{"api", "web", "worker"}; !reflect.DeepEqual(r.Changed(), want) {
+		t.Errorf("after a commit and a new file: changed %v, want %v", r.Changed(), want)
+	}
+	run(t, mainDir, "git", "merge", "-q", "feat")
+	if r := detect(); r.Stat.Ahead != 0 || !reflect.DeepEqual(r.Changed(), []string{"api", "worker"}) {
+		t.Errorf("after the base merged it: ahead %d, changed %v", r.Stat.Ahead, r.Changed())
 	}
 }

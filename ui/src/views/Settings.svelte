@@ -17,6 +17,7 @@
   import Confirm from "../settings/Confirm.svelte";
   import Frame from "../settings/Frame.svelte";
   import Groups from "../settings/Groups.svelte";
+  import HubBox from "../settings/HubBox.svelte";
   import { settings, tilde, upFor } from "../settings/store.svelte";
   import Updates from "../update/Updates.svelte";
 
@@ -69,7 +70,7 @@
   const askReset = () =>
     confirm.ask(
       "Reset settings?",
-      "The env file's settings are removed and the defaults apply at the next restart. Your team and machines stay.",
+      "The env file's settings are removed and the defaults apply at the next restart. Your machines stay.",
       "Reset",
       async () => void (await settings.reset()),
     );
@@ -176,6 +177,8 @@
   {:else if section === "agents"}
     <Agents info={fleet.info.value} />
   {:else if section === "network"}
+    <!-- Working solo the hub is here; in a team it's on the Team page. -->
+    {#if fleet.team.value?.personal}<HubBox t={fleet.team.value} />{/if}
     <Groups section="network">
       {#snippet extra(group)}
         {#if group === "Listen" && example}

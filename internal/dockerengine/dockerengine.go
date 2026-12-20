@@ -66,6 +66,7 @@ func (e *Engine) Create(ctx context.Context, s engine.Spec) (string, error) {
 			return "", fmt.Errorf("%s: %w", s.Name, err)
 		}
 	}
+	s.Labels = grouped(s.Labels)
 	id, err := e.D.ContainerCreate(ctx, s)
 	if err != nil || len(s.Files) == 0 {
 		return id, err

@@ -84,7 +84,7 @@ func (c *Controller) SetPressure(p Pressure) {
 func (c *Controller) Advise(ctx context.Context) []AdviceItem {
 	var rep *changes.Report
 	if c.IsOverlay() {
-		if r, err := c.detect(ctx); err == nil {
+		if r, err := c.detectRecent(ctx); err == nil {
 			rep = &r
 		}
 	}

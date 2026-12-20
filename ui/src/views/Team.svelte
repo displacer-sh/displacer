@@ -1,13 +1,14 @@
 <!--
   @component
   Team: who is in it and its roles, the join waiting, the hub the machines
-  meet at and the bases the team runs from main. Joining a team, leaving
-  it and moving a team of one's control plane are done here.
+  meet at and the bases the team runs from main. Joining a team and
+  leaving it are done here. Working solo there is no team to show, only
+  the way to join one; the hub is in Settings' Network section then.
 -->
 <script lang="ts">
   import { post } from "../api/client";
   import type { TeamView } from "../api/gen/daemon";
-  import { hostglyph, icon } from "../icons/icons";
+  import { icon } from "../icons/icons";
   import { onMount, untrack } from "svelte";
   import { toast } from "../shell/toast.svelte";
   import type { Place } from "../shell/views";
@@ -16,9 +17,8 @@
   import { basesOf } from "../settings/bases";
   import Confirm from "../settings/Confirm.svelte";
   import Frame from "../settings/Frame.svelte";
-  import { hubOf } from "../settings/hub";
-  import JoinSheets from "../settings/JoinSheets.svelte";
-  import Update from "../machines/Update.svelte";
+  import HubBox from "../settings/HubBox.svelte";
+  import JoinSheet from "../settings/JoinSheet.svelte";
   import Me from "../settings/Me.svelte";
 
   let { place }: { place: Place } = $props();
@@ -28,19 +28,16 @@
   $effect(() => team.start());
 
   const t = $derived(team.value);
-  const hub = $derived(hubOf(fleet.info.value?.agents ?? [], !!t?.admin));
   const bases = $derived(basesOf(fleet.statuses.value?.statuses ?? {}, link.now));
 
   let confirm: Confirm;
-  let sheets: JoinSheets;
+  let sheets: JoinSheet;
 
-  // #join and #share open the sheets, as the sidebar's menu links ask.
-  const sheetFor: Record<string, "join" | "share"> = { "#join": "join", "#share": "share" };
+  // #join opens the join sheet, as the sidebar's menu link asks.
   const fromHash = () => {
-    const w = sheetFor[location.hash];
-    if (w && sheets && teams) sheets.open(w);
+    if (location.hash === "#join" && sheets && teams) sheets.open();
   };
-  // The sheets open once the daemon says this build joins teams.
+  // The sheet opens once the daemon says this build joins teams.
   const teams = $derived(!!t?.teams);
   $effect(() => {
     if (teams) untrack(fromHash);
@@ -127,17 +124,14 @@
       <div class="box">
         <div class="empty">
           {@html icon("team", "ic", true)}
-          <h3>No team</h3>
+          <h3>Working solo</h3>
           {#if t.teams}
-            <p class="secondary">
-              This Mac has a team of one. Join a team with an invite from its admin, or share yours on a control plane.
-            </p>
+            <p class="secondary">Your machines are yours alone. To work with others, join a team with an invite.</p>
             <div class="acts-row">
-              <button class="btn pri" type="button" onclick={() => sheets.open("join")}>Join a team…</button>
-              <button class="btn" type="button" onclick={() => sheets.open("share")}>Share on a control plane…</button>
+              <button class="btn pri" type="button" onclick={() => sheets.open()}>Join a team…</button>
             </div>
           {:else}
-            <p class="secondary">This Mac has a team of one. Its machines are yours alone.</p>
+            <p class="secondary">Your machines are yours alone.</p>
           {/if}
         </div>
       </div>
@@ -146,7 +140,7 @@
     <section class="grp" aria-label="Team">
       <h2>
         Team{#if t.teams}<span class="end">
-            <button class="btn sm" type="button" onclick={() => sheets.open("join")}>Join a team…</button>
+            <button class="btn sm" type="button" onclick={() => sheets.open()}>Join a team…</button>
           </span>{/if}
       </h2>
       <div class="box">
@@ -202,67 +196,7 @@
     {/if}
   {/if}
 
-  <section class="grp" aria-label="Hub">
-    <h2>Hub</h2>
-    <div class="box">
-      {#if hub}
-        <div class="r tall">
-          <span class="l">
-            {@html icon("hub", "", true)}
-            <span class="l2"><b>{hub.name}</b><span class="s mono">{hub.addr}</span></span>
-          </span>
-          <span class="v">
-            {#if hub.up}
-              <span class="ok-t"><i class="dot"></i>Up</span>
-            {:else}
-              <span class="ko-t ok-t"><i class="dot ko"></i>Unreachable</span>
-            {/if}
-          </span>
-        </div>
-        {#if hub.runsOn}
-          <div class="r">
-            <span class="l">Runs on</span>
-            <span class="v"><span class="m">{@html hostglyph(hub.host)}{hub.runsOn}</span></span>
-          </div>
-        {/if}
-        {#if hub.fingerprint}
-          <div class="r">
-            <span class="l">Fingerprint</span>
-            <span class="v"><span class="mono s">{hub.fingerprint}</span></span>
-          </div>
-        {/if}
-        {#if hub.version.text}
-          <div class="r" data-testid="hub-version">
-            <span class="l">Version</span>
-            <span class="v">
-              <span class="mono s" title={hub.version.note}>{hub.version.text}</span>
-              {#if hub.update}<Update name={hub.name} shown={`The hub ${hub.name}`} u={hub.update} hub />{/if}
-            </span>
-          </div>
-        {/if}
-        {#if hub.links.length}
-          <div class="tbl hl lk">
-            <div class="th"><span>Machine</span><span>Path</span></div>
-            {#each hub.links as l (l.name)}
-              <div class="tr static">
-                <span class="m">{@html hostglyph(l.host)}{l.name}</span>
-                <span class:ko-t={l.down}>{l.path}</span>
-              </div>
-            {/each}
-          </div>
-        {/if}
-      {:else}
-        <div class="empty">
-          {@html icon("hub", "ic", true)}
-          <h3>No hub</h3>
-          <p class="secondary">
-            A hub lets machines with no open port reach each other. Join one from the command line.
-          </p>
-          <div class="acts-row"><code>displacer hub join HOST:PORT TOKEN</code></div>
-        </div>
-      {/if}
-    </div>
-  </section>
+  {#if t && !t.personal}<HubBox {t} />{/if}
 
   {#if bases.length}
     <section class="grp" aria-label="Bases on main">
@@ -306,4 +240,4 @@
   {/if}
 </Frame>
 <Confirm bind:this={confirm} />
-<JoinSheets bind:this={sheets} done={refresh} />
+<JoinSheet bind:this={sheets} done={refresh} />

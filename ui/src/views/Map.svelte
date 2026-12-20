@@ -125,7 +125,6 @@ skips one whose version it has drawn.
       <div class="invite" role="group" aria-label="Add a machine" hidden bind:this={els.invite}>
         <span class="ig">{@html icon("machines")}</span>
         <a class="btn" href={paths.addMachine}>{@html icon("new")}Add a machine</a>
-        {#if fleet.team.value?.teams}<a class="btn" href={paths.team}>{@html icon("team")}Join a team</a>{/if}
       </div>
       <div class="ztag" hidden bind:this={els.ztag}></div>
     </div>

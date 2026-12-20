@@ -1,6 +1,7 @@
 <!--
   @component
-  Account: who this Mac is signed in as, and its place in the team.
+  Account: who this Mac is signed in as, and its place in the team. Working
+  solo there is no team to show, only the way to join one.
 -->
 <script lang="ts">
   import { paths } from "../shell/views";
@@ -20,9 +21,9 @@
 
 <Frame title={place.title} active="account">
   <section class="grp" aria-label="You"><div class="box"><Me {t} /></div></section>
-  {#if t}
+  {#if t && !t.personal}
     <section class="grp" aria-label="In the team">
-      <h2>In {t.personal ? "your team of one" : t.name}</h2>
+      <h2>In {t.name}</h2>
       <div class="box">
         <div class="r">
           <span class="l">Role</span>
@@ -34,7 +35,17 @@
         </div>
         <div class="r">
           <span class="l">Team</span>
-          <span class="v"><a class="lnk" href={paths.team}>{t.personal ? "Personal" : t.name}</a></span>
+          <span class="v"><a class="lnk" href={paths.team}>{t.name}</a></span>
+        </div>
+      </div>
+    </section>
+  {:else if t?.teams}
+    <section class="grp" aria-label="Teams">
+      <h2>Teams</h2>
+      <div class="box">
+        <div class="r">
+          <span class="l">Working solo. Join a team with an invite from its admin.</span>
+          <span class="v"><a class="btn sm" href="{paths.team}#join">Join a team…</a></span>
         </div>
       </div>
     </section>

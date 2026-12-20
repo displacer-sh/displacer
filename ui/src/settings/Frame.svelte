@@ -3,12 +3,14 @@
   The frame of Settings, Team and Account: the band, a column of sections
   beside the page, and the page's groups. General, Machines, Coding
   agents, Projects, Network and Advanced are sections of /settings; Team
-  is a page of its own, and so is Account (the sidebar opens it).
+  is a page of its own, listed only in a team (working solo has none), and
+  so is Account (the sidebar opens it).
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { icon } from "../icons/icons";
   import { paths } from "../shell/views";
+  import { fleet } from "../stores/fleet.svelte";
   import "./settings.css";
 
   let { title, active, children }: { title: string; active: string; children: Snippet } = $props();
@@ -21,9 +23,11 @@
     href: string;
   }
   const at = (id: string) => (id === "general" ? paths.settings : `${paths.settings}?section=${id}`);
-  const nav: (Item | null)[] = [
+  // Team shows once the daemon says this Mac is in one.
+  const inTeam = $derived(!!fleet.team.value && !fleet.team.value.personal);
+  const nav: (Item | null)[] = $derived([
     { id: "general", label: "General", icon: "settings", href: at("general") },
-    { id: "team", label: "Team", icon: "team", href: paths.team },
+    ...(inTeam || active === "team" ? [{ id: "team", label: "Team", icon: "team", href: paths.team }] : []),
     null,
     { id: "machines", label: "Machines", icon: "machines", href: at("machines") },
     { id: "agents", label: "Coding agents", short: "Agents", icon: "agent", href: at("agents") },
@@ -31,7 +35,7 @@
     null,
     { id: "network", label: "Network", icon: "network", href: at("network") },
     { id: "advanced", label: "Advanced", icon: "logs", href: at("advanced") },
-  ];
+  ]);
 </script>
 
 <div class="st" data-section={active}>

@@ -8,7 +8,7 @@ type WebTeam struct {
 	Name     string // the team's name; empty before there is one
 	Person   string // this person's name in it
 	People   int
-	Personal bool // a team of one: shown as "Personal"
+	Personal bool // working solo: the team's control plane is this daemon's own
 }
 
 // WebTeam reads the team from the device; a laptop not in a team yet has
@@ -25,5 +25,5 @@ func (d *Daemon) WebTeam() WebTeam {
 	if s.Person != "" && person == "" {
 		person = s.Person
 	}
-	return WebTeam{Name: s.Name, Person: person, People: s.People, Personal: s.People <= 1}
+	return WebTeam{Name: s.Name, Person: person, People: s.People, Personal: s.Control.Embedded}
 }

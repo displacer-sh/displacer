@@ -88,41 +88,39 @@ func fingerprint(top string, paths []string) string {
 
 // Detect compares a worktree's project with its base's. Both are loaded
 // compose projects; their directories are inside their git checkouts.
+// A Detector does the same and remembers what only moves with a commit.
 func Detect(ctx context.Context, wt, base *compose.Project) (Report, error) {
-	top, err := git(ctx, wt.Dir, "rev-parse", "--show-toplevel")
+	var d Detector
+	return d.Detect(ctx, wt, base)
+}
+
+// Detect compares a worktree's project with its base's, as the package's
+// Detect does.
+func (d *Detector) Detect(ctx context.Context, wt, base *compose.Project) (Report, error) {
+	h, err := d.history(ctx, wt.Dir, base.Dir)
 	if err != nil {
 		return Report{}, err
 	}
-	top = realpath(strings.TrimSpace(top))
-	baseHead, err := git(ctx, base.Dir, "rev-parse", "HEAD")
-	if err != nil {
-		return Report{}, err
-	}
-	mb, err := git(ctx, wt.Dir, "merge-base", strings.TrimSpace(baseHead), "HEAD")
-	if err != nil {
-		return Report{}, fmt.Errorf("no common history with the base checkout: %w", err)
-	}
-	paths, err := changedPaths(ctx, top, strings.TrimSpace(mb))
+	paths, added, deleted, err := changedPaths(ctx, h.top, h.mb)
 	if err != nil {
 		return Report{}, err
 	}
 	r := Report{Inputs: map[string][]string{}, prints: map[string]string{}}
-	if r.Stat, err = stat(ctx, top, strings.TrimSpace(mb), paths); err != nil {
-		return Report{}, err
-	}
+	r.Stat = Stat{Ahead: h.ahead, Files: len(paths), Added: added, Deleted: deleted,
+		LastCommit: h.last, Touched: touched(h.top, paths, h.last)}
 	for name, s := range wt.Services {
-		in, err := buildInputs(top, s, paths)
+		in, err := buildInputs(h.top, s, paths)
 		if err != nil {
 			return Report{}, fmt.Errorf("%s: %w", name, err)
 		}
 		if b := base.Services[name]; b != nil && !sameDefinition(s, wt.Dir, b, base.Dir) {
-			if rel, err := filepath.Rel(top, realpath(wt.File)); err == nil {
+			if rel, err := filepath.Rel(h.top, realpath(wt.File)); err == nil {
 				in = append([]string{rel}, in...)
 			}
 		}
 		if len(in) > 0 {
 			r.Inputs[name] = in
-			r.prints[name] = fingerprint(top, in)
+			r.prints[name] = fingerprint(h.top, in)
 		}
 	}
 	return r, nil
@@ -130,24 +128,25 @@ func Detect(ctx context.Context, wt, base *compose.Project) (Report, error) {
 
 // changedPaths are the paths, relative to top, that differ from mb in the
 // working tree (committed since, staged or not), plus untracked files that
-// aren't ignored.
-func changedPaths(ctx context.Context, top, mb string) ([]string, error) {
-	diff, err := git(ctx, top, "diff", "--name-only", "-z", mb)
+// aren't ignored, and the lines added and removed in tracked files. A
+// rename counts as its old path removed and its new one added.
+func changedPaths(ctx context.Context, top, mb string) (paths []string, added, deleted int, err error) {
+	diff, err := git(ctx, top, "diff", "--numstat", "-z", "--no-renames", mb)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	untracked, err := git(ctx, top, "ls-files", "-z", "--others", "--exclude-standard")
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
-	var out []string
-	for _, p := range strings.Split(diff+untracked, "\x00") {
+	paths, added, deleted = numstat(diff)
+	for p := range strings.SplitSeq(untracked, "\x00") {
 		if p != "" {
-			out = append(out, filepath.FromSlash(p))
+			paths = append(paths, filepath.FromSlash(p))
 		}
 	}
-	sort.Strings(out)
-	return out, nil
+	sort.Strings(paths)
+	return paths, added, deleted, nil
 }
 
 // buildInputs are the changed paths a service's build sees: files in its

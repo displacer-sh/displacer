@@ -30,7 +30,8 @@ type Member struct {
 type TeamView struct {
 	device.Summary `tstype:",extends"`
 	InTeam         bool `json:"inTeam"`
-	// Personal: a team of one, as the switcher names it.
+	// Personal: working solo, on this daemon's own control plane (or in no
+	// team). The app shows no team then.
 	Personal bool     `json:"personal"`
 	Members  []Member `json:"members"`
 	// Joining is the join waiting for an admin's approval, if any.

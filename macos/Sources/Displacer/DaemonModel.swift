@@ -169,9 +169,17 @@ struct TeamSummary: Decodable, Equatable {
     let person: String?
     let identity: String?
     let people: Int?
+    /// The daemon's judgment that this Mac works solo (TeamView.Personal).
+    /// An older daemon doesn't say, and then one person is solo.
+    let solo: Bool?
 
-    /// A team of one: the panel's header names the person.
-    var personal: Bool { (people ?? 0) <= 1 }
+    enum CodingKeys: String, CodingKey {
+        case name, person, identity, people
+        case solo = "personal"
+    }
+
+    /// Working solo: the panel's header names the person, not a team.
+    var personal: Bool { solo ?? ((people ?? 0) <= 1) }
     var title: String {
         if personal, let who = [identity, person].compactMap({ $0 }).first(where: { !$0.isEmpty }) {
             return who.split(separator: "@").first.map(String.init) ?? who

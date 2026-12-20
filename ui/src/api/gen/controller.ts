@@ -179,6 +179,11 @@ export interface Deps {
    * Env contributes lines to the instance's env file (see envfile.go).
    */
   Env: EnvContributor[];
+  /**
+   * DetectSlots, shared by every instance, bounds how many overlays run
+   * change detection at once (detect.go); nil for no bound.
+   */
+  DetectSlots: any;
 }
 /**
  * Controller owns one project's placements, host routes and events. The
@@ -294,6 +299,10 @@ export interface DatabaseStatus {
 
 //////////
 // source: defaults.go
+
+
+//////////
+// source: detect.go
 
 
 //////////

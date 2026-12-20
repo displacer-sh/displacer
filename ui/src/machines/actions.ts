@@ -34,11 +34,11 @@ export async function drain(machine: string, to: string, shown: { from: string; 
   }
 }
 
-/** remove takes a machine out of the team. */
+/** remove takes a machine away: it's no longer one of yours (or the team's). */
 export async function remove(name: string): Promise<Done> {
   try {
     await post("/v1/machines/rm", { name });
-    return { ok: true, text: `${name} is out of the team` };
+    return { ok: true, text: `${name} is removed` };
   } catch (e) {
     return failed(e);
   }

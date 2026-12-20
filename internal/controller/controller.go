@@ -43,6 +43,9 @@ type Deps struct {
 	RouterPort int
 	// Env contributes lines to the instance's env file (see envfile.go).
 	Env []EnvContributor
+	// DetectSlots, shared by every instance, bounds how many overlays run
+	// change detection at once (detect.go); nil for no bound.
+	DetectSlots chan struct{}
 }
 
 // Controller owns one project's placements, host routes and events. The
@@ -79,6 +82,9 @@ type Controller struct {
 	templateMaxAge time.Duration
 	onEvent        func(Event)
 	log            *slog.Logger
+
+	changes     detectCache   // an overlay's change reports (detect.go)
+	detectSlots chan struct{} // see Deps.DetectSlots
 
 	routerPort int
 	envMu      sync.Mutex // serializes env file writes; guards env and envUp
@@ -208,7 +214,7 @@ func New(d Deps) *Controller {
 		d.Log = slog.Default()
 	}
 	return &Controller{proj: d.Project, ident: id, id: id.ID(), base: d.Base,
-		nodes: d.Nodes, remote: d.Remote, noRemote: d.NoRemote, reset: d.Reset, defaults: d.Defaults, roles: d.Roles, origin: map[string]origin{}, home: d.Home, former: d.Former, templateMaxAge: d.TemplateMaxAge, dbs: map[string]string{}, dbRefs: map[string]string{}, onEvent: d.OnEvent, log: d.Log.With("instance", id.ID()),
+		nodes: d.Nodes, remote: d.Remote, noRemote: d.NoRemote, reset: d.Reset, defaults: d.Defaults, roles: d.Roles, origin: map[string]origin{}, home: d.Home, former: d.Former, templateMaxAge: d.TemplateMaxAge, dbs: map[string]string{}, dbRefs: map[string]string{}, onEvent: d.OnEvent, log: d.Log.With("instance", id.ID()), detectSlots: d.DetectSlots,
 		placement: map[string]string{}, busy: map[string]string{}, holding: map[string]chan struct{}{}, routes: map[string]net.Listener{},
 		forks: map[string]bool{}, pinned: map[string]bool{}, built: map[string]string{},
 		hostPorts: map[string]int{}, running: map[string]bool{}, foreign: map[string]bool{},

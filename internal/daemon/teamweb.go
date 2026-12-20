@@ -20,7 +20,10 @@ import (
 type TeamDetail struct {
 	Summary device.Summary // zero before there is a team
 	InTeam  bool
-	// Personal: a team of one, as the switcher names it.
+	// Personal: working solo. The team is this daemon's own, with its
+	// control plane inside it, so nobody else can join it; the app shows
+	// no team then. A team on a control plane is a team even before a
+	// second person joins.
 	Personal bool
 	People   []PersonView
 	// Joining is the join waiting for an admin's approval, if any.
@@ -60,7 +63,7 @@ func (d *Daemon) TeamDetail(ctx context.Context) TeamDetail {
 	if err != nil {
 		return t
 	}
-	t.Summary, t.Personal = s, s.People <= 1
+	t.Summary, t.Personal = s, s.Control.Embedded
 	if s.Control.Embedded {
 		t.Control = "this Mac"
 	} else {

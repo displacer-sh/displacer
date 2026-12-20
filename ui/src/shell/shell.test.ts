@@ -49,7 +49,7 @@ describe("side", () => {
     attention: [{ kind: "instance", subject: "blog", instance: "blog", what: "db exited" }],
     live: { state: "live", work: [{ instance: "shop.feat-x", doing: "moving" }], problems: 1 },
     pins: ["api"],
-    team: { name: "acme", identity: "alice@example.com" } as never,
+    team: { name: "acme", identity: "alice@example.com", personal: false } as never,
   });
 
   it("counts machines down without the hub, and projects with problems", () => {
@@ -81,9 +81,12 @@ describe("side", () => {
     expect(on.pinned[0]).toMatchObject({ name: "api", open: true, activityOn: false, mapOn: false });
   });
 
-  it("calls a team of one Personal", () => {
-    const one = side({ place: place("/"), info, team: { name: "personal", people: 1 } as never });
-    expect(one.team.personal).toBe(true);
+  it.each([
+    [true, true],
+    [false, false],
+  ])("works solo as the daemon says (personal %s)", (personal, want) => {
+    const t = side({ place: place("/"), info, team: { name: "acme", people: 1, personal } as never });
+    expect(t.team.personal).toBe(want);
   });
 
   it("is empty before the daemon answers", () => {

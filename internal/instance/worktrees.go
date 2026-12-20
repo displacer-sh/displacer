@@ -20,18 +20,28 @@ func OverlayFiles(baseFile string) ([]string, error) {
 	if err != nil || strings.HasPrefix(rel, "..") {
 		return nil, nil
 	}
-	out, err := runGit(g.top, "worktree", "list", "--porcelain")
+	ws, err := listWorktrees(g.top)
 	if err != nil {
-		return nil, fmt.Errorf("git worktree list in %s: %w", g.top, err)
+		return nil, err
 	}
 	var files []string
-	for _, w := range linkedWorktrees(out, g.top) {
+	for _, w := range ws {
 		f := filepath.Join(w.path, rel)
 		if _, err := os.Stat(f); err == nil {
 			files = append(files, f)
 		}
 	}
 	return files, nil
+}
+
+// listWorktrees runs git worktree list in a main worktree's top: its
+// linked worktrees.
+func listWorktrees(top string) ([]worktree, error) {
+	out, err := runGit(top, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, fmt.Errorf("git worktree list in %s: %w", top, err)
+	}
+	return linkedWorktrees(out, top), nil
 }
 
 // WorktreeInstances lists the instance names of every linked worktree of

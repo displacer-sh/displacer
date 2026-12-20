@@ -9,7 +9,6 @@
  */
 import type { Status } from "../api/gen/controller";
 import type { AgentInfo, Info, MachineSeries, MachineView, Stats } from "../api/gen/daemon";
-import type { Summary } from "../api/gen/device";
 import type { TeamView } from "../api/gen/daemon";
 import type { Mark } from "../api/gen/marks";
 import type { MachineStats, Platform } from "../api/gen/wire";
@@ -343,15 +342,13 @@ export interface Page {
   solo: boolean;
   /** Two says it's this Mac and one more. */
   two: boolean;
-  /** Personal says the team is a team of one. */
+  /** Personal says this Mac works solo, as the daemon judges it. */
   personal: boolean;
-  /** Join says a team of one in a build that joins teams: it offers to join one. */
-  join: boolean;
   next: Next[];
 }
 
-/** personal is a team of one, as the switcher names it. */
-export const personal = (t: Summary | undefined): boolean => !t?.name || t.people <= 1;
+/** personal is working solo, as the daemon judges it; so is no answer yet. */
+export const personal = (t: TeamView | undefined): boolean => !t || t.personal;
 
 /** page lays out the Machines page. */
 export function page(x: In): Page {
@@ -363,8 +360,8 @@ export function page(x: In): Page {
   const solo = cs.length === 1;
   const mine = personal(x.team);
   const next: Next[] = [];
-  const join = mine && !!x.team?.teams;
-  if (join) next.push({ ill: "team", title: "Join a team", button: "Join", href: paths.team });
-  if (!hub) next.push({ ill: "hub", title: "Add a hub", button: "Set up", href: paths.team });
-  return { cards: cs, hub, tiles: tiles(cs), solo, two: !solo && cs.length <= 2, personal: mine, join, next };
+  // Working solo the hub is in Settings' Network section; in a team, on the Team page.
+  const hubAt = mine ? `${paths.settings}?section=network` : paths.team;
+  if (!hub) next.push({ ill: "hub", title: "Add a hub", button: "Set up", href: hubAt });
+  return { cards: cs, hub, tiles: tiles(cs), solo, two: !solo && cs.length <= 2, personal: mine, next };
 }

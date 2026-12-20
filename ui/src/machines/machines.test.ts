@@ -147,13 +147,13 @@ describe("page", () => {
   });
 
   it.each([
-    [true, true, ["Join a team", "Add a hub"]],
-    [false, false, ["Add a hub"]],
-  ])("offers to join a team only in a build that joins them (teams %s)", (teams, join, next) => {
-    const team = { name: "personal", people: 1, teams } as TeamView;
+    [true, "/settings?section=network"],
+    [false, "/settings/team"],
+  ])("offers no team when solo, and the hub where it lives (personal %s)", (solo, hubAt) => {
+    const team = { name: "acme", people: 1, personal: solo, teams: true } as TeamView;
     const p = page({ ...world([]), team });
-    expect([p.personal, p.join]).toEqual([true, join]);
-    expect(p.next.map((n) => n.title)).toEqual(next);
+    expect(p.personal).toBe(solo);
+    expect(p.next.map((n) => [n.title, n.href])).toEqual([["Add a hub", hubAt]]);
   });
 });
 

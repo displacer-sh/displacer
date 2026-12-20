@@ -176,8 +176,14 @@ struct MenuPanel: View {
         .padding(.bottom, 2)
     }
 
-    private func problemBox(_ ps: [DaemonModel.Problem]) -> some View {
-        VStack(spacing: 0) {
+    /// How many problems the panel lists; past it, the last row says how
+    /// many more there are and opens the window, which lists them all.
+    private static let problemsShown = 3
+
+    private func problemBox(_ all: [DaemonModel.Problem]) -> some View {
+        let ps = all.count > Self.problemsShown + 1 ? Array(all.prefix(Self.problemsShown)) : all
+        let more = all.count - ps.count
+        return VStack(spacing: 0) {
             ForEach(ps) { p in
                 PanelRow(id: "pb:" + p.id, panel: panel, height: nil, hover: H.koHover, action: { openUI(p.path) }) {
                     HStack(alignment: .top, spacing: 8) {
@@ -196,6 +202,13 @@ struct MenuPanel: View {
                         PanelButton(p.action) { openUI(p.path) }
                     }
                     .padding(.vertical, 7)
+                }
+            }
+            if more > 0 {
+                PanelRow(id: "pb:more", panel: panel, height: 28, hover: H.koHover, action: { openUI("/") }) {
+                    Text(more == 1 ? "1 more problem" : "\(more) more problems").foregroundStyle(H.text2)
+                    Spacer()
+                    Glyph("chevron-right", size: 12, tint: .text2)
                 }
             }
         }

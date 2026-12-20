@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { errors } from "./errors";
+import { world } from "./worlds";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Places" });
 
@@ -40,6 +41,28 @@ test("one control at the sidebar's foot holds the team and the account", async (
   await expect(menu.getByRole("menuitem", { name: "Team settings" })).toBeVisible();
   await menu.getByRole("menuitem", { name: /riley/ }).click();
   await expect(page).toHaveURL(/\/settings\/account$/);
+  expect(seen).toEqual([]);
+});
+
+test("working solo, the foot is the account and nothing says team", async ({ page }) => {
+  const seen = errors(page);
+  await page.goto(world("solo", "/"));
+  const who = sidebar(page).getByTestId("who");
+  await expect(who).toContainText("riley");
+  await expect(who).not.toContainText("Personal");
+  await who.click();
+  const menu = page.getByRole("menu", { name: "Account" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Team settings" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Join a team…" })).toBeVisible();
+
+  await page.goto(world("solo", "/settings?section=network"));
+  await expect(page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Team" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Hub" })).toBeVisible();
+  await page.goto(world("solo", "/settings/account"));
+  await expect(page.getByRole("region", { name: "In the team" })).toHaveCount(0);
+  await expect(page.getByText(/team of one/i)).toHaveCount(0);
   expect(seen).toEqual([]);
 });
 

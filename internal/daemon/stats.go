@@ -55,8 +55,14 @@ type statsBook struct {
 	seq      uint64
 	machines map[string]*ring[wire.MachineStats]
 	errs     map[string]string
+	fails    map[string]int          // rounds in a row a machine has failed to report
 	traffic  map[string]*instTraffic // by instance ID
 }
+
+// statsFailsShown is how many rounds in a row a machine that has
+// reported before must fail before its error shows. One slow answer from
+// a busy machine's Docker is not Docker gone.
+const statsFailsShown = 3
 
 // machineSample is one machine's answer in a round of samples.
 type machineSample struct {
@@ -67,7 +73,7 @@ type machineSample struct {
 // newStatsBook keeps statsWindow of samples taken every every.
 func newStatsBook(every time.Duration) *statsBook {
 	return &statsBook{size: int(statsWindow / max(every, time.Second)), machines: map[string]*ring[wire.MachineStats]{},
-		errs: map[string]string{}, traffic: map[string]*instTraffic{}}
+		errs: map[string]string{}, fails: map[string]int{}, traffic: map[string]*instTraffic{}}
 }
 
 // statsLoop samples every machine and every instance's traffic until ctx ends.
@@ -134,17 +140,28 @@ func (b *statsBook) record(now time.Time, names []string, ms []machineSample, ct
 	defer b.mu.Unlock()
 	b.seq++
 	clear(b.errs)
+	round := map[string]bool{}
 	for i, name := range names {
+		round[name] = true
 		if err := ms[i].err; err != nil {
-			b.errs[name] = statsError(err)
+			b.fails[name]++
+			if _, sampled := b.machines[name]; !sampled || b.fails[name] >= statsFailsShown {
+				b.errs[name] = statsError(err)
+			}
 			continue
 		}
+		delete(b.fails, name)
 		r := b.machines[name]
 		if r == nil {
 			r = newRing[wire.MachineStats](b.size)
 			b.machines[name] = r
 		}
 		r.push(ms[i].s)
+	}
+	for name := range b.fails {
+		if !round[name] {
+			delete(b.fails, name)
+		}
 	}
 	live := map[string]bool{}
 	for i, c := range ctls {
