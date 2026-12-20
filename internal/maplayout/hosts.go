@@ -32,9 +32,8 @@ func newHubHost(id string, o Options) *host {
 	return &host{Host: Host{ID: id}, rad: o.HubRadius, hub: true}
 }
 
-// newHost sizes a host's territory for its rings. Only an empty host has
-// a single slot (see hostRings): small, its bands leaving by its corners
-// (see portsOf).
+// newHost sizes a host's territory for its rings (at least one, see
+// hostRings).
 func newHost(h Host, rings int, o Options) *host {
 	inr := float64(rings) + o.Margin
 	return &host{Host: h, rings: rings, inr: inr, rad: inr / cos30}

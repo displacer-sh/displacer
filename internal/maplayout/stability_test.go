@@ -115,9 +115,10 @@ func TestLayout_AddHost_ExistingHostsKept(t *testing.T) {
 }
 
 // TestLayout_RingGrowth_WholeRingsWithAFreeSlot: a territory grows by
-// whole rings and always keeps a slot free, so a drag always has a place.
+// whole rings, starts at one even when empty, and always keeps a slot
+// free, so a drag always has a place.
 func TestLayout_RingGrowth_WholeRingsWithAFreeSlot(t *testing.T) {
-	tests := []struct{ n, rings, slots int }{{0, 0, 1}, {1, 1, 7}, {6, 1, 7}, {7, 2, 19}, {18, 2, 19}, {19, 3, 37}, {100, 6, 127}}
+	tests := []struct{ n, rings, slots int }{{0, 1, 7}, {1, 1, 7}, {6, 1, 7}, {7, 2, 19}, {18, 2, 19}, {19, 3, 37}, {100, 6, 127}}
 	for _, tt := range tests {
 		in := Input{Hosts: []Host{hMac}}
 		for i := range tt.n {

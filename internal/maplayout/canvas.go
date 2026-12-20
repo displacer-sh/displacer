@@ -142,8 +142,8 @@ type canvasPort struct {
 }
 
 // portsOf lists h's possible ports, by out vertex: where a gutter crosses
-// one of its edges clear of the corners; failing any (a small empty host,
-// whose spokes all leave through its corners), where one leaves by a
+// one of its edges clear of the corners; failing any (a territory so small
+// that its spokes all leave through its corners), where one leaves by a
 // corner.
 func (s *lay) portsOf(c *canvas, h *host) map[int]canvasPort {
 	if out := s.edgePorts(c, h); len(out) > 0 {

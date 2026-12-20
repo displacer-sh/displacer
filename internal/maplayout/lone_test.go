@@ -35,8 +35,8 @@ func TestLayout_OneSlotHosts_BandsLeaveByEdges(t *testing.T) {
 			}
 			for _, p := range b.Ports {
 				h := hosts[p.Host]
-				// a port sits on an edge, clear of its corners, even on a
-				// small empty host
+				// a port sits on an edge, clear of its corners, even on an
+				// empty host
 				for _, c := range h.Polygon {
 					if dist(p.At, c) < 0.1 {
 						t.Errorf("moved %v: band %s leaves %s at its corner %v", moved, b.ID, p.Host, c)
@@ -53,8 +53,8 @@ func TestLayout_OneSlotHosts_BandsLeaveByEdges(t *testing.T) {
 }
 
 // TestLayout_EveryHost_HasAFreeSlot: a machine with one container gets a
-// ring, not a slot it fills, and a full ring opens the next; only an empty
-// one stays a single (free) slot.
+// ring, not a slot it fills, a full ring opens the next, and an empty one
+// has a ring too.
 func TestLayout_EveryHost_HasAFreeSlot(t *testing.T) {
 	r := Layout(loneInput(true), Options{})
 	for _, h := range r.Hosts {
@@ -63,7 +63,7 @@ func TestLayout_EveryHost_HasAFreeSlot(t *testing.T) {
 		}
 	}
 	h := hostByID(r)
-	if h["edge"].Rings != 1 || h["box"].Rings != 0 || h["box"].Inradius != DefaultOptions().Margin {
+	if h["edge"].Rings != 1 || h["box"].Rings != 1 || h["box"].Inradius != 1+DefaultOptions().Margin {
 		t.Errorf("edge rings %d; empty box rings %d inradius %v", h["edge"].Rings, h["box"].Rings, h["box"].Inradius)
 	}
 }
