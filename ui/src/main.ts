@@ -12,6 +12,7 @@ import "./styles/team.css";
 import "./styles/overview.css";
 import "./styles/search.css";
 import "./styles/map.css";
+import "./styles/square.css";
 import App from "./App.svelte";
 
 const target = document.getElementById("app");

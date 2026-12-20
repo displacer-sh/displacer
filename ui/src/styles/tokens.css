@@ -10,7 +10,7 @@
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --fs: 13px; --fs-sm: 12px; --fs-xs: 11.5px; --fs-title: 17px; --fs-h: 13px;
   /* space */
-  --pad: 16px; --gap: 12px; --r: 12px; --r-row: 8px; --r-ctl: 6px;
+  --pad: 16px; --gap: 12px; --r: 0px; --r-row: 0px; --r-ctl: 0px;
   --row: 38px; --row-tall: 42px;
   --chrome-h: 40px; --sb-w: 192px; --chrome-inset: 0px;
 

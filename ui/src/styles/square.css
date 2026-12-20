@@ -1,0 +1,7 @@
+/* Square: the app is cut paper, so nothing has a rounded corner. Only a dot,
+   a light or a badge on the map is round. Loaded last, over every sheet. */
+:root { --r: 0px; --r-row: 0px; --r-ctl: 0px; }
+*, *::before, *::after { border-radius: 0 !important; }
+:is(.lights span, .sb-unseen, .sb-dot, .dot, .pips .p, .k8s, .sw::after, .lkbrk, .av .mi[aria-checked="true"]::after) {
+  border-radius: 50% !important;
+}
