@@ -37,6 +37,7 @@ type recNode struct {
 	sized   bool                        // its volumes keep their size (Kubernetes)
 	ver     *NodeVersion                // its build; nil is this build (versions_test.go)
 	ran     []wire.ServiceSpec          // every RunService, as given
+	made    map[string]bool             // "<service>/<role>" it has made, which Status reports
 }
 
 // Caps answers as a Docker node.
@@ -81,21 +82,45 @@ func (n *recNode) RunService(_ context.Context, s wire.ServiceSpec) error {
 	n.mu.Lock()
 	n.ran = append(n.ran, s)
 	n.mu.Unlock()
-	return n.do("run " + s.Service)
+	return n.mark(s.Service+"/service", true, n.do("run "+s.Service))
 }
 func (n *recNode) WaitService(context.Context, wire.Ref) error {
 	return nil // every service is ready at once: not interesting
 }
 func (n *recNode) RemoveService(_ context.Context, r wire.Ref) error {
-	return n.do("stop " + r.Service)
+	return n.mark(r.Service+"/service", false, n.do("stop "+r.Service))
 }
 func (n *recNode) RunProxy(_ context.Context, p wire.ProxySpec) error {
-	return n.do(fmt.Sprintf("proxy %s->%s hold=%v", p.Service, p.Target, p.Hold))
+	return n.mark(p.Service+"/proxy", true, n.do(fmt.Sprintf("proxy %s->%s hold=%v", p.Service, p.Target, p.Hold)))
 }
 func (n *recNode) RemoveProxy(_ context.Context, r wire.Ref) error {
-	return nil // start clears its slot's proxy every time: not interesting
+	return n.mark(r.Service+"/proxy", false, nil) // start clears its slot's proxy every time: not logged
 }
-func (n *recNode) Teardown(context.Context, string) error { return n.do("teardown") }
+func (n *recNode) Teardown(context.Context, string) error {
+	n.mu.Lock()
+	n.made = nil
+	n.mu.Unlock()
+	return n.do("teardown")
+}
+
+// mark records that the container "<service>/<role>" now exists or is
+// gone, unless err says the call failed, and returns err.
+func (n *recNode) mark(key string, exists bool, err error) error {
+	if err != nil {
+		return err
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.made == nil {
+		n.made = map[string]bool{}
+	}
+	if exists {
+		n.made[key] = true
+	} else {
+		delete(n.made, key)
+	}
+	return nil
+}
 func (n *recNode) EnsureImage(_ context.Context, image string) error {
 	return n.do("image " + image)
 }
@@ -143,7 +168,17 @@ func (n *recNode) RemoveVolume(_ context.Context, p wire.VolumeParams) error {
 	return nil
 }
 func (n *recNode) Status(context.Context, string) ([]wire.ContainerState, error) {
-	return nil, n.do("status")
+	if err := n.do("status"); err != nil {
+		return nil, err
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	var out []wire.ContainerState
+	for _, key := range sortedKeys(n.made) {
+		svc, role, _ := strings.Cut(key, "/")
+		out = append(out, wire.ContainerState{Service: svc, Role: role, State: "running"})
+	}
+	return out, nil
 }
 func (n *recNode) RenameVolume(_ context.Context, p wire.VolumeRename) error {
 	if err := n.do("rename " + p.Volume + " " + p.To); err != nil {
@@ -188,6 +223,7 @@ func moveSetup(t *testing.T) (*Controller, *callLog, map[string]*recNode) {
 	c.placement = map[string]string{"db": "laptop", "api": "laptop"}
 	c.running = map[string]bool{"laptop/db": true, "laptop/api": true}
 	c.used = map[string]bool{"laptop": true}
+	nodes["laptop"].made = map[string]bool{"db/service": true, "api/service": true}
 	return c, log, nodes
 }
 
@@ -205,10 +241,12 @@ func TestPlace_VolumeMove_StopsCopiesStartsThenRemovesSource(t *testing.T) {
 		"laptop:proxy db->box hold=true",        // the slot it leaves
 		"box:expect dx_demo_dbdata from laptop", // ticket first
 		"laptop:send dx_demo_dbdata to box",     // then the source sends
-		"box:run db",                            // pause ends when ready
-		"box:status",                            // the ports it's reached on
-		"laptop:proxy db->box hold=false",       // release
-		"laptop:rmvol dx_demo_dbdata",           // the move stands
+		"box:status",                            // nothing was removed by hand
+		"laptop:status",
+		"box:run db",                      // pause ends when ready
+		"box:status",                      // the ports it's reached on
+		"laptop:proxy db->box hold=false", // release
+		"laptop:rmvol dx_demo_dbdata",     // the move stands
 	}
 	if !reflect.DeepEqual(log.calls, want) {
 		t.Errorf("calls:\n got %q\nwant %q", log.calls, want)

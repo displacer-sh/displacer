@@ -88,8 +88,9 @@ func hostSetup(t *testing.T, taken ...int) (*Controller, *callLog) {
 	t.Helper()
 	log := &callLog{}
 	nodes := map[string]Node{
-		"laptop": portNode{recNode: &recNode{name: "laptop", log: log, engine: "e1"}},
-		"box":    portNode{recNode: &recNode{name: "box", log: log, engine: "e2"}, taken: taken},
+		"laptop": portNode{recNode: &recNode{name: "laptop", log: log, engine: "e1",
+			made: map[string]bool{"app/service": true, "mon/service": true, "mon/proxy": true}}},
+		"box": portNode{recNode: &recNode{name: "box", log: log, engine: "e2"}, taken: taken},
 	}
 	p := testProject("app", "mon")
 	p.Dir = t.TempDir()
@@ -119,10 +120,12 @@ func TestPlace_HostNetwork_MovesWithAPauseAndSaysWhatChanges(t *testing.T) {
 		"box:proxy mon->box hold=true",     // its own, beside it, holding
 		"laptop:stop mon",                  // pause: the old copy goes first
 		"laptop:proxy mon->box hold=true",  // the slot it leaves holds too
-		"box:run mon",                      // pause ends when it's ready
-		"box:status",                       // the ports it's reached on
-		"box:proxy mon->box hold=true",     // after the start, still holding
-		"box:proxy mon->box hold=false",    // release
+		"box:status",                       // nothing was removed by hand
+		"laptop:status",
+		"box:run mon",                   // pause ends when it's ready
+		"box:status",                    // the ports it's reached on
+		"box:proxy mon->box hold=true",  // after the start, still holding
+		"box:proxy mon->box hold=false", // release
 		"laptop:proxy mon->box hold=false",
 	}
 	if !reflect.DeepEqual(log.calls, want) {

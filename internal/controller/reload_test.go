@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"displacer.sh/displacer/internal/compose"
@@ -75,7 +76,7 @@ func TestChangedSlots_Containers_OnlyChangedFingerprints(t *testing.T) {
 }
 
 // statusNode is a recNode that reports containers carrying the
-// fingerprints in fps, for the services in run.
+// fingerprints in fps, for the services in run, and the proxies it made.
 type statusNode struct {
 	*recNode
 	run map[string]bool
@@ -86,6 +87,13 @@ func (n *statusNode) Status(_ context.Context, project string) ([]wire.Container
 	var out []wire.ContainerState
 	for svc := range n.run {
 		out = append(out, wire.ContainerState{Service: svc, Role: "service", State: "running", Fingerprint: n.fps[project+"/"+svc]})
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for key := range n.made {
+		if svc, ok := strings.CutSuffix(key, "/proxy"); ok {
+			out = append(out, wire.ContainerState{Service: svc, Role: "proxy", State: "running"})
+		}
 	}
 	return out, nil
 }
@@ -187,7 +195,8 @@ func TestReload_Overlay_RestartsOnlyItsOwnChangedForks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			log := &callLog{}
-			laptop := &statusNode{recNode: &recNode{name: "laptop", log: log}, run: map[string]bool{"api": true}, fps: map[string]string{}}
+			laptop := &statusNode{recNode: &recNode{name: "laptop", log: log, made: map[string]bool{"db/proxy": true}},
+				run: map[string]bool{"api": true}, fps: map[string]string{}}
 			nodes := statusNodes{map[string]*statusNode{"laptop": laptop}}
 			base := New(Deps{Project: reloadProject(t.TempDir(), "api", "db"), Nodes: nodes})
 			base.placement = map[string]string{"api": "laptop", "db": "laptop"}

@@ -52,6 +52,7 @@ func (c *Controller) reconcile(ctx context.Context) error {
 	}
 	p := c.plan()
 	steps := []func(context.Context, plan) error{
+		c.forgetLost, // what was removed by hand gets made again
 		c.surveyAtUp, // what already runs, and on which ports, before any proxy
 		func(ctx context.Context, p plan) error { return c.ensureProxies(ctx, p, true) }, // names resolve first
 		c.ensureShared,          // a team's server is in use before what uses it starts
