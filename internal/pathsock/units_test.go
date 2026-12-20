@@ -2,6 +2,7 @@ package pathsock
 
 import (
 	"net/netip"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -182,5 +183,39 @@ func TestNetworkChanged_Addresses_Change(t *testing.T) {
 				t.Fatalf("got %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// The mesh holds its own lock while it asks a Conn about its paths, and
+// takes the same lock in its STUN callback. A Conn must never call a
+// callback with its own lock held, or the two deadlock.
+func TestCheckNAT_CallbackAsksConn_NoDeadlock(t *testing.T) {
+	w := newWorld()
+	h := w.host("192.0.2.30", "", perSocket)
+	var c atomic.Pointer[Conn]
+	asked := make(chan struct{}, 8)
+	cfg := Config{Net: h, Log: testLog(t), STUN: func() []netip.AddrPort {
+		if cc := c.Load(); cc != nil {
+			_ = cc.PeerInfo()
+			_ = cc.Info()
+			asked <- struct{}{}
+		}
+		return nil
+	}}
+	conn, err := New(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	c.Store(conn)
+	done := make(chan struct{})
+	go func() { conn.checkNAT(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("checkNAT deadlocked with a STUN callback that asks the Conn")
+	}
+	if len(asked) == 0 {
+		t.Fatal("the STUN callback wasn't called")
 	}
 }

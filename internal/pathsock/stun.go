@@ -64,11 +64,15 @@ func (c *Conn) handleSTUN(s *sock, from netip.AddrPort, b []byte) {
 // checkNAT asks every STUN server from each main socket, then publishes
 // what it found. It runs once when the Conn starts; the loop runs it again
 // on a network change and every stunEvery.
+//
+// Config's callbacks are never called with c.mu held: the mesh holds its
+// own lock while it asks a Conn about its paths.
 func (c *Conn) checkNAT() {
+	servers := c.cfg.STUN()
 	c.mu.Lock()
 	c.stun = stunState{asked: map[[stun.TransactionIDSize]byte]stunAsk{}, answer: map[stunAsk]netip.AddrPort{}, last: time.Now()}
 	var asks []stunAsk
-	for _, srv := range c.cfg.STUN() {
+	for _, srv := range servers {
 		srv = netip.AddrPortFrom(srv.Addr().Unmap(), srv.Port())
 		if s := c.sockFor(srv.Addr()); s != nil {
 			asks = append(asks, stunAsk{s, srv})
