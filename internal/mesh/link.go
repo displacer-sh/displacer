@@ -70,13 +70,17 @@ type LinkInfo struct {
 	Shown   []string     `json:"shown,omitempty"`
 	Probed  bool         `json:"probed,omitempty"`
 	Seen    bool         `json:"seen,omitempty"`
-	// NAT and LocalNAT are the NAT kinds (wire.NATOpen and so on) the
-	// other end and this one found, for a link over the path layer.
-	// ManyPorts says many-ports punching found its direct path.
-	NAT       string `json:"nat,omitempty"`
-	LocalNAT  string `json:"localNat,omitempty"`
-	PathLayer bool   `json:"pathLayer,omitempty"`
-	ManyPorts bool   `json:"manyPorts,omitempty"`
+	// For a link over the path layer: when it started on it, the NAT kinds
+	// (wire.NATOpen and so on) the other end and this one found and whether
+	// each NAT keeps a socket's port. ManyPorts says many-ports punching
+	// found its direct path.
+	PathLayer     bool      `json:"pathLayer,omitempty"`
+	PathSince     time.Time `json:"pathSince,omitzero"`
+	NAT           string    `json:"nat,omitempty"`
+	LocalNAT      string    `json:"localNat,omitempty"`
+	NATKeeps      bool      `json:"natKeeps,omitempty"`
+	LocalNATKeeps bool      `json:"localNatKeeps,omitempty"`
+	ManyPorts     bool      `json:"manyPorts,omitempty"`
 }
 
 // ConnectGrace is how long a new link counts as connecting before a link
@@ -184,8 +188,10 @@ func (l *link) info() LinkInfo {
 		i.Path, i.Via = l.sessions[0].livePath()
 		i.Connected = true
 		if pl := l.sessions[0].pl; pl != nil {
-			i.PathLayer = true
-			i.NAT, i.LocalNAT = pl.ps.PeerInfo().NAT.Kind, pl.ps.Info().NAT.Kind
+			peer, local := pl.ps.PeerInfo().NAT, pl.ps.Info().NAT
+			i.PathLayer, i.PathSince = true, pl.since
+			i.NAT, i.LocalNAT = peer.Kind, local.Kind
+			i.NATKeeps, i.LocalNATKeeps = peer.Preserves, local.Preserves
 			i.ManyPorts = pl.ps.Path().ManyPorts
 		}
 		i.Remote = l.sessions[0].remoteHost()

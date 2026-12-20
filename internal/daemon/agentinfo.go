@@ -106,7 +106,7 @@ func (d *Daemon) agentInfo() []AgentInfo {
 			Path: string(l.Path), Via: l.Via, Remote: l.Remote,
 			Fingerprint: a.Fingerprint, DownSince: l.DownSince, WasUp: l.WasUp, Why: why, Fix: fix, Attempts: l.Attempts}
 		ai.NAT, ai.ManyPorts = l.NAT, l.ManyPorts
-		ai.RelayWhy, ai.RelayFix = relayWhy(a.Name, l)
+		ai.RelayWhy, ai.RelayFix = relayWhy(a.Name, l, time.Now())
 		d.versionInfo(&ai, a.Name, l)
 		ai.Release = d.releaseOf(a.Name)
 		ai.Platform = d.platformOf(a.Name)

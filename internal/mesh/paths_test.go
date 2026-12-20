@@ -108,3 +108,41 @@ func TestMesh_LinkQUIC_DirectPathCutAndBack_StreamSurvives(t *testing.T) {
 		}
 	}
 }
+
+// When the other end of a link over the path layer goes away, the link
+// says it is down within seconds rather than after QUIC's idle timeout.
+func TestMesh_LinkQUIC_PeerGone_LinkDownSoon(t *testing.T) {
+	ctx := t.Context()
+	hub := newTestNode(t, ctx, "hub", RoleHub, "hubtoken")
+	defer hub.Close()
+	hubAddr := hub.listen(t, ctx)
+	agent := newTestNode(t, ctx, "b", RoleAgent, "btoken")
+	laptop := newTestNode(t, ctx, "laptop", RoleLaptop, "")
+	defer laptop.Close()
+	for _, n := range []testNode{agent, laptop} {
+		if _, err := n.JoinHub(ctx, HubSpec{Addr: hubAddr, Token: "hubtoken"}); err != nil {
+			t.Fatalf("%s join hub: %v", n.Name(), err)
+		}
+	}
+	laptop.AddLink(LinkSpec{Name: "b", Kind: KindAgent, Fingerprint: agent.id.Fingerprint, Token: "btoken",
+		Relays: []string{"hub"}, Dial: true})
+	waitPath(t, laptop, "b", PathP2P)
+
+	agent.Close()
+	start := time.Now()
+	for time.Since(start) < pathIdle {
+		up := false
+		for _, l := range laptop.Links() {
+			up = up || l.Name == "b" && l.Connected
+		}
+		if !up {
+			t.Logf("link down %v after the other end went away", time.Since(start))
+			if took := time.Since(start); took > 3*pathDead {
+				t.Fatalf("link went down after %v, want within about %v", took, 2*pathDead)
+			}
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("link still up %v after the other end went away", pathIdle)
+}

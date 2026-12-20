@@ -35,6 +35,11 @@ const (
 	// direct path dying, and the relay is opened again when it ends, so
 	// this only runs out when every path is gone.
 	pathIdle = 30 * time.Second
+	// pathDead is how long a link may have neither a relayed nor a direct
+	// path before it closes, so the mesh opens it again. The other end
+	// went away or restarted; waiting for pathIdle would leave the link
+	// looking up while nothing gets through.
+	pathDead = 4 * time.Second
 	// pathRetry is how soon setting up the path layer is tried again after
 	// it failed.
 	pathRetry = 15 * time.Second
@@ -50,6 +55,7 @@ type pathLink struct {
 	opener bool
 	ps     *pathsock.Conn
 	info   chan struct{} // signalled when this end's PathInfo changes
+	since  time.Time
 
 	mu  sync.Mutex
 	key []byte
@@ -57,7 +63,7 @@ type pathLink struct {
 }
 
 func newPathLink(id, node, via string, opener bool) *pathLink {
-	return &pathLink{id: id, node: node, via: via, opener: opener, info: make(chan struct{}, 1)}
+	return &pathLink{id: id, node: node, via: via, opener: opener, info: make(chan struct{}, 1), since: time.Now()}
 }
 
 func (pl *pathLink) relayVia() string {
@@ -305,7 +311,8 @@ func (m *Mesh) servePaths(p *tunnel.Peer, c net.Conn) {
 }
 
 // runPathControl sends this end's PathInfo whenever it changes and takes
-// the other end's, until the stream or the session ends.
+// the other end's, until the stream or the session ends. It closes the
+// session once it has had no path for pathDead.
 func (m *Mesh) runPathControl(pl *pathLink, p *tunnel.Peer, c net.Conn) {
 	defer func() { _ = c.Close() }()
 	stop := context.AfterFunc(m.ctx, func() { _ = c.Close() })
@@ -326,8 +333,22 @@ func (m *Mesh) runPathControl(pl *pathLink, p *tunnel.Peer, c net.Conn) {
 	if !send() {
 		return
 	}
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	var pathless time.Time
 	for {
 		select {
+		case now := <-tick.C:
+			switch {
+			case pl.ps.Relayed() || pl.ps.Path().Direct:
+				pathless = time.Time{}
+			case pathless.IsZero():
+				pathless = now
+			case now.Sub(pathless) >= pathDead:
+				m.cfg.Log.Info("link has no path left; closing it", "node", pl.node)
+				_ = p.Close()
+				return
+			}
 		case <-pl.info:
 			if !send() {
 				return

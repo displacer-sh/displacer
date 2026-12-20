@@ -39,7 +39,9 @@ type endpoint struct {
 	addr netip.AddrPort
 	// learned says the address came from the other end's ping, not its
 	// PathInfo (a peer-reflexive address, or one many-ports punching hit).
-	learned  bool
+	learned bool
+	// sprayed says many-ports punching's spray found it.
+	sprayed  bool
 	lastPing time.Time
 	lastPong time.Time
 	rtt      time.Duration
@@ -162,7 +164,7 @@ func (c *Conn) Path() Path {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return Path{Direct: true, Remote: e.addr, RTT: e.rtt, ManyPorts: e.sock.helper}
+	return Path{Direct: true, Remote: e.addr, RTT: e.rtt, ManyPorts: e.sock.helper || e.sprayed}
 }
 
 // pingLocked sends a ping to e. c.mu is held.
@@ -213,6 +215,7 @@ func (c *Conn) handlePath(s *sock, from netip.AddrPort, b []byte) {
 				return
 			}
 			e = c.ensureLocked(s, from, true)
+			e.sprayed = true
 		}
 		delete(e.pings, m.tx)
 		e.rtt, e.lastPong = now.Sub(sent), now
