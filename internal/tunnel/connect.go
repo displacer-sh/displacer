@@ -44,6 +44,10 @@ type ClientConfig struct {
 	// QUICIdle, if set, is how long a QUIC session may hear nothing before
 	// it ends (ClientQUIC only).
 	QUICIdle time.Duration
+	// PathMTU lets QUIC grow its packets past 1,280 bytes to what the path
+	// carries (ClientQUIC only). The packet connection must set the don't-fragment
+	// bit, and the caller must call Peer.ResetPathMTU when its path changes.
+	PathMTU bool
 }
 
 // ours is the version a node sends: v, or this build's.
@@ -90,6 +94,10 @@ type ServerConfig struct {
 	// QUICIdle, if set, is how long a QUIC session may hear nothing before
 	// it ends (ServerQUIC only).
 	QUICIdle time.Duration
+	// PathMTU lets QUIC grow its packets past 1,280 bytes to what the path
+	// carries (ServerQUIC only). The packet connection must set the don't-fragment
+	// bit, and the caller must call Peer.ResetPathMTU when its path changes.
+	PathMTU bool
 }
 
 // clientCurves leaves out the post-quantum X25519MLKEM768 key share. With it

@@ -217,6 +217,15 @@ func (p *Peer) Streams() int { return p.sess.streams() }
 // is sampled when called, so it is as precise as the caller's polling.
 func (p *Peer) Quiet() time.Duration { return p.sess.quiet() }
 
+// ResetPathMTU makes a QUIC session start again from 1,280-byte packets
+// and look for the largest size its new path carries. It does nothing on
+// other sessions.
+func (p *Peer) ResetPathMTU() {
+	if q, ok := p.sess.(*quicSession); ok {
+		q.c.ResetPathMTU()
+	}
+}
+
 // ExportKey derives n bytes of keying material, under label, from a QUIC
 // session's TLS session. Both ends get the same bytes, and nobody else can.
 // A yamux session can't, and says so.

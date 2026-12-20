@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"syscall"
 	"testing"
 
 	"github.com/pion/stun/v4"
@@ -54,6 +55,25 @@ type simWorld struct {
 	nats  map[netip.Addr]*simNAT
 	// drop, if set, loses packets it returns true for.
 	drop func(src, dst netip.AddrPort) bool
+	// mtu, if set, is the largest datagram the simulated internet carries.
+	mtu int
+	// largest is the largest datagram sent.
+	largest int
+}
+
+// setMTU sets the largest datagram the simulated internet carries; 0 is
+// any.
+func (w *simWorld) setMTU(n int) {
+	w.mu.Lock()
+	w.mtu = n
+	w.mu.Unlock()
+}
+
+// largestSent is the largest datagram sent so far.
+func (w *simWorld) largestSent() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.largest
 }
 
 func newWorld() *simWorld {
@@ -110,7 +130,8 @@ func (w *simWorld) send(from netip.AddrPort, h *simHost, to netip.AddrPort, b []
 		n.sent[port][to] = true
 		src = netip.AddrPortFrom(n.public, port)
 	}
-	if w.drop != nil && w.drop(src, to) {
+	w.largest = max(w.largest, len(b))
+	if w.drop != nil && w.drop(src, to) || w.mtu > 0 && len(b) > w.mtu {
 		return
 	}
 	dst := to
@@ -183,6 +204,10 @@ func (c *simConn) WriteToUDPAddrPort(b []byte, to netip.AddrPort) (int, error) {
 
 func (c *simConn) LocalAddr() net.Addr { return net.UDPAddrFromAddrPort(c.local) }
 
+// SyscallConn makes the Conn set don't-fragment on the socket, which the
+// simulation then honours by dropping datagrams over its mtu.
+func (c *simConn) SyscallConn() (syscall.RawConn, error) { return rawConn{}, nil }
+
 func (c *simConn) Close() error {
 	c.closer.Do(func() {
 		close(c.done)
@@ -228,12 +253,19 @@ func (w *simWorld) stunServer(t *testing.T, ip string, port uint16) netip.AddrPo
 // Conns.
 func pair(t *testing.T, a, b *simHost, stunSrv ...netip.AddrPort) (*Conn, *Conn) {
 	t.Helper()
+	return pairWith(t, a, b, nil, stunSrv...)
+}
+
+// pairWith is pair, with edit applied to each end's Config (the end's
+// index, 0 or 1, is passed too).
+func pairWith(t *testing.T, a, b *simHost, edit func(int, *Config), stunSrv ...netip.AddrPort) (*Conn, *Conn) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	var ca, cb *Conn
 	var mu sync.Mutex
-	mk := func(h *simHost, other func() *Conn) *Conn {
-		c, err := New(ctx, Config{Net: h, Log: testLog(t),
+	mk := func(i int, h *simHost, other func() *Conn) *Conn {
+		cfg := Config{Net: h, Log: testLog(t),
 			STUN: func() []netip.AddrPort { return stunSrv },
 			OnInfo: func(in wire.PathInfo) {
 				go func() {
@@ -244,7 +276,11 @@ func pair(t *testing.T, a, b *simHost, stunSrv ...netip.AddrPort) (*Conn, *Conn)
 						o.SetPeerInfo(in)
 					}
 				}()
-			}})
+			}}
+		if edit != nil {
+			edit(i, &cfg)
+		}
+		c, err := New(ctx, cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -252,8 +288,8 @@ func pair(t *testing.T, a, b *simHost, stunSrv ...netip.AddrPort) (*Conn, *Conn)
 		return c
 	}
 	mu.Lock()
-	ca = mk(a, func() *Conn { return cb })
-	cb = mk(b, func() *Conn { return ca })
+	ca = mk(0, a, func() *Conn { return cb })
+	cb = mk(1, b, func() *Conn { return ca })
 	mu.Unlock()
 	ra, rb := net.Pipe()
 	ca.SetRelay(ra)

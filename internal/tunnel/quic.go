@@ -39,7 +39,13 @@ const (
 // use. idle, if set, replaces quicIdleTimeout: a link over the path layer
 // (internal/pathsock) moves to the relay by itself when its direct path
 // dies, so it gives QUIC longer before the whole connection counts as gone.
-func quicConfig(idle time.Duration) *quic.Config {
+// pathMTU turns on path MTU discovery.
+//
+// Every link sends with BBR. Reno, quic-go's default, takes a lost packet
+// as congestion and grows back by one packet a round trip, so a line that
+// drops a little UDP (seen at 1-5% on a home line above 150 Mbit/s) held
+// downloads near 10 MB/s. BBR paces at the bandwidth it measures instead.
+func quicConfig(idle time.Duration, pathMTU bool) *quic.Config {
 	if idle == 0 {
 		idle = quicIdleTimeout
 	}
@@ -52,8 +58,10 @@ func quicConfig(idle time.Duration) *quic.Config {
 		MaxStreamReceiveWindow:     quicStreamWindow,
 		MaxConnectionReceiveWindow: quicConnWindow,
 		// ICE's connection can't set the don't-fragment bit, so a path MTU
-		// probe could pass fragmented and pick a size the path drops.
-		DisablePathMTUDiscovery: true,
+		// probe could pass fragmented and pick a size the path drops. The
+		// path layer's sockets set it.
+		DisablePathMTUDiscovery: !pathMTU,
+		CongestionControl:       quic.CongestionControlBBR,
 	}
 }
 
@@ -66,7 +74,7 @@ func ClientQUIC(ctx context.Context, pc net.PacketConn, raddr net.Addr, cfg Clie
 	tr := &quic.Transport{Conn: pc}
 	tc := clientTLS(cfg)
 	tc.NextProtos = []string{quicALPN}
-	qc, err := tr.Dial(ctx, raddr, tc, quicConfig(cfg.QUICIdle))
+	qc, err := tr.Dial(ctx, raddr, tc, quicConfig(cfg.QUICIdle, cfg.PathMTU))
 	if err != nil {
 		_ = tr.Close()
 		return nil, quicErr(err)
@@ -98,7 +106,7 @@ func ServerQUIC(ctx context.Context, pc net.PacketConn, cfg ServerConfig) (*Peer
 	tr := &quic.Transport{Conn: pc}
 	tc := serverTLS(cfg)
 	tc.NextProtos = []string{quicALPN}
-	ln, err := tr.Listen(tc, quicConfig(cfg.QUICIdle))
+	ln, err := tr.Listen(tc, quicConfig(cfg.QUICIdle, cfg.PathMTU))
 	if err != nil {
 		_ = tr.Close()
 		return nil, err

@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"displacer.sh/displacer/internal/pathsock"
@@ -54,7 +55,8 @@ type pathLink struct {
 	node   string
 	opener bool
 	ps     *pathsock.Conn
-	info   chan struct{} // signalled when this end's PathInfo changes
+	peer   atomic.Pointer[tunnel.Peer] // the session over ps, once it's up
+	info   chan struct{}               // signalled when this end's PathInfo changes
 	since  time.Time
 
 	mu  sync.Mutex
@@ -104,7 +106,13 @@ func (m *Mesh) pathConfig(pl *pathLink) pathsock.Config {
 			default:
 			}
 		},
-		OnPath: func(pathsock.Path) { m.pathChanged(pl.node) },
+		OnPath: func(pathsock.Path) {
+			// The old path's packet size may not fit the new one.
+			if p := pl.peer.Load(); p != nil {
+				p.ResetPathMTU()
+			}
+			m.pathChanged(pl.node)
+		},
 	}
 }
 
@@ -162,6 +170,7 @@ func (m *Mesh) pathUpgrade(ctx context.Context, spec LinkSpec, relayed *session)
 	ps.SetRelay(c)
 	cc := m.clientConfig(spec)
 	cc.QUICIdle = pathIdle
+	cc.PathMTU = ps.DontFragment()
 	p, err := tunnel.ClientQUIC(ctx, ps, pathsock.PeerAddr, cc)
 	if err != nil {
 		_ = ps.Close()
@@ -209,6 +218,7 @@ func (m *Mesh) keyPath(pl *pathLink, p *tunnel.Peer) error {
 	pl.mu.Lock()
 	pl.key = key
 	pl.mu.Unlock()
+	pl.peer.Store(p)
 	pl.ps.SetKey(key)
 	return nil
 }
@@ -252,6 +262,7 @@ func (m *Mesh) acceptNewPath(relay *tunnel.Peer, node string, c net.Conn, id str
 	ps.SetRelay(c)
 	sc := m.serverConfig()
 	sc.QUICIdle = pathIdle
+	sc.PathMTU = ps.DontFragment()
 	ctx, cancel := context.WithTimeout(m.ctx, p2pTimeout)
 	defer cancel()
 	tp, err := tunnel.ServerQUIC(ctx, ps, sc)

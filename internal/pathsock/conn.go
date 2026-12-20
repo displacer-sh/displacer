@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"displacer.sh/displacer/internal/wire"
@@ -85,6 +86,7 @@ type sock struct {
 	pc     PacketConn
 	v6     bool
 	helper bool
+	df     bool // its datagrams carry the don't-fragment bit
 }
 
 // New opens a Conn's sockets and starts looking for paths. Until a relay is
@@ -141,6 +143,13 @@ func (c *Conn) openMainLocked() error {
 // startSock starts reading a socket. c.mu is held, or c isn't shared yet.
 func (c *Conn) startSock(pc PacketConn, v6, helper bool) *sock {
 	s := &sock{pc: pc, v6: v6, helper: helper}
+	if sc, ok := pc.(interface {
+		SyscallConn() (syscall.RawConn, error)
+	}); ok {
+		if rc, err := sc.SyscallConn(); err == nil {
+			s.df = setDontFragment(rc) == nil
+		}
+	}
 	c.wg.Go(func() { c.readSock(s) })
 	return s
 }
@@ -216,7 +225,11 @@ func (c *Conn) WriteTo(b []byte, _ net.Addr) (int, error) {
 		return 0, net.ErrClosed
 	}
 	if e := c.active.Load(); e != nil {
-		if _, err := e.sock.pc.WriteToUDPAddrPort(b, e.addr); err == nil {
+		_, err := e.sock.pc.WriteToUDPAddrPort(b, e.addr)
+		if err == nil || tooBig(err) {
+			// A datagram too big for the direct path is dropped, as the
+			// network would drop it: sent over the relay instead, it would
+			// tell QUIC's path MTU discovery the direct path carries it.
 			return len(b), nil
 		}
 	}

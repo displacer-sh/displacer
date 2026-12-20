@@ -105,7 +105,7 @@ func TestQUIC_OtherALPN_SaysRebuild(t *testing.T) {
 	tr := &quic.Transport{Conn: udp(t)}
 	defer func() { _ = tr.Close() }()
 	tc := &tls.Config{InsecureSkipVerify: true, Certificates: []tls.Certificate{client.Cert}, NextProtos: []string{"displacer-p2p/0"}} //nolint:gosec // a test client
-	_, err := tr.Dial(context.Background(), spc.LocalAddr(), tc, quicConfig(0))
+	_, err := tr.Dial(context.Background(), spc.LocalAddr(), tc, quicConfig(0, false))
 	if err == nil || !strings.Contains(quicErr(err).Error(), "rebuild and redeploy") {
 		t.Fatalf("err = %v", err)
 	}
