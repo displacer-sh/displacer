@@ -71,6 +71,7 @@ type Env struct {
 type State struct {
 	team     string
 	name     string
+	founding string // the team record's name, which a rename leaves
 	root     PublicKey
 	started  bool
 	seq      uint64
@@ -120,7 +121,8 @@ func (s *State) Next() uint64 { return s.seq + 1 }
 // Team is the team's ID, as records carry it.
 func (s *State) Team() string { return s.team }
 
-// TeamName is the name the team record gave.
+// TeamName is the team's name: the team record's, or the latest
+// team.name record's.
 func (s *State) TeamName() string { return s.name }
 
 // Root is the team's root key.

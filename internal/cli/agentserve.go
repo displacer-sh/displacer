@@ -45,7 +45,7 @@ func serveAgent(ctx context.Context, e *env, o agentOpts, up *selfUpdates, ready
 	if err != nil {
 		return err
 	}
-	teams, err := team.Open(o.stateDir, func() string { return team.Slug(mach.Team(), mach.TeamName()) })
+	teams, err := team.Open(o.stateDir, func() string { return team.Slug(mach.Team(), mach.FoundingName()) })
 	if err != nil {
 		return err
 	}

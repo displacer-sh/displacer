@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"displacer.sh/displacer/internal/pathsock"
 	"displacer.sh/displacer/internal/tunnel"
 	"displacer.sh/displacer/internal/wire"
 )
@@ -59,6 +60,10 @@ type Config struct {
 	PeerCred func() json.RawMessage
 	// Loopback lets hole punching use loopback candidates, for tests.
 	Loopback bool
+	// LegacyP2P keeps links on the hole punching of builds before the path
+	// layer (ICE, then QUIC over the pair it found) even with nodes that
+	// have wire.FeatLinkQUIC.
+	LegacyP2P bool
 	// Version, if set, is sent in handshakes in place of this build's, for
 	// tests.
 	Version *wire.Version
@@ -67,6 +72,9 @@ type Config struct {
 	// punched, if set, wraps the datagram connection of each hole-punched
 	// session this node opens, so tests can cut the path.
 	punched func(net.PacketConn) net.PacketConn
+	// pathNet, if set, is where the path layer opens its sockets, so tests
+	// can cut its direct paths.
+	pathNet pathsock.Network
 }
 
 // Mesh is one node's links to other nodes. Its methods are safe for

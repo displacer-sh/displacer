@@ -1,10 +1,13 @@
 package mesh
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"net"
+	"strings"
+	"time"
 
 	"displacer.sh/displacer/internal/tunnel"
 	"displacer.sh/displacer/internal/wire"
@@ -36,6 +39,8 @@ func (m *Mesh) handle(p *tunnel.Peer, h wire.Header, c net.Conn) {
 	case h.Op == wire.OpRPC && h.Method == wire.MIntroduce:
 		defer func() { _ = c.Close() }()
 		tunnel.Reply(c, nil, m.introduced(p, h.Params))
+	case h.Op == wire.OpPaths && !hub:
+		m.servePaths(p, c)
 	case h.Op == wire.OpRPC && h.Method == wire.MP2P && !hub:
 		defer func() { _ = c.Close() }()
 		res, err := m.answer(p, h.Params)
@@ -94,9 +99,30 @@ func (m *Mesh) relay(p *tunnel.Peer, h wire.Header, c net.Conn) {
 // relayed accepts a session from h.Node arriving through p. The session
 // runs its own handshake, so it is admitted on its own certificate, not
 // the relay's.
+//
+// A stream that starts with wire.PathsPreamble instead of TLS carries a
+// link's datagrams for the path layer (acceptPaths).
 func (m *Mesh) relayed(p *tunnel.Peer, h wire.Header, c net.Conn) {
 	tunnel.Reply(c, nil, nil)
-	tp, err := tunnel.Server(c, m.serverConfig())
+	br := bufio.NewReader(c)
+	_ = c.SetReadDeadline(time.Now().Add(relayTimeout))
+	first, err := br.Peek(1)
+	if err == nil && first[0] == wire.PathsPreamble[0] {
+		line, lerr := br.ReadString('\n')
+		_ = c.SetReadDeadline(time.Time{})
+		if lerr != nil || !strings.HasPrefix(line, wire.PathsPreamble+" ") {
+			_ = c.Close()
+			return
+		}
+		m.acceptPaths(p, h.Node, bufConn{Conn: c, r: br}, line)
+		return
+	}
+	_ = c.SetReadDeadline(time.Time{})
+	if err != nil {
+		_ = c.Close()
+		return
+	}
+	tp, err := tunnel.Server(bufConn{Conn: c, r: br}, m.serverConfig())
 	if err != nil {
 		m.cfg.Log.Info("relayed handshake failed", "from", h.Node, "via", p.Name, "err", err)
 		return

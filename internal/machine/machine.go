@@ -187,6 +187,14 @@ func (m *Machine) TeamName() string {
 	return name
 }
 
+// FoundingName is the name the team record gave the team, which a rename
+// leaves: what the machine names after its team keeps its name.
+func (m *Machine) FoundingName() string {
+	var name string
+	m.log.View(func(st *trust.State) { name = st.FoundingName() })
+	return name
+}
+
 // Control is the control plane the machine enrolled through, and false
 // if it joined through a device instead.
 func (m *Machine) Control() (ControlInfo, bool) {

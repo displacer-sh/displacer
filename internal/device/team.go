@@ -89,6 +89,29 @@ func (d *Device) SetMinBuild(ctx context.Context, build string) error {
 	return err
 }
 
+// Rename signs a new name for the team. Owners and admins only. A build
+// before [trust.TeamNameSince] stops reading the log at a team.name
+// record, so it refuses until the team's minimum build is at least that.
+func (d *Device) Rename(ctx context.Context, name string) error {
+	if err := (trust.TeamNameBody{Name: name}).Validate(); err != nil {
+		return err
+	}
+	st, err := d.State()
+	if err != nil {
+		return err
+	}
+	if name == st.TeamName() {
+		return fmt.Errorf("the team is already named %s", name)
+	}
+	if !st.NamesReadable() {
+		return fmt.Errorf("older displacer builds can't read a rename and would stop reading the team's log: "+
+			"once every laptop and server runs %s or newer, run `displacer team min-build %s` and try again",
+			trust.TeamNameSince, trust.TeamNameSince)
+	}
+	_, err = d.adminRecord(ctx, trust.KindTeamName, trust.TeamNameBody{Name: name})
+	return err
+}
+
 // Policy returns the team's policy document as YAML.
 func (d *Device) Policy() (string, error) {
 	st, err := d.State()

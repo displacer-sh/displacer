@@ -48,6 +48,7 @@ var handlers = map[string]handler{
 	KindEnvSet:        applyEnvSet,
 	KindEnvRemove:     applyEnvRemove,
 	KindMinBuild:      applyMinBuild,
+	KindTeamName:      applyTeamName,
 	KindRepoSet:       applyRepoSet,
 	KindRepoRemove:    applyRepoRemove,
 }
@@ -174,7 +175,7 @@ func (s *State) applyTeam(r Record) error {
 	if err := b.Validate(); err != nil {
 		return fmt.Errorf("%w: record 1: %w", ErrInvalid, err)
 	}
-	s.team, s.name, s.root = r.Team, b.Name, b.Root.clone()
+	s.team, s.name, s.founding, s.root = r.Team, b.Name, b.Name, b.Root.clone()
 	s.started = true
 	s.seq, s.hash = r.Seq, r.Hash()
 	return nil

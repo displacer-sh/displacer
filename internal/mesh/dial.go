@@ -62,10 +62,24 @@ func (m *Mesh) maintain(ctx context.Context, name string) {
 			_ = s.peer.Close()
 		}
 		if tryP2P {
-			if err := m.upgrade(ctx, spec, best.peer); err != nil {
-				m.cfg.Log.Info("hole punching failed; staying relayed", "node", name, "err", err)
+			var err error
+			msg := "hole punching failed; staying relayed"
+			if m.linkQUIC(best.peer) {
+				err, msg = m.pathUpgrade(ctx, spec, best), "couldn't move the link to the path layer; staying relayed"
+			} else {
+				err = m.upgrade(ctx, spec, best.peer)
+			}
+			if m.p2pTried(name, err) {
+				m.cfg.Log.Info(msg, "node", name, "err", err)
+			} else if err != nil {
+				m.cfg.Log.Debug(msg, "node", name, "err", err)
 			}
 			continue
+		}
+		if best.pl != nil && best.pl.opener && !best.pl.ps.Relayed() && len(spec.Relays) > 0 {
+			if err := m.reattach(ctx, spec, best.pl); err != nil {
+				m.cfg.Log.Debug("couldn't open the link's relayed path again", "node", name, "err", err)
+			}
 		}
 		if standby {
 			if _, err := m.connectRelayed(ctx, spec, m.clientConfig(spec)); err != nil {
@@ -106,12 +120,37 @@ func (m *Mesh) linkState(name string) (spec LinkSpec, best *session, idle []*ses
 			idle = append(idle, s)
 		}
 	}
-	if best.path == PathRelay && !l.hasPath(PathP2P) && m.p2p != nil && time.Since(l.lastP2P) > p2pRetry {
+	retry := p2pRetry << min(l.p2pFails, 3)
+	if m.linkQUIC(best.peer) {
+		retry = pathRetry
+	}
+	if best.path == PathRelay && !l.hasPath(PathP2P) && m.p2p != nil && time.Since(l.lastP2P) > retry {
 		l.lastP2P = time.Now()
 		tryP2P = true
 	}
-	standby = best.path == PathP2P && keep == nil && len(l.spec.Relays) > 0
+	standby = best.path == PathP2P && best.pl == nil && keep == nil && len(l.spec.Relays) > 0
 	return l.spec, best, idle, tryP2P, standby
+}
+
+// p2pTried records how a try to get off the relay went, and reports
+// whether a failure is worth logging: the first, or one that fails another
+// way than the last. Each failure in a row doubles the wait before the
+// next try of the older hole punching, up to 8 times p2pRetry.
+func (m *Mesh) p2pTried(name string, err error) (log bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.links[name]
+	if l == nil {
+		return err != nil
+	}
+	if err == nil {
+		l.p2pFails, l.p2pErr = 0, ""
+		return false
+	}
+	log = err.Error() != l.p2pErr
+	l.p2pFails++
+	l.p2pErr = err.Error()
+	return log
 }
 
 // clientConfig is how this node opens a session to spec's node.

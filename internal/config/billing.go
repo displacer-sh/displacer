@@ -18,10 +18,15 @@ type Billing struct {
 	// StripePriceTeam is the Team plan's per-seat monthly price (price_…);
 	// required with StripeSecret.
 	StripePriceTeam string `env:"DISPLACER_STRIPE_PRICE_TEAM"`
+	// StripePublishableKey is the publishable key (pk_live_… or
+	// pk_test_…) the billing page's Stripe.js takes cards with; required
+	// with StripeSecret unless StripeAPI is set, when the page uses its
+	// own stand-in card fields.
+	StripePublishableKey string `env:"DISPLACER_STRIPE_PUBLISHABLE_KEY"`
 	// StripeAPI overrides Stripe's API base URL, for stripe-mock
 	// (http://127.0.0.1:12111). Empty is Stripe's own API. With an
-	// override, checkout and the billing portal hand off to the app's own
-	// stand-in pages, since stripe-mock serves none.
+	// override, checkout hands off to the app's own stand-in page and the
+	// billing page takes cards with its own stand-in fields.
 	StripeAPI string `env:"DISPLACER_STRIPE_API"`
 }
 
@@ -39,6 +44,11 @@ func (c Config) validateBilling(p *problems) {
 	}
 	if b.StripePriceTeam == "" {
 		p.bad("DISPLACER_STRIPE_PRICE_TEAM", "is required with DISPLACER_STRIPE_SECRET")
+	}
+	if k := b.StripePublishableKey; k != "" && !strings.HasPrefix(k, "pk_") {
+		p.bad("DISPLACER_STRIPE_PUBLISHABLE_KEY", "want a Stripe publishable key, pk_…")
+	} else if k == "" && b.StripeAPI == "" {
+		p.bad("DISPLACER_STRIPE_PUBLISHABLE_KEY", "is required with DISPLACER_STRIPE_SECRET")
 	}
 	if a := b.StripeAPI; a != "" {
 		if u, err := url.Parse(a); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

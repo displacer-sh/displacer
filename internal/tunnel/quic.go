@@ -36,11 +36,16 @@ const (
 )
 
 // quicConfig is the QUIC configuration both sides of a hole-punched link
-// use.
-func quicConfig() *quic.Config {
+// use. idle, if set, replaces quicIdleTimeout: a link over the path layer
+// (internal/pathsock) moves to the relay by itself when its direct path
+// dies, so it gives QUIC longer before the whole connection counts as gone.
+func quicConfig(idle time.Duration) *quic.Config {
+	if idle == 0 {
+		idle = quicIdleTimeout
+	}
 	return &quic.Config{
 		HandshakeIdleTimeout:       handshakeTimeout,
-		MaxIdleTimeout:             quicIdleTimeout,
+		MaxIdleTimeout:             idle,
 		KeepAlivePeriod:            quicKeepAlive,
 		MaxIncomingStreams:         quicMaxStreams,
 		MaxIncomingUniStreams:      -1,
@@ -61,7 +66,7 @@ func ClientQUIC(ctx context.Context, pc net.PacketConn, raddr net.Addr, cfg Clie
 	tr := &quic.Transport{Conn: pc}
 	tc := clientTLS(cfg)
 	tc.NextProtos = []string{quicALPN}
-	qc, err := tr.Dial(ctx, raddr, tc, quicConfig())
+	qc, err := tr.Dial(ctx, raddr, tc, quicConfig(cfg.QUICIdle))
 	if err != nil {
 		_ = tr.Close()
 		return nil, quicErr(err)
@@ -93,7 +98,7 @@ func ServerQUIC(ctx context.Context, pc net.PacketConn, cfg ServerConfig) (*Peer
 	tr := &quic.Transport{Conn: pc}
 	tc := serverTLS(cfg)
 	tc.NextProtos = []string{quicALPN}
-	ln, err := tr.Listen(tc, quicConfig())
+	ln, err := tr.Listen(tc, quicConfig(cfg.QUICIdle))
 	if err != nil {
 		_ = tr.Close()
 		return nil, err
@@ -183,8 +188,14 @@ func (s *quicSession) close() error {
 }
 
 func (s *quicSession) done() <-chan struct{} { return s.c.Context().Done() }
-func (s *quicSession) streams() int          { return int(s.n.n.Load()) }
-func (s *quicSession) remote() net.Addr      { return s.c.RemoteAddr() }
+
+// exportKey derives keying material from the connection's TLS session.
+func (s *quicSession) exportKey(label string, n int) ([]byte, error) {
+	st := s.c.ConnectionState().TLS
+	return st.ExportKeyingMaterial(label, nil, n)
+}
+func (s *quicSession) streams() int     { return int(s.n.n.Load()) }
+func (s *quicSession) remote() net.Addr { return s.c.RemoteAddr() }
 
 // quiet samples the count of packets received: it is the time since a
 // sample last saw the count change (or since the first sample).

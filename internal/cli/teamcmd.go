@@ -34,7 +34,7 @@ With no subcommand, team shows your team.`,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return showTeam(cmd.Context(), e) },
 	}
 	cmd.AddCommand(show, newTeamCreateCmd(e), newTeamLeaveCmd(e), newTeamOwnCmd(e), newTeamShareCmd(e))
-	cmd.AddCommand(newTeamMinBuildCmd(e), newTeamRepoCmd(e))
+	cmd.AddCommand(newTeamMinBuildCmd(e), newTeamRenameCmd(e), newTeamRepoCmd(e))
 	return cmd
 }
 

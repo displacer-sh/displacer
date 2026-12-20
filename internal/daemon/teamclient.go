@@ -44,6 +44,12 @@ func (cl *Client) SetMinBuild(ctx context.Context, build string) (device.Summary
 	return out, cl.do(ctx, "POST", "/v1/team/minbuild", MinBuildRequest{Build: build}, &out)
 }
 
+// RenameTeam signs a new name for the team.
+func (cl *Client) RenameTeam(ctx context.Context, name string) (device.Summary, error) {
+	var out device.Summary
+	return out, cl.do(ctx, "POST", "/v1/team/rename", RenameRequest{Name: name}, &out)
+}
+
 // Join asks to join a team with an invitation.
 func (cl *Client) Join(ctx context.Context, in JoinRequest) (device.JoinRequest, error) {
 	var out device.JoinRequest

@@ -58,6 +58,7 @@ func TestMesh_PunchedPathCut_NewStreamsTakeStandbyRelay(t *testing.T) {
 	var cut atomic.Bool
 	laptop := newTestNodeWith(t, ctx, "laptop", RoleLaptop, "", func(c *Config) {
 		c.punched = func(pc net.PacketConn) net.PacketConn { return cutConn{pc, &cut} }
+		c.LegacyP2P = true
 	})
 	defer laptop.Close()
 	for _, n := range []testNode{agent, laptop} {

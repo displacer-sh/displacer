@@ -63,6 +63,8 @@ type (
 	MoveRequest struct{ ControlAddr, ControlFP string }
 	// MinBuildRequest sets the team's minimum build; "" clears it.
 	MinBuildRequest struct{ Build string }
+	// RenameRequest renames the team.
+	RenameRequest struct{ Name string }
 	// MachineOffer adds the machine Name at Addr with the one-time Code
 	// its agent printed.
 	MachineOffer struct{ Name, Addr, Code string }
@@ -150,6 +152,12 @@ func (d *Daemon) teamRoutes(mux *http.ServeMux) {
 	post(mux, "/v1/team/leave", func(_ context.Context, in LeaveRequest) (any, error) { return nil, d.leaveTeam(in) })
 	post(mux, "/v1/team/minbuild", func(ctx context.Context, in MinBuildRequest) (any, error) {
 		if err := d.dev.SetMinBuild(ctx, in.Build); err != nil {
+			return nil, err
+		}
+		return d.dev.Summary()
+	})
+	post(mux, "/v1/team/rename", func(ctx context.Context, in RenameRequest) (any, error) {
+		if err := d.dev.Rename(ctx, in.Name); err != nil {
 			return nil, err
 		}
 		return d.dev.Summary()

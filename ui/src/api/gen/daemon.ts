@@ -52,6 +52,19 @@ export interface AgentInfo {
    */
   remote?: string;
   /**
+   * NAT is the kind of NAT the machine found itself behind (wire.NATOpen
+   * and so on), for a link over the path layer. ManyPorts says many-ports
+   * punching found its direct path.
+   */
+  nat?: string;
+  manyPorts?: boolean;
+  /**
+   * RelayWhy and RelayFix say, for a link that is relayed, why it isn't
+   * direct and what would let it be.
+   */
+  relayWhy?: string;
+  relayFix?: string;
+  /**
    * Fingerprint is its certificate: the machine record's, or the hub's
    * pinned when it was joined.
    */
@@ -1224,6 +1237,12 @@ export interface MoveRequest {
  */
 export interface MinBuildRequest {
   Build: string;
+}
+/**
+ * RenameRequest renames the team.
+ */
+export interface RenameRequest {
+  Name: string;
 }
 /**
  * MachineOffer adds the machine Name at Addr with the one-time Code

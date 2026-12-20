@@ -25,6 +25,11 @@ import (
 // session is closed instead, so a link removed while its handshake ran
 // doesn't come back. attach reports whether it attached p.
 func (m *Mesh) attach(ctx context.Context, p *tunnel.Peer, path Path, via string, onEnd func()) bool {
+	return m.attachWith(ctx, p, path, via, nil, onEnd)
+}
+
+// attachWith is attach for a session that may run over the path layer, pl.
+func (m *Mesh) attachWith(ctx context.Context, p *tunnel.Peer, path Path, via string, pl *pathLink, onEnd func()) bool {
 	refuse := func(err error) bool {
 		m.cfg.Log.Warn("refused session", "node", p.Name, "err", err)
 		_ = p.Close()
@@ -50,12 +55,12 @@ func (m *Mesh) attach(ctx context.Context, p *tunnel.Peer, path Path, via string
 		l = &link{spec: LinkSpec{Name: p.Name, Kind: p.Auth.Kind, Fingerprint: p.Fingerprint}, downSince: time.Now()}
 		m.links[p.Name] = l
 	}
-	s := &session{peer: p, path: path, via: via, since: time.Now()}
+	s := &session{peer: p, path: path, via: via, since: time.Now(), pl: pl}
 	l.sessions = append(l.sessions, s)
 	l.last = p
 	l.sortSessions()
 	m.notifyLocked(l)
-	if path == PathP2P {
+	if path == PathP2P && pl == nil {
 		m.goTrackedLocked(func() { m.watchQuiet(p.Name, s) })
 	}
 	m.goTrackedLocked(func() {

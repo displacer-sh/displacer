@@ -26,6 +26,15 @@ type AgentInfo struct {
 	On string `json:"on,omitempty"`
 	// Remote is the host a direct or hole-punched link reached it at.
 	Remote string `json:"remote,omitempty"`
+	// NAT is the kind of NAT the machine found itself behind (wire.NATOpen
+	// and so on), for a link over the path layer. ManyPorts says many-ports
+	// punching found its direct path.
+	NAT       string `json:"nat,omitempty"`
+	ManyPorts bool   `json:"manyPorts,omitempty"`
+	// RelayWhy and RelayFix say, for a link that is relayed, why it isn't
+	// direct and what would let it be.
+	RelayWhy string `json:"relayWhy,omitempty"`
+	RelayFix string `json:"relayFix,omitempty"`
 	// Fingerprint is its certificate: the machine record's, or the hub's
 	// pinned when it was joined.
 	Fingerprint string `json:"fingerprint,omitempty"`
@@ -96,6 +105,8 @@ func (d *Daemon) agentInfo() []AgentInfo {
 		ai := AgentInfo{Name: a.Name, Addr: a.Addr, Connected: l.Connected, Connecting: l.Connecting,
 			Path: string(l.Path), Via: l.Via, Remote: l.Remote,
 			Fingerprint: a.Fingerprint, DownSince: l.DownSince, WasUp: l.WasUp, Why: why, Fix: fix, Attempts: l.Attempts}
+		ai.NAT, ai.ManyPorts = l.NAT, l.ManyPorts
+		ai.RelayWhy, ai.RelayFix = relayWhy(a.Name, l)
 		d.versionInfo(&ai, a.Name, l)
 		ai.Release = d.releaseOf(a.Name)
 		ai.Platform = d.platformOf(a.Name)

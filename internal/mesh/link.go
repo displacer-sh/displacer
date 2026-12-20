@@ -70,6 +70,13 @@ type LinkInfo struct {
 	Shown   []string     `json:"shown,omitempty"`
 	Probed  bool         `json:"probed,omitempty"`
 	Seen    bool         `json:"seen,omitempty"`
+	// NAT and LocalNAT are the NAT kinds (wire.NATOpen and so on) the
+	// other end and this one found, for a link over the path layer.
+	// ManyPorts says many-ports punching found its direct path.
+	NAT       string `json:"nat,omitempty"`
+	LocalNAT  string `json:"localNat,omitempty"`
+	PathLayer bool   `json:"pathLayer,omitempty"`
+	ManyPorts bool   `json:"manyPorts,omitempty"`
 }
 
 // ConnectGrace is how long a new link counts as connecting before a link
@@ -88,15 +95,38 @@ type session struct {
 	// (watchQuiet), so it ranks behind a relayed one until it hears again.
 	// Mesh.mu guards it.
 	quiet bool
+	// pl is the path layer a session over it runs on (paths.go); nil for
+	// every other session.
+	pl *pathLink
 }
 
 // rank orders a link's sessions best first: by path, with a quiet session
-// after every session that isn't.
+// after every session that isn't. A session over the path layer ranks as
+// hole punched whichever path it takes, since it moves between them by
+// itself, unless it has no path at all.
 func (s *session) rank() int {
+	if s.pl != nil {
+		if !s.pl.ps.Path().Direct && !s.pl.ps.Relayed() {
+			return PathRelay.rank() + quietPenalty
+		}
+		return PathP2P.rank()
+	}
 	if s.quiet {
 		return s.path.rank() + quietPenalty
 	}
 	return s.path.rank()
+}
+
+// livePath is the path a session's bytes take now: for one over the path
+// layer, direct (p2p) or the relay.
+func (s *session) livePath() (Path, string) {
+	if s.pl != nil {
+		if s.pl.ps.Path().Direct {
+			return PathP2P, ""
+		}
+		return PathRelay, s.pl.relayVia()
+	}
+	return s.path, s.via
 }
 
 // link is everything this node knows about one other node. Its fields are
@@ -107,8 +137,11 @@ type link struct {
 	sessions []*session
 	// stop ends the goroutine that keeps a link this node opens up.
 	stop context.CancelFunc
-	// lastP2P is when hole punching was last tried on this link.
-	lastP2P time.Time
+	// lastP2P is when hole punching was last tried on this link, p2pFails
+	// how many tries in a row failed, and p2pErr how the last one did.
+	lastP2P  time.Time
+	p2pFails int
+	p2pErr   string
 	// owners are the controllers that introduced this peer (KindPeer):
 	// the owners whose projects it may dial here.
 	owners map[string]bool
@@ -124,6 +157,12 @@ type link struct {
 // remoteHost is the host a direct or hole-punched session reached, without
 // its port. A relayed session reached the relay, so it has none.
 func (s *session) remoteHost() string {
+	if s.pl != nil {
+		if r, ok := s.pl.ps.Remote(); ok {
+			return r.Addr().String()
+		}
+		return ""
+	}
 	if s.path == PathRelay || s.peer == nil {
 		return ""
 	}
@@ -142,7 +181,13 @@ func (s *session) remoteHost() string {
 func (l *link) info() LinkInfo {
 	i := LinkInfo{Name: l.spec.Name, Kind: l.spec.Kind, Sessions: len(l.sessions)}
 	if len(l.sessions) > 0 {
-		i.Path, i.Via, i.Connected = l.sessions[0].path, l.sessions[0].via, true
+		i.Path, i.Via = l.sessions[0].livePath()
+		i.Connected = true
+		if pl := l.sessions[0].pl; pl != nil {
+			i.PathLayer = true
+			i.NAT, i.LocalNAT = pl.ps.PeerInfo().NAT.Kind, pl.ps.Info().NAT.Kind
+			i.ManyPorts = pl.ps.Path().ManyPorts
+		}
 		i.Remote = l.sessions[0].remoteHost()
 	} else {
 		i.DownSince, i.Attempts = l.downSince, append([]Attempt(nil), l.attempts...)

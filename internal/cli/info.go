@@ -21,8 +21,11 @@ func printInfo(ctx context.Context, cl *daemon.Client) error {
 	fmt.Printf("daemon pid %d · node %s\n\n", in.PID, in.Node)
 	agents := newTable("NODE", "ADDRESS", "LINK", "VERSION")
 	for _, a := range in.Agents {
-		agents.row(a.Name, a.Addr, linkState(controller.NodeStatus{Connected: a.Connected, Connecting: a.Connecting, Path: a.Path, Via: a.Via}),
-			versionCell(a.Build, a.Legacy, a.Compat))
+		link := linkState(controller.NodeStatus{Connected: a.Connected, Connecting: a.Connecting, Path: a.Path, Via: a.Via})
+		if a.ManyPorts && a.Connected {
+			link += " (many ports)"
+		}
+		agents.row(a.Name, a.Addr, link, versionCell(a.Build, a.Legacy, a.Compat))
 	}
 	pending, err := cl.PendingMachines(ctx)
 	if err != nil {
@@ -36,6 +39,7 @@ func printInfo(ctx context.Context, cl *daemon.Client) error {
 	}
 	printPendingWhy(pending)
 	printWhyDown(in.Agents)
+	printWhyRelayed(in.Agents)
 	printCompat(in.Agents)
 	printReleases(in.Agents)
 	fmt.Println()
@@ -66,6 +70,20 @@ func printWhyDown(agents []daemon.AgentInfo) {
 		fmt.Printf("\n%s is down: %s\n", a.Name, a.Why)
 		if a.Fix != "" {
 			fmt.Printf("  → %s\n", a.Fix)
+		}
+	}
+}
+
+// printWhyRelayed says, under the nodes table, why each relayed node isn't
+// direct and what would let it be.
+func printWhyRelayed(agents []daemon.AgentInfo) {
+	for _, a := range agents {
+		if a.RelayWhy == "" {
+			continue
+		}
+		fmt.Printf("\n%s is relayed: %s\n", a.Name, a.RelayWhy)
+		if a.RelayFix != "" {
+			fmt.Printf("  → %s\n", a.RelayFix)
 		}
 	}
 }

@@ -7,7 +7,8 @@ import (
 )
 
 // Record kinds, as [Record.Kind] carries them. Each has a body type below
-// and a version in schemas. [KindMinBuild] is in build.go.
+// and a version in schemas. [KindMinBuild] is in build.go, [KindTeamName]
+// in teamname.go.
 const (
 	KindTeam          = "team"
 	KindAdminAdd      = "admin.add"

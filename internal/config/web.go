@@ -21,6 +21,10 @@ type Web struct {
 	// people sign in with. Empty turns GitHub sign-in off.
 	GitHubClientID     string `env:"DISPLACER_GITHUB_CLIENT_ID"`
 	GitHubClientSecret string `env:"DISPLACER_GITHUB_CLIENT_SECRET"`
+	// GoogleClientID and GoogleClientSecret are the Google OAuth client
+	// people sign in with. Empty turns Google sign-in off.
+	GoogleClientID     string `env:"DISPLACER_GOOGLE_CLIENT_ID"`
+	GoogleClientSecret string `env:"DISPLACER_GOOGLE_CLIENT_SECRET"`
 	// SMTPURL sends sign-in links: smtp://[user:pass@]host:port (STARTTLS
 	// when the server offers it) or smtps://… (TLS). Empty or "log" logs
 	// each link instead, for development.
@@ -49,6 +53,9 @@ func (c Config) validateWeb(p *problems) {
 	}
 	if (w.GitHubClientID == "") != (w.GitHubClientSecret == "") {
 		p.bad("DISPLACER_GITHUB_CLIENT_SECRET", "set both DISPLACER_GITHUB_CLIENT_ID and DISPLACER_GITHUB_CLIENT_SECRET, or neither")
+	}
+	if (w.GoogleClientID == "") != (w.GoogleClientSecret == "") {
+		p.bad("DISPLACER_GOOGLE_CLIENT_SECRET", "set both DISPLACER_GOOGLE_CLIENT_ID and DISPLACER_GOOGLE_CLIENT_SECRET, or neither")
 	}
 	if s := w.SMTPURL; s != "" && s != "log" {
 		if u, err := url.Parse(s); err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Hostname() == "" {

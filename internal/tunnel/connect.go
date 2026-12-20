@@ -41,6 +41,9 @@ type ClientConfig struct {
 	Cred func() json.RawMessage
 	// Version, if set, is sent in place of this build's (tests).
 	Version *wire.Version
+	// QUICIdle, if set, is how long a QUIC session may hear nothing before
+	// it ends (ClientQUIC only).
+	QUICIdle time.Duration
 }
 
 // ours is the version a node sends: v, or this build's.
@@ -84,6 +87,9 @@ type ServerConfig struct {
 	AuthorizeNode func(h wire.Hello, fingerprint, token string) (Auth, error)
 	// Version, if set, is sent in place of this build's (tests).
 	Version *wire.Version
+	// QUICIdle, if set, is how long a QUIC session may hear nothing before
+	// it ends (ServerQUIC only).
+	QUICIdle time.Duration
 }
 
 // clientCurves leaves out the post-quantum X25519MLKEM768 key share. With it

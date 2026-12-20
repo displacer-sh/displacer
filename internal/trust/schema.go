@@ -59,6 +59,7 @@ var schemas = map[string]int{
 	KindEnvSet:        1,
 	KindEnvRemove:     1,
 	KindMinBuild:      1,
+	KindTeamName:      1,
 	KindRepoSet:       1,
 	KindRepoRemove:    1,
 }

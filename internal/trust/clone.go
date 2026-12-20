@@ -10,7 +10,7 @@ import (
 // holds no slices or maps, so people are copied by value.
 func (s *State) Clone() *State {
 	c := NewState()
-	c.team, c.name, c.root = s.team, s.name, s.root.clone()
+	c.team, c.name, c.founding, c.root = s.team, s.name, s.founding, s.root.clone()
 	c.started, c.seq, c.hash = s.started, s.seq, s.hash
 	c.policy, c.minBuild = slices.Clone(s.policy), s.minBuild
 	maps.Copy(c.people, s.people)

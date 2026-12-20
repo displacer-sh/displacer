@@ -217,6 +217,17 @@ func (p *Peer) Streams() int { return p.sess.streams() }
 // is sampled when called, so it is as precise as the caller's polling.
 func (p *Peer) Quiet() time.Duration { return p.sess.quiet() }
 
+// ExportKey derives n bytes of keying material, under label, from a QUIC
+// session's TLS session. Both ends get the same bytes, and nobody else can.
+// A yamux session can't, and says so.
+func (p *Peer) ExportKey(label string, n int) ([]byte, error) {
+	q, ok := p.sess.(*quicSession)
+	if !ok {
+		return nil, errors.New("only a QUIC session exports keys")
+	}
+	return q.exportKey(label, n)
+}
+
 // Handler serves a stream opened by a peer. It owns the connection.
 type Handler func(peer *Peer, h wire.Header, c net.Conn)
 

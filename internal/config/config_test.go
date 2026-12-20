@@ -182,3 +182,37 @@ func TestLoad_Control_DefaultsAndChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_StripePublishableKey_Checked(t *testing.T) {
+	stripe := map[string]string{"DISPLACER_STRIPE_SECRET": "sk_test_1", "DISPLACER_STRIPE_WEBHOOK_SECRET": "whsec_1",
+		"DISPLACER_STRIPE_PRICE_TEAM": "price_1"}
+	with := func(k, v string) map[string]string {
+		m := map[string]string{k: v}
+		for a, b := range stripe {
+			m[a] = b
+		}
+		return m
+	}
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantBad bool
+	}{
+		{"set", with("DISPLACER_STRIPE_PUBLISHABLE_KEY", "pk_test_1"), false},
+		{"missing", stripe, true},
+		{"a secret key", with("DISPLACER_STRIPE_PUBLISHABLE_KEY", "sk_test_1"), true},
+		{"stripe-mock needs none", with("DISPLACER_STRIPE_API", "http://127.0.0.1:12111"), false},
+		{"no stripe needs none", map[string]string{}, false},
+	}
+	for _, tt := range tests {
+		c, err := Load(tt.env)
+		var ve ValidationError
+		bad := errors.As(err, &ve) && ve.Var == "DISPLACER_STRIPE_PUBLISHABLE_KEY"
+		if bad != tt.wantBad || (!tt.wantBad && err != nil) {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+		if tt.name == "set" && c.Billing.StripePublishableKey != "pk_test_1" {
+			t.Errorf("key = %q", c.Billing.StripePublishableKey)
+		}
+	}
+}
