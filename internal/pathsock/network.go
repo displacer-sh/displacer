@@ -3,6 +3,7 @@ package pathsock
 import (
 	"net"
 	"net/netip"
+	"strings"
 )
 
 // Network is where a Conn opens its UDP sockets and finds its addresses.
@@ -40,7 +41,8 @@ func (s System) ListenUDP(network string, laddr netip.AddrPort) (PacketConn, err
 	return c, nil
 }
 
-// Addrs lists the addresses of every interface that is up.
+// Addrs lists the addresses of every interface that is up, but for
+// containers' (containerIface).
 func (System) Addrs() ([]netip.Addr, error) {
 	ifs, err := net.Interfaces()
 	if err != nil {
@@ -48,7 +50,7 @@ func (System) Addrs() ([]netip.Addr, error) {
 	}
 	var out []netip.Addr
 	for _, ifc := range ifs {
-		if ifc.Flags&net.FlagUp == 0 {
+		if ifc.Flags&net.FlagUp == 0 || containerIface(ifc.Name) {
 			continue
 		}
 		as, err := ifc.Addrs()
@@ -62,6 +64,18 @@ func (System) Addrs() ([]netip.Addr, error) {
 		}
 	}
 	return out, nil
+}
+
+// containerIface reports whether an interface is one a container engine
+// or a cluster made: Docker's bridges and veths, CNI's and the like. They
+// come and go with every project and are no way in from another host.
+func containerIface(name string) bool {
+	for _, p := range []string{"docker", "br-", "veth", "cni", "flannel", "cali", "cilium", "vxlan", "kube", "virbr", "lxc", "podman"} {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // usable reports whether a is worth offering to the other end: not

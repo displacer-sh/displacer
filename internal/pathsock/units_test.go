@@ -131,3 +131,56 @@ func TestChoose_PathsWithinNoise_StaysPut(t *testing.T) {
 		})
 	}
 }
+
+func TestContainerIface_Names_Skipped(t *testing.T) {
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{"eth0", false}, {"en0", false}, {"wlan0", false}, {"utun3", false}, {"tailscale0", false},
+		{"docker0", true}, {"br-3f2a9c", true}, {"veth12ab", true}, {"cni0", true},
+		{"flannel.1", true}, {"cali1234", true}, {"cilium_host", true}, {"virbr0", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := containerIface(tt.name); got != tt.want {
+				t.Fatalf("containerIface(%q) = %v, want %v", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
+// addrsNet is a Network whose addresses a test sets.
+type addrsNet struct {
+	Network
+	addrs []netip.Addr
+}
+
+func (n *addrsNet) Addrs() ([]netip.Addr, error) { return n.addrs, nil }
+
+func TestNetworkChanged_Addresses_Change(t *testing.T) {
+	a, b, ll := netip.MustParseAddr("192.168.1.5"), netip.MustParseAddr("172.20.0.1"), netip.MustParseAddr("fe80::1")
+	tests := []struct {
+		name     string
+		was, now []netip.Addr
+		want     addrsChange
+	}{
+		{"same", []netip.Addr{a}, []netip.Addr{a}, addrsSame},
+		{"same, other order", []netip.Addr{a, b}, []netip.Addr{b, a}, addrsSame},
+		{"one added", []netip.Addr{a}, []netip.Addr{a, b}, addrsGained},
+		{"link-local added", []netip.Addr{a}, []netip.Addr{a, ll}, addrsSame},
+		{"one gone", []netip.Addr{a, b}, []netip.Addr{a}, addrsLost},
+		{"swapped", []netip.Addr{a}, []netip.Addr{b}, addrsLost},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			n := &addrsNet{addrs: tt.was}
+			c := &Conn{cfg: Config{Net: n}}
+			c.addrs, _ = c.hostAddrs()
+			n.addrs = tt.now
+			if got := c.networkChanged(); got != tt.want {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

@@ -150,12 +150,18 @@ func (m *Machine) Close() {
 	m.wg.Wait()
 }
 
-// newCode is a one-time join code: 128 random bits, URL-safe base64. Its
-// error is ignored because crypto/rand.Read never returns one.
+// newCode is a one-time join code: 128 random bits, URL-safe base64. It
+// never starts with "-", which a shell command line would take for a flag
+// (`displacer machine add NAME ADDR CODE`). Its error is ignored because
+// crypto/rand.Read never returns one.
 func newCode() string {
 	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
+	for {
+		_, _ = rand.Read(b)
+		if c := base64.RawURLEncoding.EncodeToString(b); c[0] != '-' {
+			return c
+		}
+	}
 }
 
 // Key is the machine's public trust key.

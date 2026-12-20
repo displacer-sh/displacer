@@ -76,8 +76,8 @@ type Conn struct {
 	burst   time.Time // ping every candidate often until then
 	stun    stunState
 	punch   punchState
-	addrs   string // this host's addresses when last looked at
-	last    Path   // the path OnPath was last told about
+	addrs   []netip.Addr // this host's usable addresses when last looked at, sorted
+	last    Path         // the path OnPath was last told about
 }
 
 // sock is one UDP socket.
@@ -105,7 +105,7 @@ func New(ctx context.Context, cfg Config) (*Conn, error) {
 	c.rd.init()
 	c.mu.Lock()
 	err := c.openMainLocked()
-	c.addrs = c.addrsKey()
+	c.addrs, _ = c.hostAddrs()
 	c.mu.Unlock()
 	if err != nil {
 		cancel()

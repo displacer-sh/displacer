@@ -3,7 +3,6 @@ package pathsock
 import (
 	"net/netip"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -27,9 +26,12 @@ func (c *Conn) loop() {
 		now := time.Now()
 		if now.Sub(lastWatch) >= watchEvery {
 			lastWatch = now
-			if c.networkChanged() {
+			switch c.networkChanged() {
+			case addrsLost:
 				c.rebind()
 				continue
+			case addrsGained:
+				c.wg.Go(c.checkNAT)
 			}
 		}
 		c.mu.Lock()
@@ -66,34 +68,53 @@ func (c *Conn) notifyPath() {
 	}
 }
 
-// addrsKey is this host's usable addresses in one string, to notice a
-// change.
-func (c *Conn) addrsKey() string {
+// hostAddrs is this host's usable addresses, sorted. ok is false when
+// they couldn't be read.
+func (c *Conn) hostAddrs() (keep []netip.Addr, ok bool) {
 	as, err := c.cfg.Net.Addrs()
 	if err != nil {
-		return ""
+		return nil, false
 	}
-	var keep []string
 	for _, a := range as {
 		if usable(a, c.cfg.Loopback) {
-			keep = append(keep, a.String())
+			keep = append(keep, a)
 		}
 	}
-	slices.Sort(keep)
-	return strings.Join(keep, ",")
+	slices.SortFunc(keep, netip.Addr.Compare)
+	return slices.Compact(keep), true
 }
 
-// networkChanged reports whether this host's addresses changed since the
-// last look.
-func (c *Conn) networkChanged() bool {
-	k := c.addrsKey()
+// An addrsChange is how this host's addresses changed since the last look.
+type addrsChange int
+
+const (
+	addrsSame   addrsChange = iota
+	addrsGained             // only new ones: offer them, keep the sockets
+	addrsLost               // one went away: the sockets may be on it
+)
+
+// networkChanged says how this host's addresses changed since the last
+// look. Losing one is a laptop leaving a network, and its sockets start
+// over (rebind). Gaining one alone is worth offering to the other end but
+// breaks nothing, so the paths in use stay.
+func (c *Conn) networkChanged() addrsChange {
+	now, ok := c.hostAddrs()
+	if !ok {
+		return addrsSame
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if k == c.addrs {
-		return false
+	was := c.addrs
+	c.addrs = now
+	for _, a := range was {
+		if _, found := slices.BinarySearchFunc(now, a, netip.Addr.Compare); !found {
+			return addrsLost
+		}
 	}
-	c.addrs = k
-	return true
+	if len(now) > len(was) {
+		return addrsGained
+	}
+	return addrsSame
 }
 
 // rebind starts over on new sockets after a network change: the old ones
