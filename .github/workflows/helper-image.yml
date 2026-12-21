@@ -1,0 +1,75 @@
+name: helper-image
+
+# displacer's helper image (deploy/helper/Dockerfile), the one it runs its
+# stand-ins, volume copies and run-stopping containers from:
+# ghcr.io/displacer-sh/helper:SOCAT-alpineALPINE for amd64 and arm64, with
+# an attestation of where it was built. A published tag never changes:
+# the run fails rather than replace one. Its summary prints the digest to
+# pin as engine.DefaultHelperImage.
+
+on:
+  push:
+    branches: [main]
+    paths: [deploy/helper/**, .github/workflows/helper-image.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+jobs:
+  image:
+    if: github.repository == 'displacer-sh/displacer'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/displacer-sh/helper
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the versions
+        run: |
+          alpine=$(sed -n 's/^ARG ALPINE=//p' deploy/helper/Dockerfile)
+          socat=$(sed -n 's/^ARG SOCAT=//p' deploy/helper/Dockerfile)
+          if [ -z "$alpine" ] || [ -z "$socat" ]; then
+            echo "::error::deploy/helper/Dockerfile must set ARG ALPINE and ARG SOCAT"
+            exit 1
+          fi
+          echo "TAG=$socat-alpine$alpine" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Refuse to replace a published tag
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:$TAG" >/dev/null 2>&1; then
+            echo "::error::$IMAGE:$TAG is published already. Change ALPINE or SOCAT in deploy/helper/Dockerfile for a new image."
+            exit 1
+          fi
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/helper
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/displacer-sh/displacer
+            org.opencontainers.image.version=${{ env.TAG }}
+            org.opencontainers.image.description=displacer's helper: stand-ins, volume copies and stopping a run
+            org.opencontainers.image.licenses=Apache-2.0
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - name: Say what to pin
+        run: |
+          ref="$IMAGE:$TAG@${{ steps.build.outputs.digest }}"
+          echo "Pin: $ref"
+          echo "Pin \`$ref\` as engine.DefaultHelperImage (the release skill lists every place)." >> "$GITHUB_STEP_SUMMARY"
