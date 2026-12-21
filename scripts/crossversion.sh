@@ -179,8 +179,11 @@ run_case() {
 	say "$title ($mode)"
 	mkdir -p "$dir/agent" "$dir/cli" "$dir/hub"
 	CONFIG_DIRS+=("$dir/cli")
+	# The laptop's daemon makes its team of one from git's user.email, which a
+	# fresh CI runner doesn't have: give it one here, for both builds.
 	local lenv=(DISPLACER_CONFIG_DIR="$dir/cli" DISPLACER_NODE="$LAPTOP"
-		DISPLACER_ROUTER_LISTEN="127.0.0.1:$ROUTER_PORT" DISPLACER_UI_LISTEN="127.0.0.1:$UI_PORT")
+		DISPLACER_ROUTER_LISTEN="127.0.0.1:$ROUTER_PORT" DISPLACER_UI_LISTEN="127.0.0.1:$UI_PORT"
+		GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.email GIT_CONFIG_VALUE_0="$PROJECT@example.com")
 	local alog="$dir/agent.log" addr words agent_pid hub_pid=""
 
 	if [ "$mode" = hub ]; then
