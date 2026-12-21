@@ -66,8 +66,13 @@ func (c *Controller) DialService(ctx context.Context, svc string, port int) (net
 	if !c.forked(svc) {
 		return c.base.DialService(ctx, svc, port)
 	}
-	c.waitHeld(ctx, svc)
-	return c.nodeFor(c.servingNode(svc)).Dial(ctx, c.id, svc, port)
+	done := c.gate(svc).Pass(ctx)
+	conn, err := c.nodeFor(c.servingNode(svc)).Dial(ctx, c.id, svc, port)
+	if err != nil {
+		done()
+		return nil, err
+	}
+	return &passedConn{Conn: conn, done: done}, nil
 }
 
 // Forked reports whether the instance runs svc itself: every service of a

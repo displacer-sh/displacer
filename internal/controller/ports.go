@@ -48,7 +48,7 @@ func mergePorts(a, b []int) []int {
 // on the ports the instance that runs it reaches it on.
 func (c *Controller) proxySpec(svc string, w want) wire.ProxySpec {
 	c.mu.RLock()
-	hold := c.holding[svc] != nil
+	hold := c.gates[svc] != nil && c.gates[svc].Holding()
 	c.mu.RUnlock()
 	owner := c
 	if w.proj != c.id && c.base != nil {

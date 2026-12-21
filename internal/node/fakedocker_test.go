@@ -323,7 +323,9 @@ func (f *fakeDocker) serveNetworks(w http.ResponseWriter, req *http.Request, par
 			http.Error(w, `{"message":"No such network"}`, http.StatusNotFound)
 			return
 		}
-		reply(w, map[string]any{"Name": parts[1], "IPAM": map[string]any{"Config": []map[string]string{{"Subnet": "172.18.0.0/16", "Gateway": "172.18.0.1"}}}})
+		// Where the host can't reach containers on loopback (Linux, CI), a
+		// proxy listens on the gateway, so give one every host can bind.
+		reply(w, map[string]any{"Name": parts[1], "IPAM": map[string]any{"Config": []map[string]string{{"Subnet": "127.0.0.0/8", "Gateway": "127.0.0.1"}}}})
 	default:
 		w.WriteHeader(http.StatusOK)
 	}

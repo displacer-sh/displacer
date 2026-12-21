@@ -3,18 +3,21 @@ package controller
 import (
 	"context"
 	"fmt"
+	"net"
 	"slices"
+	"sync"
 	"time"
 
+	"displacer.sh/displacer/internal/hold"
 	"displacer.sh/displacer/internal/wire"
 )
 
-// maxHold bounds how long a host route waits for a moving service.
-const maxHold = 10 * time.Minute
-
 // moveWithData moves svc and its volumes (m): image ready on the target,
 // then a pause in which callers wait (held proxies and routes) while the
-// source stops, the volumes copy and the target starts. Until the target
+// source stops, the volumes copy and the target starts. Every proxy and
+// route holds before the source stops, and the connections they let
+// through just before finish first, so none reaches the old copy as it
+// stops. Until the target
 // is ready the source volumes are untouched, and any failure puts the
 // service back where it was. Callers hold placeMu.
 // Every node the move's plan uses is marked used, so going back releases
@@ -37,12 +40,14 @@ func (c *Controller) moveWithData(ctx context.Context, res PlaceResult, m *volum
 		return res, err
 	}
 
+	before := c.plan()
 	c.hold(svc)
 	c.mu.Lock()
 	c.placement[svc] = to
 	c.mu.Unlock()
 	c.setBusy(svc, "moving to "+to)
 	defer c.setBusy(svc, "")
+	c.holdProxies(ctx, before, svc, to)
 	p := c.plan()
 	c.mu.Lock()
 	for n := range p.used {
@@ -149,28 +154,58 @@ func (c *Controller) prepareImage(ctx context.Context, svc, n string) error {
 	return c.nodeFor(n).EnsureImage(ctx, tag)
 }
 
+// gate is svc's host routes' gate, made on first use.
+func (c *Controller) gate(svc string) *hold.Gate {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	g := c.gates[svc]
+	if g == nil {
+		g = &hold.Gate{}
+		c.gates[svc] = g
+	}
+	return g
+}
+
 // hold makes new connections to svc wait instead of failing: proxies
 // created or retargeted from now on carry Hold, and host routes wait for
 // release.
-func (c *Controller) hold(svc string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.holding[svc] == nil {
-		c.holding[svc] = make(chan struct{})
+func (c *Controller) hold(svc string) { c.gate(svc).Hold() }
+
+// holdProxies holds svc's proxies that plan p (the layout before the
+// move) has made, pointing where they point now, and waits for the
+// connections they and the host routes let through just before to
+// finish. Then the old copy can stop without cutting anyone off. The
+// proxy on node to is left as it is: the service's start there replaces
+// it, which cuts what it holds. It is best effort: a proxy that can't
+// hold is said and the move goes on.
+func (c *Controller) holdProxies(ctx context.Context, p plan, svc, to string) {
+	var wg sync.WaitGroup
+	wg.Go(func() { c.gate(svc).Drain(ctx) })
+	for sl, w := range p.slots {
+		n, s := splitSlot(sl)
+		c.mu.RLock()
+		made := c.applied[sl] != ""
+		c.mu.RUnlock()
+		if s != svc || n == to || !w.proxied() || !made || c.skip(n, nil) {
+			continue
+		}
+		wg.Go(func() {
+			if err := c.nodeFor(n).RunProxy(ctx, c.proxySpec(svc, w)); err != nil {
+				c.event("%s: holding its proxy on %s: %v", svc, n, err)
+			}
+		})
 	}
+	wg.Wait()
 }
 
-// release ends a hold: proxies for svc are told to stop holding, and
-// waiting host routes dial.
+// release ends a hold: waiting host routes dial, a few at a time, and
+// proxies for svc are told to stop holding.
 func (c *Controller) release(ctx context.Context, svc string) {
-	c.mu.Lock()
-	ch := c.holding[svc]
-	delete(c.holding, svc)
-	c.mu.Unlock()
-	if ch == nil {
+	g := c.gate(svc)
+	if !g.Holding() {
 		return
 	}
-	defer close(ch)
+	g.Release()
 	p := c.plan()
 	for _, sl := range sortedKeys(p.slots) {
 		w := p.slots[sl]
@@ -184,21 +219,25 @@ func (c *Controller) release(ctx context.Context, svc string) {
 	}
 }
 
-// waitHeld waits while svc is held, up to maxHold or ctx.
-func (c *Controller) waitHeld(ctx context.Context, svc string) {
-	c.mu.RLock()
-	ch := c.holding[svc]
-	c.mu.RUnlock()
-	if ch == nil {
-		return
+// passedConn is a connection a gate let through, which tells the gate
+// when it closes.
+type passedConn struct {
+	net.Conn
+	once sync.Once
+	done func()
+}
+
+func (c *passedConn) Close() error {
+	c.once.Do(c.done)
+	return c.Conn.Close()
+}
+
+// CloseWrite passes a caller's hang-up on, as the connection under it does.
+func (c *passedConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
 	}
-	t := time.NewTimer(maxHold)
-	defer t.Stop()
-	select {
-	case <-ch:
-	case <-t.C:
-	case <-ctx.Done():
-	}
+	return nil
 }
 
 // removeLeftovers removes a failed move's partial copies from node n. The

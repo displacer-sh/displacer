@@ -8,6 +8,7 @@ import (
 
 	"displacer.sh/displacer/internal/compose"
 	"displacer.sh/displacer/internal/defaults"
+	"displacer.sh/displacer/internal/hold"
 	"displacer.sh/displacer/internal/instance"
 	"displacer.sh/displacer/internal/wire"
 )
@@ -98,10 +99,10 @@ type Controller struct {
 	phase string
 
 	mu        sync.RWMutex
-	placement map[string]string        // service -> node name
-	busy      map[string]string        // service -> "moving to devbox" etc.
-	holding   map[string]chan struct{} // services moving with their data; closed on release
-	routes    map[string]net.Listener  // "svc:port" -> host listener
+	placement map[string]string       // service -> node name
+	busy      map[string]string       // service -> "moving to devbox" etc.
+	gates     map[string]*hold.Gate   // service -> its host routes' gate, held while it moves with its data
+	routes    map[string]net.Listener // "svc:port" -> host listener
 	// routesStarted: startRoutes has run, so a base's published port
 	// missing from routes is one it couldn't bind.
 	routesStarted bool
@@ -215,7 +216,7 @@ func New(d Deps) *Controller {
 	}
 	return &Controller{proj: d.Project, ident: id, id: id.ID(), base: d.Base,
 		nodes: d.Nodes, remote: d.Remote, noRemote: d.NoRemote, reset: d.Reset, defaults: d.Defaults, roles: d.Roles, origin: map[string]origin{}, home: d.Home, former: d.Former, templateMaxAge: d.TemplateMaxAge, dbs: map[string]string{}, dbRefs: map[string]string{}, onEvent: d.OnEvent, log: d.Log.With("instance", id.ID()), detectSlots: d.DetectSlots,
-		placement: map[string]string{}, busy: map[string]string{}, holding: map[string]chan struct{}{}, routes: map[string]net.Listener{},
+		placement: map[string]string{}, busy: map[string]string{}, gates: map[string]*hold.Gate{}, routes: map[string]net.Listener{},
 		forks: map[string]bool{}, pinned: map[string]bool{}, built: map[string]string{},
 		hostPorts: map[string]int{}, running: map[string]bool{}, foreign: map[string]bool{},
 		down: map[string]bool{}, teamSvcs: map[string]bool{}, owed: map[string]bool{}, away: map[string]Away{},

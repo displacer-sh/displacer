@@ -183,7 +183,10 @@ type ProxySpec struct {
 	// Target instead of Project: an overlay's stand-in for a base service.
 	TargetProject string `json:"targetProject,omitempty"`
 	// Hold keeps new connections waiting, retrying Target, while the
-	// service moves there, instead of refusing them.
+	// service moves there, instead of refusing them. A node that holds
+	// answers once the connections it let through just before have
+	// finished (or a second has passed), and on release lets the waiting
+	// ones go a few at a time.
 	Hold bool `json:"hold,omitempty"`
 	// Aliases are the service's other names, which the stand-in holds
 	// too (ServiceSpec.Aliases). A node without FeatAliases ignores them.

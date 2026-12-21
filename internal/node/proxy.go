@@ -6,9 +6,9 @@ import (
 	"net"
 	"slices"
 	"sync"
-	"time"
 
 	"displacer.sh/displacer/internal/engine"
+	"displacer.sh/displacer/internal/hold"
 	"displacer.sh/displacer/internal/tunnel"
 	"displacer.sh/displacer/internal/wire"
 )
@@ -28,40 +28,37 @@ type proxy struct {
 	target string
 	// project is the instance to reach there.
 	project string
-	// held is set while the service moves and closed on release.
-	held chan struct{}
+	// gate holds new connections while the service moves.
+	gate hold.Gate
 }
 
-// dest is where to send a connection, and, while the service moves, a
-// channel closed when it is ready there.
-func (px *proxy) dest() (target, project string, held <-chan struct{}) {
+// dest is where to send a connection.
+func (px *proxy) dest() (target, project string) {
 	px.mu.Lock()
 	defer px.mu.Unlock()
-	return px.target, px.project, px.held
+	return px.target, px.project
 }
 
 // retarget points the proxy at a node; hold makes new connections wait
 // until a later retarget without it (or the proxy closes).
-func (px *proxy) retarget(target, project string, hold bool) {
+func (px *proxy) retarget(target, project string, held bool) {
 	px.mu.Lock()
-	defer px.mu.Unlock()
 	px.target, px.project = target, project
-	switch {
-	case hold && px.held == nil:
-		px.held = make(chan struct{})
-	case !hold && px.held != nil:
-		close(px.held)
-		px.held = nil
+	px.mu.Unlock()
+	if held {
+		px.gate.Hold()
+	} else {
+		px.gate.Release()
 	}
 }
-
-// maxHold bounds how long a held connection waits for a moving service.
-const maxHold = 10 * time.Minute
 
 // RunProxy stands in for a service that runs on p.Target: one listener per
 // port on this host, and the engine's stand-in holding the service's name.
 // A proxy that already exists with the same ports is retargeted in place:
 // its container keeps running and new connections go to the new target.
+// Told to hold, it returns once the connections it let through just before
+// have finished (or hold.DefaultRecent has passed), so a move stops the
+// service's old copy only after they're done with it.
 func (r *Runtime) RunProxy(ctx context.Context, p wire.ProxySpec) error {
 	tproj := p.TargetProject
 	if tproj == "" {
@@ -74,6 +71,9 @@ func (r *Runtime) RunProxy(ctx context.Context, p wire.ProxySpec) error {
 	if px != nil && slices.Equal(px.ports, p.Ports) {
 		if c, err := r.Engine.Inspect(ctx, r.containerName(p.Project, p.Service, "proxy")); err == nil && c.Running() {
 			px.retarget(p.Target, tproj, p.Hold)
+			if p.Hold {
+				px.gate.Drain(ctx)
+			}
 			return nil
 		}
 	}
@@ -129,6 +129,8 @@ func (r *Runtime) acceptLoop(ln net.Listener, px *proxy, own, service string, po
 				r.opts.Log.Warn("proxy connection refused", "service", service, "port", port, "err", err)
 				return
 			}
+			done := px.gate.Pass(context.Background())
+			defer done()
 			up, err := r.proxyDial(px, service, port)
 			if err != nil {
 				r.opts.Log.Warn("proxy dial failed", "service", service, "port", port, "err", err)
@@ -143,20 +145,11 @@ func (r *Runtime) acceptLoop(ln net.Listener, px *proxy, own, service string, po
 	}
 }
 
-// proxyDial connects a proxy's caller to where the service runs. While
-// the service moves, the connection first waits for it to be ready there
-// (or for the proxy to close, or maxHold), so callers see a pause. A target
-// of this node means another instance here.
+// proxyDial connects a proxy's caller to where the service runs, once the
+// proxy's gate has let it through: while the service moves, callers see a
+// pause. A target of this node means another instance here.
 func (r *Runtime) proxyDial(px *proxy, service string, port int) (net.Conn, error) {
-	if _, _, held := px.dest(); held != nil {
-		t := time.NewTimer(maxHold)
-		select {
-		case <-held:
-		case <-t.C:
-		}
-		t.Stop()
-	}
-	target, project, _ := px.dest()
+	target, project := px.dest()
 	ctx, cancel := context.WithTimeout(context.Background(), wire.DialTimeout)
 	defer cancel()
 	if target == r.Name {
@@ -168,12 +161,7 @@ func (r *Runtime) proxyDial(px *proxy, service string, port int) (net.Conn, erro
 // close lets held connections go and closes the listeners, which ends
 // their accept loops.
 func (p *proxy) close() {
-	p.mu.Lock()
-	if p.held != nil {
-		close(p.held)
-		p.held = nil
-	}
-	p.mu.Unlock()
+	p.gate.Release()
 	for _, l := range p.listeners {
 		_ = l.Close()
 	}

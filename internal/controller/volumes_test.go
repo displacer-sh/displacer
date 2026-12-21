@@ -254,7 +254,58 @@ func TestPlace_VolumeMove_StopsCopiesStartsThenRemovesSource(t *testing.T) {
 	if c.placementOf("db") != "box" || res.Copied != 1000 || res.Paused == "" {
 		t.Errorf("placement %s, result %+v", c.placementOf("db"), res)
 	}
-	if c.holding["db"] != nil {
+	if c.gate("db").Holding() {
+		t.Error("still holding db")
+	}
+}
+
+// TestPlace_VolumeMove_ProxiesHoldBeforeTheSourceStops moves db while api
+// runs on edge, whose proxy for db points at the laptop. It holds before
+// db stops there, or callers reach the old copy as it shuts down.
+func TestPlace_VolumeMove_ProxiesHoldBeforeTheSourceStops(t *testing.T) {
+	t.Parallel()
+	c, log, nodes := moveSetup(t)
+	nodes["edge"] = &recNode{name: "edge", log: log, engine: "e3", volumes: map[string]wire.VolumeState{}}
+	if _, err := c.Place(context.Background(), "api", "edge"); err != nil {
+		t.Fatal(err)
+	}
+	log.calls = nil
+	if _, err := c.Place(context.Background(), "db", "box"); err != nil {
+		t.Fatal(err)
+	}
+	held, stopped := slices.Index(log.calls, "edge:proxy db->laptop hold=true"), slices.Index(log.calls, "laptop:stop db")
+	if held < 0 || stopped < 0 || held > stopped {
+		t.Errorf("edge's proxy for db didn't hold before db stopped on the laptop:\n%q", log.calls)
+	}
+	if !slices.Contains(log.calls, "edge:proxy db->box hold=false") {
+		t.Errorf("edge's proxy wasn't released to box:\n%q", log.calls)
+	}
+}
+
+// TestPlace_VolumeMove_RecentConnectionFinishesBeforeTheStop: a host
+// route's connection let through just before the move, still in its
+// handshake, finishes before the old copy stops.
+func TestPlace_VolumeMove_RecentConnectionFinishesBeforeTheStop(t *testing.T) {
+	t.Parallel()
+	c, log, _ := moveSetup(t)
+	done := c.gate("db").Pass(context.Background())
+	moved := make(chan error, 1)
+	go func() {
+		_, err := c.Place(context.Background(), "db", "box")
+		moved <- err
+	}()
+	time.Sleep(150 * time.Millisecond)
+	log.mu.Lock()
+	early := slices.Contains(log.calls, "laptop:stop db")
+	log.mu.Unlock()
+	if early {
+		t.Error("db stopped while a connection opened just before the move was still open")
+	}
+	done()
+	if err := <-moved; err != nil {
+		t.Fatal(err)
+	}
+	if c.gate("db").Holding() {
 		t.Error("still holding db")
 	}
 }
@@ -348,8 +399,8 @@ func TestPlace_VolumeMoveCopyFails_GoesBackWithSourceData(t *testing.T) {
 	if strings.Contains(got, "laptop:rmvol") {
 		t.Errorf("removed the source volume:\n%s", got)
 	}
-	if c.placementOf("db") != "laptop" || c.holding["db"] != nil {
-		t.Errorf("placement %s, holding %v", c.placementOf("db"), c.holding)
+	if c.placementOf("db") != "laptop" || c.gate("db").Holding() {
+		t.Errorf("placement %s, holding %v", c.placementOf("db"), c.gate("db").Holding())
 	}
 }
 

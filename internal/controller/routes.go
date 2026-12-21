@@ -85,7 +85,8 @@ func (c *Controller) routeLoop(ln net.Listener, svc string, port, replica int) {
 			return
 		}
 		go func() {
-			c.waitHeld(context.Background(), svc)
+			done := c.gate(svc).Pass(context.Background())
+			defer done()
 			ctx, cancel := context.WithTimeout(wire.WithReplica(context.Background(), replica), wire.DialTimeout)
 			up, err := c.nodeFor(c.servingNode(svc)).Dial(ctx, c.id, svc, port)
 			cancel()

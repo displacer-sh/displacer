@@ -25,7 +25,7 @@ func (r *Runtime) Dial(ctx context.Context, project, service string, port int) (
 	if px == nil {
 		return nil, err
 	}
-	target, _, _ := px.dest()
+	target, _ := px.dest()
 	if target == r.Name {
 		return nil, err
 	}

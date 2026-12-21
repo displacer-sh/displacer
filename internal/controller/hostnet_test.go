@@ -114,13 +114,14 @@ func TestPlace_HostNetwork_MovesWithAPauseAndSaysWhatChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"box:hostports",                    // its ports are free there
-		"box:warm busybox",                 // before the pause
-		"box:proxy app->laptop hold=false", // the target's names
-		"box:proxy mon->box hold=true",     // its own, beside it, holding
-		"laptop:stop mon",                  // pause: the old copy goes first
-		"laptop:proxy mon->box hold=true",  // the slot it leaves holds too
-		"box:status",                       // nothing was removed by hand
+		"box:hostports",                      // its ports are free there
+		"box:warm busybox",                   // before the pause
+		"laptop:proxy mon->laptop hold=true", // its own stand-in holds before it stops
+		"box:proxy app->laptop hold=false",   // the target's names
+		"box:proxy mon->box hold=true",       // its own, beside it, holding
+		"laptop:stop mon",                    // pause: the old copy goes first
+		"laptop:proxy mon->box hold=true",    // the slot it leaves holds too
+		"box:status",                         // nothing was removed by hand
 		"laptop:status",
 		"box:run mon",                   // pause ends when it's ready
 		"box:status",                    // the ports it's reached on

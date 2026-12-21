@@ -50,29 +50,20 @@ func TestCheckVolume_Names_OnlyTheProjectsOwn(t *testing.T) {
 	}
 }
 
-func TestProxyDest_Hold_WaitsUntilReleasedOrClosed(t *testing.T) {
+func TestProxyRetarget_Hold_WaitsUntilReleasedOrClosed(t *testing.T) {
 	px := &proxy{}
 	px.retarget("box", "demo", true)
-	_, _, held := px.dest()
-	if held == nil {
+	if !px.gate.Holding() {
 		t.Fatal("not held")
 	}
 	px.retarget("box", "demo", true) // still moving: same wait
-	if _, _, again := px.dest(); again != held {
-		t.Error("a second hold made a new wait")
-	}
 	px.retarget("box", "demo", false)
-	select {
-	case <-held:
-	default:
+	if px.gate.Holding() {
 		t.Fatal("release didn't let waiting connections go")
 	}
 	px.retarget("box", "demo", true)
-	_, _, held = px.dest()
 	px.close()
-	select {
-	case <-held:
-	default:
+	if px.gate.Holding() {
 		t.Fatal("close didn't let waiting connections go")
 	}
 }
