@@ -144,6 +144,7 @@ func (d *doctor) checkMachine(m daemon.MachineView) bool {
 	}
 	onHub, hubErr := d.checkOnHub(m)
 	d.step(m.Connected, "the daemon's link", d.daemonLinkOf(m))
+	d.addrNote(m)
 	ok := directOK || onHub
 	switch {
 	case onHub && (directOK || addr == ""):
@@ -163,6 +164,21 @@ func (d *doctor) checkMachine(m daemon.MachineView) bool {
 	}
 	fmt.Println()
 	return ok
+}
+
+// addrNote warns when m is reached at an address it doesn't report, so it
+// can't be found again if that IP changes (daemon.AgentInfo.AddrWhy).
+func (d *doctor) addrNote(m daemon.MachineView) {
+	in, err := d.cl.Info(d.ctx)
+	if err != nil {
+		return
+	}
+	for _, a := range in.Agents {
+		if a.Name == m.Name && a.AddrWhy != "" {
+			d.step(false, "an address it keeps", a.AddrWhy)
+			fmt.Printf("  → %s\n", a.AddrFix)
+		}
+	}
 }
 
 // daemonLinkOf is the daemon's link to m, with why it is down if it is.

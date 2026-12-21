@@ -35,6 +35,11 @@ type AgentInfo struct {
 	// direct and what would let it be.
 	RelayWhy string `json:"relayWhy,omitempty"`
 	RelayFix string `json:"relayFix,omitempty"`
+	// AddrWhy and AddrFix warn, for a machine linked directly, that the
+	// address it's reached at isn't one it reports, so it can't be found
+	// again after its IP changes, and say what to do (addrWhy).
+	AddrWhy string `json:"addrWhy,omitempty"`
+	AddrFix string `json:"addrFix,omitempty"`
 	// Fingerprint is its certificate: the machine record's, or the hub's
 	// pinned when it was joined.
 	Fingerprint string `json:"fingerprint,omitempty"`
@@ -107,6 +112,9 @@ func (d *Daemon) agentInfo() []AgentInfo {
 			Fingerprint: a.Fingerprint, DownSince: l.DownSince, WasUp: l.WasUp, Why: why, Fix: fix, Attempts: l.Attempts}
 		ai.NAT, ai.ManyPorts = l.NAT, l.ManyPorts
 		ai.RelayWhy, ai.RelayFix = relayWhy(a.Name, l, time.Now())
+		if st, ok := d.lastStats(a.Name); ok {
+			ai.AddrWhy, ai.AddrFix = addrWhy(a.Name, l, st.Reach)
+		}
 		d.versionInfo(&ai, a.Name, l)
 		ai.Release = d.releaseOf(a.Name)
 		ai.Platform = d.platformOf(a.Name)

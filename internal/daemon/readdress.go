@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"fmt"
 	"net"
 	"net/netip"
 	"slices"
@@ -112,4 +113,33 @@ func movedTo(saved string, l mesh.LinkInfo) string {
 		return "" // a name: whoever added the machine chose it
 	}
 	return l.Dialed
+}
+
+// addrWhy warns about a machine whose direct link was dialed at an IP
+// that isn't among the addresses it reports (reach): an agent in a VM
+// behind its host's port forwarding, or behind its cloud's NAT, can't see
+// the address it's reached at. If that IP changes, the laptop has nothing
+// to find it again by. fix says how to give it one. A name it was dialed
+// by needs no warning: the agent learns names from the handshake. Nothing
+// is said for an agent too old to report its addresses.
+func addrWhy(name string, l mesh.LinkInfo, reach []string) (why, fix string) {
+	if l.Path != mesh.PathDirect || l.Dialed == "" || reach == nil || slices.Contains(reach, l.Dialed) {
+		return "", ""
+	}
+	host, _, err := net.SplitHostPort(l.Dialed)
+	if err != nil {
+		return "", ""
+	}
+	if _, err := netip.ParseAddr(host); err != nil {
+		return "", ""
+	}
+	why = fmt.Sprintf("it's reached at %s, an IP it doesn't report, so a new IP would lose it", l.Dialed)
+	for _, a := range reach {
+		if h, _, err := net.SplitHostPort(a); err == nil && net.ParseIP(h) == nil {
+			return why, fmt.Sprintf("save it by the name it reports: `displacer machine addr %s %s`", name, a)
+		}
+	}
+	fix = fmt.Sprintf("save it by a name that stays, such as its .local name: `displacer machine addr %s HOST`, "+
+		"or set DISPLACER_AGENT_ADVERTISE in its agent.env to where it's reached and restart it", name)
+	return why, fix
 }

@@ -108,7 +108,8 @@ export interface Detail {
   moveHere: MoveItem[];
   moveTo: { node: string; name: string }[];
   canRemove: boolean;
-  link?: { path: string; addr: string; via: string; print: string };
+  /** The link; why and fix warn that its address may not last (the daemon's addrWhy). */
+  link?: { path: string; addr: string; via: string; print: string; why: string; fix: string };
   recent: { time: string; message: string; project: string }[];
 }
 
@@ -286,6 +287,13 @@ export function detail(x: In, cs: Card[], name: string, events: Event[], now = D
   }
   if (c.containers === 0 && !c.down) d.moveHere = movable(x, name);
   if (a && !c.down && !c.wait)
-    d.link = { path: c.link, addr: a.addr, via: a.via ?? "", print: shortPrint(a.fingerprint ?? "") };
+    d.link = {
+      path: c.link,
+      addr: a.addr,
+      via: a.via ?? "",
+      print: shortPrint(a.fingerprint ?? ""),
+      why: a.addrWhy ?? "",
+      fix: a.addrFix ?? "",
+    };
   return d;
 }

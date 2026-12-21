@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -44,6 +45,11 @@ type ClientConfig struct {
 	// QUICIdle, if set, is how long a QUIC session may hear nothing before
 	// it ends (ClientQUIC only).
 	QUICIdle time.Duration
+	// ServerName is the name this node dialed the server by, sent in the
+	// TLS handshake (SNI) so the server learns a name it's reached at
+	// (Peer.ReachedAs). DialTCP fills it in from a named address. It
+	// isn't checked: the server is checked by Fingerprint.
+	ServerName string
 	// PathMTU lets QUIC grow its packets past 1,280 bytes to what the path
 	// carries (ClientQUIC only). The packet connection must set the don't-fragment
 	// bit, and the caller must call Peer.ResetPathMTU when its path changes.
@@ -121,6 +127,7 @@ func clientTLS(cfg ClientConfig) *tls.Config {
 		MinVersion:         tls.VersionTLS13,
 		CurvePreferences:   clientCurves,
 		Certificates:       []tls.Certificate{cfg.Identity.Cert},
+		ServerName:         cfg.ServerName,
 		VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
 			if len(raw) == 0 || Fingerprint(raw[0]) != cfg.Fingerprint {
 				return fmt.Errorf("peer certificate changed (expected %s…); re-pair if this is expected", short(cfg.Fingerprint))
@@ -214,7 +221,8 @@ func Server(conn net.Conn, cfg ServerConfig) (*Peer, error) {
 	if err != nil {
 		return fail(err)
 	}
-	return &Peer{Name: hello.Node, Fingerprint: Fingerprint(certs[0].Raw), Auth: auth, Version: hello.Version, sess: yamuxSession{sess}}, nil
+	return &Peer{Name: hello.Node, Fingerprint: Fingerprint(certs[0].Raw), Auth: auth, Version: hello.Version,
+		ReachedAs: reachedAs(tc.ConnectionState().ServerName), sess: yamuxSession{sess}}, nil
 }
 
 // serverHello reads a client's Hello on an authenticated connection from
@@ -282,8 +290,12 @@ func Probe(ctx context.Context, conn net.Conn) (string, error) {
 	return Fingerprint(certs[0].Raw), nil
 }
 
-// DialTCP connects to addr and runs a client handshake.
+// DialTCP connects to addr and runs a client handshake. When addr names
+// a host rather than an IP, it sends that name (ClientConfig.ServerName).
 func DialTCP(ctx context.Context, addr string, cfg ClientConfig) (*Peer, error) {
+	if cfg.ServerName == "" {
+		cfg.ServerName = hostName(addr)
+	}
 	conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("connect %s: %w", addr, err)
@@ -339,4 +351,34 @@ func short(fp string) string {
 		return fp[:16]
 	}
 	return fp
+}
+
+// hostName is addr's host when it is a name rather than an IP, else "".
+func hostName(addr string) string {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || net.ParseIP(strings.Trim(host, "[]")) != nil {
+		return ""
+	}
+	return host
+}
+
+// reachedAs is a client's server name as a host name a node may be dialed
+// by: lowercase, without a trailing dot. It is "" for anything else, and
+// for localhost, which names a different machine to every reader.
+func reachedAs(name string) string {
+	name = strings.TrimSuffix(strings.ToLower(name), ".")
+	if name == "" || len(name) > 253 || net.ParseIP(name) != nil || name == "localhost" || strings.HasSuffix(name, ".localhost") {
+		return ""
+	}
+	for _, label := range strings.Split(name, ".") {
+		if label == "" || len(label) > 63 || strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
+			return ""
+		}
+		for _, r := range label {
+			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
+				return ""
+			}
+		}
+	}
+	return name
 }

@@ -8,10 +8,12 @@
 # provides Docker; this adds the port laptops and other agents connect to,
 # and a read-only mount the update script drops new binaries into.
 #
-# The agent sees only the VM's own addresses, which no laptop reaches. Set
-# DISPLACER_AGENT_ADVERTISE in its agent.env to this Mac's name (`scutil
-# --get LocalHostName`, then .local), so laptops find it again when the Mac
-# gets a new IP, or moves between Wi-Fi and Ethernet.
+# The agent sees only the VM's own addresses, which no laptop reaches. Add
+# it from a laptop by this Mac's name (`scutil --get LocalHostName`, then
+# .local) and the agent learns that name, so laptops find it again when the
+# Mac gets a new IP, or moves between Wi-Fi and Ethernet. Added by IP
+# instead, `displacer machine ls` says to set DISPLACER_AGENT_ADVERTISE in
+# its agent.env to that name.
 base: template:docker-rootful
 
 vmType: vz

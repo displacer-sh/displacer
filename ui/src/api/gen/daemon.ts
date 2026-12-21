@@ -65,6 +65,13 @@ export interface AgentInfo {
   relayWhy?: string;
   relayFix?: string;
   /**
+   * AddrWhy and AddrFix warn, for a machine linked directly, that the
+   * address it's reached at isn't one it reports, so it can't be found
+   * again after its IP changes, and say what to do (addrWhy).
+   */
+  addrWhy?: string;
+  addrFix?: string;
+  /**
    * Fingerprint is its certificate: the machine record's, or the hub's
    * pinned when it was joined.
    */

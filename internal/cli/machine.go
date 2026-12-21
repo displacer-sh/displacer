@@ -193,6 +193,9 @@ func listMachines(cmd *cobra.Command, e *env) error {
 		return err
 	}
 	printPendingWhy(pending)
+	if in, err := cl.Info(cmd.Context()); err == nil {
+		printAddrWhy(in.Agents)
+	}
 	return nil
 }
 

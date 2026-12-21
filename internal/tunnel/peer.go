@@ -25,7 +25,12 @@ type Peer struct {
 	// Version is what the other node said about its build in the
 	// handshake; zero (Legacy) for a build from before versions.
 	Version wire.Version
-	sess    session
+	// ReachedAs is the name the client dialed this node by, as it sent it
+	// in the TLS handshake (SNI); only the server side sets it, and only
+	// to a host name, never an IP. A client may send any name, so trust it
+	// only as far as the client is trusted.
+	ReachedAs string
+	sess      session
 
 	mu sync.Mutex
 	// shown is what probing a legacy node showed (SetShown), and probed

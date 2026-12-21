@@ -55,3 +55,31 @@ func TestReachBook_Addrs_SavedFirstThenReported(t *testing.T) {
 		t.Errorf("hub machine: %q", got)
 	}
 }
+
+func TestAddrWhy_Table_WarnsOnlyForAnUnlistedIP(t *testing.T) {
+	direct := func(dialed string) mesh.LinkInfo {
+		return mesh.LinkInfo{Path: mesh.PathDirect, Dialed: dialed}
+	}
+	reach := []string{"10.0.0.5:7443"}
+	tests := []struct {
+		name  string
+		l     mesh.LinkInfo
+		reach []string
+		warn  bool
+	}{
+		{"listed", direct("10.0.0.5:7443"), reach, false},
+		{"unlisted IP", direct("192.168.5.1:7443"), reach, true},
+		{"unlisted name", direct("studio.local:7443"), reach, false},
+		{"older agent reports nothing", direct("192.168.5.1:7443"), nil, false},
+		{"relayed", mesh.LinkInfo{Path: mesh.PathRelay, Dialed: "192.168.5.1:7443"}, reach, false},
+		{"not dialed", direct(""), reach, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			why, fix := addrWhy("studio", tt.l, tt.reach)
+			if (why != "") != tt.warn || (fix != "") != tt.warn {
+				t.Errorf("addrWhy = %q, %q; want a warning: %v", why, fix, tt.warn)
+			}
+		})
+	}
+}

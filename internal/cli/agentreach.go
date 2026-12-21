@@ -13,13 +13,14 @@ const maxReach = 6
 
 // reachAddrs is where an agent listening at listen may be dialed, best
 // first (wire.MachineStats.Reach): the advertised hosts, with the listen
-// port where they name none; else listen's own host, if it names one;
-// else the addresses of addrs, this machine's interfaces. It is nil for an
-// agent that listens nowhere.
+// port where they name none. Without those, the names laptops reached it
+// by, then listen's own host, if it names one, else the addresses of
+// addrs, this machine's interfaces. It is nil for an agent that listens
+// nowhere.
 //
 // Interfaces' addresses leave out loopback, link-local and the bridges
 // containers run on, which no laptop reaches, and put IPv4 first.
-func reachAddrs(listen string, advertise []string, addrs []ifaceAddr) []string {
+func reachAddrs(listen string, advertise, names []string, addrs []ifaceAddr) []string {
 	if listen == "" || listen == "none" {
 		return nil
 	}
@@ -42,8 +43,12 @@ func reachAddrs(listen string, advertise []string, addrs []ifaceAddr) []string {
 		}
 		return out
 	}
+	for _, n := range names {
+		add(net.JoinHostPort(n, port))
+	}
 	if ip, err := netip.ParseAddr(host); host != "" && (err != nil || !ip.IsUnspecified()) {
-		return []string{listen}
+		add(listen)
+		return out
 	}
 	var v4, v6 []string
 	for _, a := range addrs {

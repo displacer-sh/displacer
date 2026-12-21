@@ -55,11 +55,12 @@ func serveAgent(ctx context.Context, e *env, o agentOpts, up *selfUpdates, ready
 	for name, r := range mach.RPCs() {
 		rpcs[name] = r
 	}
-	rt := agentRuntime(e, o, eng, mach, teams, up, &m)
+	names := openReachedNames(o.stateDir, e.log)
+	rt := agentRuntime(e, o, eng, mach, teams, up, names, &m)
 	// Only the team admits people: a token proves only the join code.
 	m = mesh.New(ctx, mesh.Config{Name: o.name, Identity: id, Role: mesh.RoleAgent, Token: mach.JoinCode(),
 		Handler: rt.Handler(), RPCs: rpcs, TeamAuth: mach.TeamAuth, TokenAuth: mach.TokenAuth,
-		PeerCheck: mach.PeerCheck, PeerCred: mach.PeerCred, Log: e.log})
+		PeerCheck: mach.PeerCheck, PeerCred: mach.PeerCred, ReachedAs: names.add, Log: e.log})
 	defer m.Close()
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -83,10 +84,12 @@ func serveAgent(ctx context.Context, e *env, o agentOpts, up *selfUpdates, ready
 }
 
 // agentRuntime is the node runtime that runs this agent's services on eng.
+// It reports where laptops may reach it from names and the interfaces.
 // Its containers are owned per person, since several people's laptops may
 // share the agent. *m is the agent's mesh, set once the runtime's handler
 // is in it: the runtime reaches other nodes and their sessions through it.
-func agentRuntime(e *env, o agentOpts, eng engine.Engine, mach *machine.Machine, teams *team.Store, up *selfUpdates, m **mesh.Mesh) *node.Runtime {
+func agentRuntime(e *env, o agentOpts, eng engine.Engine, mach *machine.Machine, teams *team.Store, up *selfUpdates,
+	names *reachedNames, m **mesh.Mesh) *node.Runtime {
 	update, release := up.hooks(mach.MinBuild)
 	a := e.cfg.Agent
 	dial := func(ctx context.Context, peer, owner, project, service string, port int) (net.Conn, error) {
@@ -101,7 +104,7 @@ func agentRuntime(e *env, o agentOpts, eng engine.Engine, mach *machine.Machine,
 		Registry: agentRegistry(a.RegistryConfig), TeamLogins: mach.TeamLogins,
 		PrivateImages: filepath.Join(o.stateDir, "private-images.json"), Update: update, Release: release, AgentLogs: o.logs.Serve,
 		UDPBuffer: func() int { return (*m).UDPBuffer() },
-		Reach:     func() []string { return reachAddrs(o.listen, a.Advertise, interfaceAddrs()) },
+		Reach:     func() []string { return reachAddrs(o.listen, a.Advertise, names.list(), interfaceAddrs()) },
 		Session:   func(ctx context.Context, name string) (*tunnel.Peer, error) { return (*m).Session(ctx, name) }})
 }
 

@@ -40,6 +40,7 @@ func printInfo(ctx context.Context, cl *daemon.Client) error {
 	printPendingWhy(pending)
 	printWhyDown(in.Agents)
 	printWhyRelayed(in.Agents)
+	printAddrWhy(in.Agents)
 	printCompat(in.Agents)
 	printReleases(in.Agents)
 	fmt.Println()
@@ -84,6 +85,20 @@ func printWhyRelayed(agents []daemon.AgentInfo) {
 		fmt.Printf("\n%s is relayed: %s\n", a.Name, a.RelayWhy)
 		if a.RelayFix != "" {
 			fmt.Printf("  → %s\n", a.RelayFix)
+		}
+	}
+}
+
+// printAddrWhy warns, under the nodes table, about each machine reached at
+// an address it doesn't report, which can't be found again if it moves.
+func printAddrWhy(agents []daemon.AgentInfo) {
+	for _, a := range agents {
+		if a.AddrWhy == "" {
+			continue
+		}
+		fmt.Printf("\n%s: %s\n", a.Name, a.AddrWhy)
+		if a.AddrFix != "" {
+			fmt.Printf("  → %s\n", a.AddrFix)
 		}
 	}
 }

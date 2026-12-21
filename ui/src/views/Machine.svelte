@@ -338,6 +338,8 @@
               {#if d.link.print}<dt>Certificate</dt>
                 <dd class="mono">{d.link.print}</dd>{/if}
             </dl>
+            {#if d.link.why}<p class="md-why">{d.link.why}</p>{/if}
+            {#if d.link.fix}<div class="md-fix"><span class="secondary">Fix</span><span>{d.link.fix}</span></div>{/if}
           </section>
         {/if}
         {#if d.recent.length}

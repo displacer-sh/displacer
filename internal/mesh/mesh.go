@@ -59,6 +59,11 @@ type Config struct {
 	// PeerCred, if set, is the credential this node presents to the peers
 	// it is introduced to (LinkSpec.Cred).
 	PeerCred func() json.RawMessage
+	// ReachedAs, if set, is told the name a laptop or another team machine
+	// dialed this node by (tunnel.Peer.ReachedAs), for each session it
+	// accepts from one. Only team sessions count, so a stranger can't add
+	// names. It must not block.
+	ReachedAs func(name string)
 	// Loopback lets hole punching use loopback candidates, for tests.
 	Loopback bool
 	// LegacyP2P keeps links on the hole punching of builds before the path
