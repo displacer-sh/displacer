@@ -131,6 +131,7 @@ func (d *Daemon) sampleStats(ctx context.Context) {
 		}
 	}
 	d.stats.record(now, names, ms, ctls, ts)
+	d.readdress(names, ms)
 }
 
 // record stores a round: each machine's sample or why it has none, and

@@ -97,3 +97,45 @@ func orNone(s string) string {
 	}
 	return s
 }
+
+// tailBuffer keeps the last max bytes written to it; cut is how many
+// earlier bytes it let go.
+type tailBuffer struct {
+	b   []byte
+	max int
+	cut int
+}
+
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	t.b = append(t.b, p...)
+	if over := len(t.b) - t.max; over > 0 {
+		t.cut += over
+		t.b = append(t.b[:0], t.b[over:]...)
+	}
+	return len(p), nil
+}
+
+func (t *tailBuffer) String() string { return string(t.b) }
+
+// formatRun is displacer_run's answer: how the command ended, then the end
+// of what it printed to each stream, saying how much was left out.
+func formatRun(code int, stdout, stderr string, cutOut, cutErr int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "exit status %d\n", code)
+	section := func(name, text string, cut int) {
+		if text == "" && cut == 0 {
+			return
+		}
+		fmt.Fprintf(&b, "\n%s", name)
+		if cut > 0 {
+			fmt.Fprintf(&b, " (the first %d bytes left out)", cut)
+		}
+		b.WriteString(":\n" + text)
+		if !strings.HasSuffix(text, "\n") {
+			b.WriteByte('\n')
+		}
+	}
+	section("stdout", stdout, cutOut)
+	section("stderr", stderr, cutErr)
+	return b.String()
+}

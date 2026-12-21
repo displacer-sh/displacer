@@ -136,6 +136,26 @@ type VolumeMeasurer interface {
 	VolumeMeasure(ctx context.Context, name string) (int64, error)
 }
 
+// Attacher is an engine that runs a command in a workload with its output
+// streamed as it prints (displacer run). Attach returns the command's exit
+// status; an error is one it couldn't run or follow to its end. With
+// a.TTY the command runs on a terminal and all it prints goes to stdout.
+// Ending ctx stops the command and what it started (see [RunTagVar]),
+// as far as the engine can: Attach returns once it has tried.
+type Attacher interface {
+	Attach(ctx context.Context, id string, a Attach, stdout, stderr io.Writer) (int, error)
+}
+
+// Attach is a command for [Attacher].
+type Attach struct {
+	Cmd  []string
+	Env  []string // KEY=VALUE, added to the workload's own
+	Dir  string   // the working directory; "" for the workload's own
+	TTY  bool
+	Cols int // the terminal's size, with TTY
+	Rows int
+}
+
 // BuildForgetter is an engine that keeps builds outside its image store,
 // as Kubernetes keeps them in registries. ForgetBuilds deletes the builds
 // whose tag, as ImageTags gives it, satisfies match, except what a

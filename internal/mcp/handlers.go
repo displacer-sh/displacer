@@ -113,3 +113,17 @@ func (t tools) sync(ctx context.Context, proj string, _ statusArgs) (string, err
 func (t tools) logs(ctx context.Context, proj string, a logsArgs) (string, error) {
 	return t.cl.Logs(ctx, proj, a.Service, a.Tail)
 }
+
+// runKeep is how much of each of a command's streams displacer_run returns:
+// the end, where a test run says what failed.
+const runKeep = 32 << 10
+
+func (t tools) run(ctx context.Context, proj string, a runArgs) (string, error) {
+	var out, errOut tailBuffer
+	out.max, errOut.max = runKeep, runKeep
+	code, err := t.cl.Run(ctx, proj, controller.RunRequest{Service: a.Service, Cmd: a.Command, Dir: a.Workdir, Env: a.Env}, &out, &errOut)
+	if err != nil {
+		return "", err
+	}
+	return formatRun(code, out.String(), errOut.String(), out.cut, errOut.cut), nil
+}

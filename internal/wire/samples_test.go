@@ -39,6 +39,7 @@ var sampleTypes = []any{
 	AgentLogsParams{}, LogRecord{}, LogAttr{}, HubNodeTokenParams{}, HubNodeToken{},
 	HubStatus{}, HubNode{}, HubRelay{}, GitHubStatus{}, GitHubGrant{}, GitHubDelivery{},
 	BenchParams{}, BenchResult{}, HostPortsParams{}, HostPorts{}, PathInfo{}, PathCandidate{}, NATInfo{},
+	RunParams{}, RunOutput{},
 }
 
 func registry() map[string]reflect.Type {

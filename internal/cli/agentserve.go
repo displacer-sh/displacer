@@ -101,6 +101,7 @@ func agentRuntime(e *env, o agentOpts, eng engine.Engine, mach *machine.Machine,
 		Registry: agentRegistry(a.RegistryConfig), TeamLogins: mach.TeamLogins,
 		PrivateImages: filepath.Join(o.stateDir, "private-images.json"), Update: update, Release: release, AgentLogs: o.logs.Serve,
 		UDPBuffer: func() int { return (*m).UDPBuffer() },
+		Reach:     func() []string { return reachAddrs(o.listen, a.Advertise, interfaceAddrs()) },
 		Session:   func(ctx context.Context, name string) (*tunnel.Peer, error) { return (*m).Session(ctx, name) }})
 }
 

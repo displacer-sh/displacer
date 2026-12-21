@@ -120,3 +120,43 @@ func (w *capped) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
+
+// ContainerExecAttach runs a.Cmd in a running container, copying its
+// stdout and stderr to the writers as it prints, and returns its exit
+// status. With a.TTY it runs on a terminal whose output all goes to
+// stdout. Ending ctx stops the copy and the command runs on: Docker
+// doesn't hang up on an exec whose stream closes, TTY or not (StopRun
+// stops it).
+func (c *Client) ContainerExecAttach(ctx context.Context, id string, a engine.Attach, stdout, stderr io.Writer) (int, error) {
+	size := client.ConsoleSize{Height: uint(max(a.Rows, 0)), Width: uint(max(a.Cols, 0))}
+	cr, err := c.api.ExecCreate(ctx, id, client.ExecCreateOptions{
+		Cmd: a.Cmd, Env: a.Env, WorkingDir: a.Dir, TTY: a.TTY, ConsoleSize: size,
+		AttachStdout: true, AttachStderr: true,
+	})
+	if err != nil {
+		return 0, wrap(err)
+	}
+	att, err := c.api.ExecAttach(ctx, cr.ID, client.ExecAttachOptions{TTY: a.TTY, ConsoleSize: size})
+	if err != nil {
+		return 0, wrap(err)
+	}
+	defer att.Close()
+	stop := context.AfterFunc(ctx, att.Close)
+	defer stop()
+	if a.TTY {
+		_, err = io.Copy(stdout, att.Reader)
+	} else {
+		_, err = stdcopy.StdCopy(stdout, stderr, att.Reader)
+	}
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	if err != nil {
+		return 0, fmt.Errorf("exec output: %w", err)
+	}
+	ins, err := c.api.ExecInspect(ctx, cr.ID, client.ExecInspectOptions{})
+	if err != nil {
+		return 0, wrap(err)
+	}
+	return ins.ExitCode, nil
+}

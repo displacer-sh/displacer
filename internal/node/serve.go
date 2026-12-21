@@ -97,6 +97,9 @@ func (r *Runtime) serve(ctx context.Context, peer *tunnel.Peer, person string, h
 	case wire.OpBench:
 		r.serveBench(h, c)
 
+	case wire.OpRun:
+		r.serveRun(ctx, owner, h, c)
+
 	case wire.OpDBOut, wire.OpDBIn:
 		if r.opts.Owned && person == "" {
 			tunnel.Reply(c, nil, fmt.Errorf("%s: only a controller may ask", h.Op))
@@ -115,7 +118,8 @@ func (r *Runtime) serve(ctx context.Context, peer *tunnel.Peer, person string, h
 // RPC methods go by rpcCapability. Reaching a service's port needs
 // policy.Ports, and builds and moving data need policy.Run. The agent's
 // own log names projects and addresses, so only admins may read it. A
-// bench uses the machine's bandwidth, as running services does. Ops
+// bench uses the machine's bandwidth, as running services does. Running a
+// command in a service needs policy.Exec, as an exec does. Ops
 // unknown here are refused by serve anyway.
 func (r *Runtime) authorizeStream(ctx context.Context, h wire.Header) error {
 	switch h.Op {
@@ -129,6 +133,8 @@ func (r *Runtime) authorizeStream(ctx context.Context, h wire.Header) error {
 		return r.allow(ctx, AdminOnly, h.Op, "", "", "")
 	case wire.OpBench:
 		return r.allow(ctx, policy.Run, h.Op, "", "", "")
+	case wire.OpRun:
+		return r.allowParams(ctx, policy.Exec, h.Op, h.Params, true)
 	}
 	return nil
 }

@@ -40,6 +40,14 @@ type logsArgs struct {
 	Tail    int    `json:"tail,omitempty" jsonschema:"Lines to return (default 200)."`
 }
 
+// runArgs are displacer_run's arguments.
+type runArgs struct {
+	Service string   `json:"service" jsonschema:"Service name from the compose file."`
+	Command []string `json:"command" jsonschema:"The command and its arguments, one per item, as exec runs them: [\"go\", \"test\", \"./...\"]. Use [\"sh\", \"-c\", \"...\"] for a shell."`
+	Workdir string   `json:"workdir,omitempty" jsonschema:"Directory in the container to run in (default: the container's own)."`
+	Env     []string `json:"env,omitempty" jsonschema:"Environment variables to add, each as KEY=VALUE."`
+}
+
 // offlineArgs are displacer_offline's arguments. Scope is optional.
 type offlineArgs struct {
 	Scope string `json:"scope,omitempty" jsonschema:"What comes when worktrees run forks: base (the base only), worktree (the base and this worktree) or all (every worktree). Leave it out to get the choices and what each brings."`
@@ -112,6 +120,15 @@ func addTools(s *mcp.Server, t tools) {
 		Description: "Recent stdout/stderr of a service, wherever it runs.",
 		Annotations: readOnly,
 	}, handler(t, t.logs))
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "displacer_run",
+		Description: "Run a command in a service's running container, wherever it runs (this machine or a " +
+			"server), and get its exit status and output: tests, a migration, a one-off script. Use it when the " +
+			"command needs the service's own environment, Linux, or the machine it was moved to; run what " +
+			"builds natively here (go test, npm test) directly instead, which is faster. A sleeping service is " +
+			"woken first. A non-zero exit is reported, not an error. Output keeps the last 32 KiB of each stream.",
+		Annotations: everything, // the command may change anything the service holds
+	}, handler(t, t.run))
 	addIntentTools(s, t)
 }
 

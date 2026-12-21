@@ -69,9 +69,16 @@ type Docker struct {
 type Agent struct {
 	// Listen is where laptops and other agents connect; "none" (or the
 	// --listen "" flag) listens nowhere, for an agent reached via a hub.
-	Listen   string `env:"DISPLACER_AGENT_LISTEN" envDefault:":7443"`
-	Name     string `env:"DISPLACER_AGENT_NAME"`  // this server's node name; default DefaultNodeName
-	StateDir string `env:"DISPLACER_AGENT_STATE"` // its key, certificate and team; default Dir/agent
+	Listen string `env:"DISPLACER_AGENT_LISTEN" envDefault:":7443"`
+	// Advertise is where laptops may reach this agent, as host[:port]
+	// (the listen port by default), comma separated, best first. Laptops
+	// try these when the address they saved stops answering, and save the
+	// one that works. Empty lists this machine's network interfaces'
+	// addresses. Set it where those aren't reachable, such as a VM behind
+	// its host's port forwarding: the host's name (studio.local) or address.
+	Advertise []string `env:"DISPLACER_AGENT_ADVERTISE" envSeparator:","`
+	Name      string   `env:"DISPLACER_AGENT_NAME"`  // this server's node name; default DefaultNodeName
+	StateDir  string   `env:"DISPLACER_AGENT_STATE"` // its key, certificate and team; default Dir/agent
 	// Hub is a hub to join (host:port), so nodes can reach this agent
 	// without it listening. HubToken is the hub's token.
 	Hub      string `env:"DISPLACER_HUB"`
@@ -253,8 +260,10 @@ type Runtime struct {
 	// ReadyTimeout bounds the wait for a started container to become
 	// healthy.
 	ReadyTimeout time.Duration `env:"DISPLACER_READY_TIMEOUT" envDefault:"3m"`
-	// ProxyImage is the image proxy containers run. It needs sh and socat.
-	ProxyImage string `env:"DISPLACER_PROXY_IMAGE" envDefault:"alpine/socat:latest"`
+	// ProxyImage is the image displacer's own containers run (proxies,
+	// volume helpers, stopping a run). It needs sh, socat, tr and grep. The
+	// default is engine.DefaultHelperImage, pinned by digest.
+	ProxyImage string `env:"DISPLACER_PROXY_IMAGE" envDefault:"alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908"`
 }
 
 // ByteSize is a size such as 20GB, 512MiB or 0 (binary units: 1GB is

@@ -100,10 +100,11 @@ func findIn(all map[string]server, ref string) (server, error) {
 	return server{}, fmt.Errorf("no team machine named or at %q", ref)
 }
 
-// linkServer keeps a link to a server up.
+// linkServer keeps a link to a server up. It dials the server's saved
+// address first, then where the server last said it listens.
 func (d *Daemon) linkServer(s server) {
 	d.mesh.AddLink(mesh.LinkSpec{Name: s.Name, Kind: device.MachineKind, Fingerprint: s.Fingerprint,
-		Addrs: serverAddrs(s), Relays: d.hubRelays(), Dial: true, Cred: d.dev.Cred})
+		Addrs: d.reach.addrs(s), Relays: d.hubRelays(), Dial: true, Cred: d.dev.Cred})
 }
 
 // serverAddrs is the address to dial a server at; none when it is reached

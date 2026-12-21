@@ -984,6 +984,10 @@ export interface ProjectsInput {
 
 
 //////////
+// source: readdress.go
+
+
+//////////
 // source: registry.go
 
 
@@ -994,6 +998,22 @@ export interface ProjectsInput {
 //////////
 // source: ring.go
 
+
+//////////
+// source: run.go
+
+/**
+ * RunLine is one line of a run's stream: some of what the command printed,
+ * or how it ended. The last line has Done set, with the exit status, or
+ * Error when the command couldn't be run or followed to its end.
+ */
+export interface RunLine {
+  stdout?: string /* []byte */;
+  stderr?: string /* []byte */;
+  done?: boolean;
+  exit?: number /* int */;
+  error?: string;
+}
 
 //////////
 // source: servers.go

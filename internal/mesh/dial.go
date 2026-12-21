@@ -61,6 +61,13 @@ func (m *Mesh) maintain(ctx context.Context, name string) {
 			m.cfg.Log.Info("closing superseded session", "node", name, "path", s.path)
 			_ = s.peer.Close()
 		}
+		if m.directDue(name, spec, best) {
+			if _, err := m.connectDirect(ctx, spec); err == nil {
+				continue
+			} else {
+				m.cfg.Log.Debug("still no direct path", "node", name, "err", err)
+			}
+		}
 		if tryP2P {
 			var err error
 			msg := "hole punching failed; staying relayed"
@@ -171,20 +178,13 @@ func (m *Mesh) connect(ctx context.Context, spec LinkSpec) ([]Attempt, error) {
 		return nil, errors.New("link has no spec")
 	}
 	cc := m.clientConfig(spec)
+	as, err := m.connectDirect(ctx, spec)
+	if err == nil {
+		return nil, nil
+	}
 	var errs []error
-	var as []Attempt
-	for _, addr := range spec.Addrs {
-		dctx, cancel := context.WithTimeout(ctx, dialTimeout)
-		p, err := tunnel.DialTCP(dctx, addr, cc)
-		cancel()
-		if err == nil {
-			err = m.adopt(ctx, p, spec, PathDirect, "", nil)
-		}
-		if err == nil {
-			return nil, nil
-		}
+	if len(as) > 0 {
 		errs = append(errs, err)
-		as = append(as, Attempt{Addr: addr, Err: err.Error()})
 	}
 	if len(spec.Relays) > 0 {
 		ras, err := m.connectRelayed(ctx, spec, cc)

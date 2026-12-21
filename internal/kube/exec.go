@@ -3,9 +3,12 @@ package kube
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -59,6 +62,36 @@ func (e *Engine) Exec(ctx context.Context, id string, cmd, env []string) (engine
 	return res, err
 }
 
+// Attach runs a.Cmd in the workload's pod with its output streamed, and
+// returns its exit status. A pod's exec has no working directory, so a.Dir
+// is entered with sh, and a.TTY runs without a terminal. Env goes through
+// env(1). Ending ctx stops the command with engine.StopRunScript, run in
+// the pod's own container: a pod has no cheap way to share another
+// container's processes, so an image without sh keeps the command running
+// to its end.
+func (e *Engine) Attach(ctx context.Context, id string, a engine.Attach, stdout, stderr io.Writer) (int, error) {
+	cmd := a.Cmd
+	if a.Dir != "" {
+		cmd = append([]string{"sh", "-c", `cd "$0" && exec "$@"`, a.Dir}, cmd...)
+	}
+	tag := rand.Text()
+	env := append(slices.Clone(a.Env), engine.RunTagVar+"="+tag)
+	err := e.exec(ctx, id, cmd, env, nil, stdout, stderr)
+	if ctx.Err() != nil {
+		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopRunWait)
+		defer cancel()
+		if serr := e.exec(sctx, id, []string{"sh", "-c", engine.StopRunScript, "sh", tag}, nil, nil, io.Discard, io.Discard); serr != nil {
+			return 0, fmt.Errorf("%w; and stopping the command: %w", ctx.Err(), serr)
+		}
+		return 0, ctx.Err()
+	}
+	var ee exec.CodeExitError
+	if errors.As(err, &ee) {
+		return ee.Code, nil
+	}
+	return 0, err
+}
+
 // ExecStream is Exec with stdin and stdout attached, stderr dropped.
 func (e *Engine) ExecStream(ctx context.Context, id string, cmd, env []string, stdin io.Reader, stdout io.Writer) error {
 	return e.exec(ctx, id, cmd, env, stdin, stdout, io.Discard)
@@ -100,3 +133,7 @@ func (e *Engine) execIn(ctx context.Context, ns, pod, container string, cmd []st
 	}
 	return x.StreamWithContext(ctx, remotecommand.StreamOptions{Stdin: stdin, Stdout: stdout, Stderr: stderr})
 }
+
+// stopRunWait bounds stopping a cancelled run: the exec, and the script's
+// grace before SIGKILL.
+const stopRunWait = 30 * time.Second

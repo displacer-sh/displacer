@@ -47,7 +47,10 @@ type LinkInfo struct {
 	Via string `json:"via,omitempty"`
 	// Remote is the host the link reached the node at, for a direct or
 	// hole-punched link: its address as seen from here. Empty when relayed.
-	Remote    string `json:"remote,omitempty"`
+	Remote string `json:"remote,omitempty"`
+	// Dialed is the address, one of the link's Addrs as written, that its
+	// direct session was dialed at. Empty unless the link is direct.
+	Dialed    string `json:"dialed,omitempty"`
 	Sessions  int    `json:"sessions"`
 	Connected bool   `json:"connected"`
 	// DownSince is when a link that is down went down (or was added, if it
@@ -145,7 +148,12 @@ type link struct {
 	// how many tries in a row failed, and p2pErr how the last one did.
 	lastP2P  time.Time
 	p2pFails int
-	p2pErr   string
+	// lastDirect is when a link that isn't direct last tried its
+	// addresses again (directDue). dialed is the address its newest
+	// direct session was dialed at.
+	lastDirect time.Time
+	dialed     string
+	p2pErr     string
 	// owners are the controllers that introduced this peer (KindPeer):
 	// the owners whose projects it may dial here.
 	owners map[string]bool
@@ -195,6 +203,9 @@ func (l *link) info() LinkInfo {
 			i.ManyPorts = pl.ps.Path().ManyPorts
 		}
 		i.Remote = l.sessions[0].remoteHost()
+		if l.sessions[0].path == PathDirect {
+			i.Dialed = l.dialed
+		}
 	} else {
 		i.DownSince, i.Attempts = l.downSince, append([]Attempt(nil), l.attempts...)
 		i.Connecting = !l.wasUp && !l.downSince.IsZero() && time.Since(l.downSince) < ConnectGrace

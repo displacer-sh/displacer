@@ -7,6 +7,11 @@
 # deploy/update.sh installs later builds. Lima's docker-rootful template
 # provides Docker; this adds the port laptops and other agents connect to,
 # and a read-only mount the update script drops new binaries into.
+#
+# The agent sees only the VM's own addresses, which no laptop reaches. Set
+# DISPLACER_AGENT_ADVERTISE in its agent.env to this Mac's name (`scutil
+# --get LocalHostName`, then .local), so laptops find it again when the Mac
+# gets a new IP, or moves between Wi-Fi and Ethernet.
 base: template:docker-rootful
 
 vmType: vz

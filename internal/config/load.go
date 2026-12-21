@@ -196,6 +196,11 @@ func (c Config) validateAgentEngine(p *problems) {
 	default:
 		p.bad("DISPLACER_AGENT_ENGINE", fmt.Sprintf("%q: want docker or kubernetes", c.Agent.Engine))
 	}
+	for _, a := range c.Agent.Advertise {
+		if !advertisable(a) {
+			p.bad("DISPLACER_AGENT_ADVERTISE", fmt.Sprintf("%q: want host or host:port, comma separated", a))
+		}
+	}
 	for _, proto := range strings.Split(c.Agent.GitProtocols, ":") {
 		if proto != "https" && proto != "http" && proto != "file" {
 			p.bad("DISPLACER_GIT_PROTOCOLS", fmt.Sprintf("%q: want https, http or file, colon separated", c.Agent.GitProtocols))
@@ -361,3 +366,20 @@ func validNodeName(s string) bool {
 
 // hexFingerprint is a certificate fingerprint as displacer prints it.
 var hexFingerprint = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// advertisable says whether a is a host or host:port an agent may
+// advertise: no scheme, path or empty host, and a port from 1 to 65535.
+func advertisable(a string) bool {
+	host, port, err := net.SplitHostPort(a)
+	if err != nil {
+		host, port = strings.Trim(a, "[]"), ""
+	}
+	if host == "" || strings.ContainsAny(host, "/ ") || strings.Contains(a, "://") {
+		return false
+	}
+	if port == "" {
+		return true
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n > 0 && n < 65536
+}

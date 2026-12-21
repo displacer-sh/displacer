@@ -20,7 +20,8 @@ type helpGroup struct {
 const plumbing = "Plumbing:"
 
 // Run is the whole open core program. It runs the command args name and
-// returns the process exit code: 0, 1 after an error, or [ExitRestart].
+// returns the process exit code: 0, 1 after an error, [ExitRestart], or
+// the status of the command displacer run ran.
 func Run(args []string) int { return RunWith(args, Extension{}) }
 
 // Command is the root command with x's commands added, as [RunWith] runs
@@ -40,6 +41,9 @@ func RunWith(args []string, x Extension) int {
 	if err := root.ExecuteContext(ctx); err != nil {
 		if errors.Is(err, errRestart) {
 			return ExitRestart
+		}
+		if code, ok := statusOf(err); ok {
+			return code
 		}
 		if !errors.Is(err, errSilent) {
 			fmt.Fprintln(os.Stderr, "displacer:", err)
@@ -80,7 +84,7 @@ named by --env-file or $DISPLACER_ENV_FILE, else <config dir>/.env.`,
 	}
 	root.PersistentFlags().StringVar(&envFile, "env-file", "", "env file to read settings from")
 	groups := []helpGroup{
-		{"Everyday:", []*cobra.Command{newUpCmd(e), newDownCmd(e), newPsCmd(e), newLogsCmd(e), newPortCmd(e)}},
+		{"Everyday:", []*cobra.Command{newUpCmd(e), newDownCmd(e), newPsCmd(e), newLogsCmd(e), newRunCmd(e), newPortCmd(e)}},
 		{"Moving services:", []*cobra.Command{newShiftCmd(e), newSyncCmd(e), newOfflineCmd(e), newOnlineCmd(e)}},
 		{"Worktrees:", []*cobra.Command{newForkCmd(e), newUnforkCmd(e)}},
 		{GroupTeam, []*cobra.Command{newTeamCmd(e), newMachineCmd(e), newEnvCmd(e), newRegistryCmd(e)}},

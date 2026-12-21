@@ -78,6 +78,9 @@ func (r *Runtime) Stats(ctx context.Context) (wire.MachineStats, error) {
 	out.Time, out.CPUs, out.MemTotal = now, s.engine.CPUs, s.engine.MemTotal
 	out.DiskUsed, out.DiskTotal = s.disk, s.diskTotal
 	out.Platform = s.platform
+	if r.opts.Reach != nil {
+		out.Reach = r.opts.Reach()
+	}
 	return out, nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -173,6 +174,9 @@ func (m *Mesh) addLinkLocked(spec LinkSpec) {
 		for _, s := range l.sessions {
 			_ = s.peer.Close()
 		}
+	}
+	if !slices.Equal(l.spec.Addrs, spec.Addrs) {
+		l.lastDirect = time.Time{} // new addresses: try them at once
 	}
 	l.spec = spec
 	if spec.Dial {

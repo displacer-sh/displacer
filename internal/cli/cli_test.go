@@ -13,7 +13,7 @@ func TestNewRootCmd_OpenCore_ListsEveryCommand(t *testing.T) {
 			shown = append(shown, c.Name())
 		}
 	}
-	want := "up down ps logs port shift sync offline online fork unfork team machine env registry need done mcp init role doctor agent hub daemon version completion"
+	want := "up down ps logs run port shift sync offline online fork unfork team machine env registry need done mcp init role doctor agent hub daemon version completion"
 	if got := strings.Join(shown, " "); got != want {
 		t.Errorf("top-level commands\n got %s\nwant %s", got, want)
 	}

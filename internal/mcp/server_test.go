@@ -66,6 +66,7 @@ func TestServe_ListTools_AllToolsWithSchemas(t *testing.T) {
 		"displacer_unfork":   {"service"},
 		"displacer_sync":     nil,
 		"displacer_logs":     {"service"},
+		"displacer_run":      {"service", "command"},
 		"displacer_offline":  nil,
 		"displacer_online":   nil,
 		"displacer_need":     {"service", "intent"},

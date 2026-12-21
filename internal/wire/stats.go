@@ -27,6 +27,12 @@ type MachineStats struct {
 	Release *ReleaseStatus `json:"release,omitempty"`
 	// Platform is what the node runs on; nil from an older node.
 	Platform *Platform `json:"platform,omitempty"`
+	// Reach is where this node listens, as host:port addresses a laptop
+	// may dial, best first: DISPLACER_AGENT_ADVERTISE, else its network
+	// interfaces' addresses. A laptop whose saved address stopped
+	// answering tries these. Nil from an older node, and from one that
+	// listens nowhere.
+	Reach []string `json:"reach,omitempty"`
 }
 
 // ReleaseStatus is what an agent's release channel offered at its last

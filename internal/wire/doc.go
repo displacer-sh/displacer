@@ -20,6 +20,7 @@
 //   - OpDBOut, OpDBIn and OpAgentLogs stream a database dump or an agent's
 //     log records.
 //   - OpBench carries throwaway data one way, to measure the link.
+//   - OpRun runs a command in a service and streams what it prints.
 //
 // Nodes of different releases talk to each other, so the wire only grows.
 // Fields are added, optional and with omitempty, and never renamed,

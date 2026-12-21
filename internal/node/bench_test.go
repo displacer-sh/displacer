@@ -72,8 +72,3 @@ func TestHandler_Bench_NeedsRun(t *testing.T) {
 		t.Fatalf("asked %+v", got)
 	}
 }
-
-// writerFunc is a function as an io.Writer.
-type writerFunc func([]byte) (int, error)
-
-func (f writerFunc) Write(b []byte) (int, error) { return f(b) }

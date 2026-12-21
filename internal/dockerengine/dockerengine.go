@@ -10,6 +10,7 @@ package dockerengine
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"io"
 	"maps"
@@ -129,6 +130,25 @@ func (e *Engine) Exec(ctx context.Context, id string, cmd, env []string) (engine
 func (e *Engine) ExecStream(ctx context.Context, id string, cmd, env []string, stdin io.Reader, stdout io.Writer) error {
 	return e.D.ContainerExecStream(ctx, id, cmd, env, stdin, stdout)
 }
+
+// Attach runs a command in a container with its output streamed.
+func (e *Engine) Attach(ctx context.Context, id string, a engine.Attach, stdout, stderr io.Writer) (int, error) {
+	tag := rand.Text()
+	a.Env = append(slices.Clone(a.Env), engine.RunTagVar+"="+tag)
+	code, err := e.D.ContainerExecAttach(ctx, id, a, stdout, stderr)
+	if ctx.Err() != nil {
+		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopRunWait)
+		defer cancel()
+		if serr := e.D.StopRun(sctx, id, e.HelperImage, tag); serr != nil {
+			return code, fmt.Errorf("%w; and stopping the command: %w", ctx.Err(), serr)
+		}
+	}
+	return code, err
+}
+
+// stopRunWait bounds stopping a cancelled run: the helper's start, and the
+// script's grace before SIGKILL.
+const stopRunWait = 30 * time.Second
 
 // Usage reads a container's counters once.
 func (e *Engine) Usage(ctx context.Context, id string) (engine.Usage, error) {

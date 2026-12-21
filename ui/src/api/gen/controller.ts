@@ -698,6 +698,28 @@ export interface RemoteNode {
 }
 
 //////////
+// source: run.go
+
+/**
+ * Runner is a node that runs a command in a service and streams what it
+ * prints (displacer run). The nodes the daemon makes are Runners; a node
+ * that isn't can't run commands this way.
+ */
+export type Runner = any;
+/**
+ * RunRequest is a command to run in one of the instance's services.
+ */
+export interface RunRequest {
+  service: string;
+  cmd: string[];
+  env?: string[]; // KEY=VALUE, added to the container's own
+  dir?: string; // the working directory in the container
+  tty?: boolean;
+  cols?: number /* int */;
+  rows?: number /* int */;
+}
+
+//////////
 // source: shared.go
 
 

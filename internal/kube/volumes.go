@@ -54,11 +54,11 @@ func (o volumeOptions) claimSize(size, data int64) resource.Quantity {
 }
 
 // volumeOptionsOf returns o's volume settings with their defaults: the
-// alpine/socat helper image and 10Gi claims.
+// helper image (engine.DefaultHelperImage) and 10Gi claims.
 func volumeOptionsOf(o Options) (volumeOptions, error) {
 	v := volumeOptions{helper: o.HelperImage}
 	if v.helper == "" {
-		v.helper = "alpine/socat:latest"
+		v.helper = engine.DefaultHelperImage
 	}
 	size := o.VolumeSize
 	if size == "" {

@@ -66,6 +66,14 @@ export interface MachineStats {
    * Platform is what the node runs on; nil from an older node.
    */
   platform?: Platform;
+  /**
+   * Reach is where this node listens, as host:port addresses a laptop
+   * may dial, best first: DISPLACER_AGENT_ADVERTISE, else its network
+   * interfaces' addresses. A laptop whose saved address stopped
+   * answering tries these. Nil from an older node, and from one that
+   * listens nowhere.
+   */
+  reach?: string[];
 }
 /**
  * ReleaseStatus is what an agent's release channel offered at its last

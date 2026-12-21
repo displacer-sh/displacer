@@ -19,6 +19,8 @@
 #   DISPLACER_HUB_TOKEN=TOKEN       # with the hub, laptops reach this server
 #                                   # away from its LAN too
 #   DISPLACER_AGENT_LISTEN=:7443    # the default; none to listen nowhere (hub only)
+#   DISPLACER_AGENT_ADVERTISE=studio.local  # in a VM: where laptops reach its host,
+#                                   # so they find it again after a new IP
 #
 # Without DISPLACER_HUB the agent is reachable only on its own network, and
 # says so in its journal. `displacer doctor` on a laptop checks both ways.

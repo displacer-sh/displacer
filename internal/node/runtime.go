@@ -94,6 +94,11 @@ type Options struct {
 	// UDPBuffer is the receive buffer this node's hole-punching socket
 	// got, for a bench (bench.go); nil or 0 when it can't tell.
 	UDPBuffer func() int
+	// Reach is where laptops may dial this node now
+	// (wire.MachineStats.Reach), asked on each stats sample since a
+	// machine's addresses change; nil, or nil from it, for a node that
+	// listens nowhere.
+	Reach func() []string
 	// Log is the operator's log. nil means slog.Default().
 	Log *slog.Logger
 }

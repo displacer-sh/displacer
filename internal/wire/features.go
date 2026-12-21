@@ -73,6 +73,7 @@ const (
 	FeatRestart        = "restart"        // ServiceSpec.Restart
 	FeatHostAccess     = "hostAccess"     // the policy's host capability: who may run what reaches the machine
 	FeatLinkQUIC       = "linkQUIC"       // OpPaths, a relayed stream that opens with PathsPreamble: one QUIC connection per link over relayed and direct paths
+	FeatRun            = "run"            // OpRun
 )
 
 // Features is every feature this build has, roughly in the order they
@@ -123,6 +124,7 @@ var Features = []Feature{
 	{FeatHostAccess, 1, "0.3.4", "read a policy that grants host", ""},
 	{FeatHubOpenTokens, 1, "0.4.0", "make one-time tokens for a teammate's laptop (invite)", ""},
 	{FeatLinkQUIC, 1, "0.4.0", "keep a link's streams when it moves between relayed and direct paths", ""},
+	{FeatRun, 1, "0.4.0", "run a command in a service and stream its output (displacer run)", ""},
 }
 
 // LookupFeature returns the feature named name.
