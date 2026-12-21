@@ -143,7 +143,7 @@ func (d *Device) Leave() error {
 	// Forget the team before closing its control plane, so nothing
 	// reaches a closed one through d.ctl meanwhile.
 	e := d.ctl
-	d.log, d.ctl, d.team, d.joining = nil, nil, TeamFile{}, nil
+	d.log, d.ctl, d.team, d.joining, d.joined = nil, nil, TeamFile{}, nil, nil
 	for name, of := range d.offers {
 		_ = of.peer.Close()
 		delete(d.offers, name)
@@ -164,7 +164,7 @@ func (d *Device) Leave() error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.key, d.log, d.ctl, d.team, d.joining = key, nil, nil, TeamFile{}, nil
+	d.key, d.log, d.ctl, d.team, d.joining, d.joined = key, nil, nil, TeamFile{}, nil, nil
 	d.cert, d.certAt = trust.Cert{}, time.Time{}
 	close(d.teamGen)
 	d.teamGen = make(chan struct{})

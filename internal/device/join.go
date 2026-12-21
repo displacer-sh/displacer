@@ -112,7 +112,7 @@ func (d *Device) beginJoin(req JoinRequest) {
 	j := &joining{req: req, done: make(chan struct{})}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.joining = j
+	d.joining, d.joined = j, nil
 	if !d.goTrackedLocked(func() { d.runJoin(j) }) {
 		j.err = errClosed
 		close(j.done)
@@ -120,10 +120,15 @@ func (d *Device) beginJoin(req JoinRequest) {
 }
 
 // WaitJoin waits for the pending join's outcome: the team it joined, or
-// why not. It returns early with ctx's error, leaving the join pending.
+// why not. It returns early with ctx's error, leaving the join pending. A
+// join that already ended, as one approved before anyone waited does,
+// gives its outcome at once.
 func (d *Device) WaitJoin(ctx context.Context) (TeamFile, error) {
 	d.mu.Lock()
 	j := d.joining
+	if j == nil {
+		j = d.joined
+	}
 	d.mu.Unlock()
 	if j == nil {
 		return TeamFile{}, errors.New("no join is waiting; `displacer join CODE --control ADDR` starts one")
@@ -223,7 +228,7 @@ func (d *Device) endJoin(j *joining) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.joining == j {
-		d.joining = nil
+		d.joining, d.joined = nil, j
 		_ = os.Remove(d.path(joinFile))
 	}
 }

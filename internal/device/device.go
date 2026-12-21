@@ -68,7 +68,10 @@ type Device struct {
 	certAt   time.Time
 	offers   map[string]*offer // machines being added, by name
 	joining  *joining          // a join waiting for approval
-	teamGen  chan struct{}     // closed and replaced when the team changes
+	// joined is the last join to end, approved or not, so a WaitJoin that
+	// comes after it still hears how it went.
+	joined   *joining
+	teamGen  chan struct{} // closed and replaced when the team changes
 	renewNow chan struct{}
 
 	pendMu sync.Mutex // pending.json
