@@ -222,4 +222,4 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-replace github.com/quic-go/quic-go => github.com/displacer-sh/quic-go v0.66.0-displacer.1
+replace github.com/quic-go/quic-go => github.com/displacer-sh/quic-go v0.66.0-displacer.2
