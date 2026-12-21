@@ -463,11 +463,24 @@ final class DaemonModel {
         done("socket")
         if !i.projects.contains(where: { $0.state == "starting" || $0.state == "waiting" }) { done("projects") }
         if !i.agents.contains(where: { $0.isConnecting }) { done("links") }
+        finishStart()
     }
 
-    /// The window's UI loaded: the last step of a start.
-    func webReady() {
-        guard startedAt != nil else { return }
+    /// Whether the window's page has loaded. It's bundled with the app, so
+    /// it's usually loaded long before a start, and a start doesn't load it
+    /// again: the "web" step counts it as done whenever it's loaded.
+    private(set) var pageLoaded = false
+
+    /// The window's page loaded, or began loading again (`loaded` false).
+    func setPageLoaded(_ loaded: Bool) {
+        pageLoaded = loaded
+        finishStart()
+    }
+
+    /// Marks the window's step done once its page is loaded, and ends the
+    /// start when every step is done.
+    func finishStart() {
+        guard startedAt != nil, pageLoaded else { return }
         if startSteps["web"] == nil { startSteps["web"] = Date() }
         if ["projects", "links"].allSatisfy({ startSteps[$0] != nil }) {
             startedAt = nil

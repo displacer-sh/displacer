@@ -122,6 +122,7 @@ final class WebController: NSObject {
     private func load(_ path: String) {
         guard let u = URL(string: path, relativeTo: AppScheme.root) else { return }
         loadStarted = Date()
+        model.setPageLoaded(false)
         log("loading \(path)")
         webView.load(URLRequest(url: u))
     }
@@ -188,7 +189,7 @@ extension WebController: WKNavigationDelegate, WKUIDelegate {
             log("page loaded in \(Int(Date().timeIntervalSince(t) * 1000)) ms")
             loadStarted = nil
         }
-        if let u = webView.url, isInternal(u) { model.webReady() }
+        if let u = webView.url, isInternal(u) { model.setPageLoaded(true) }
     }
 
     /// WebKit ended the page's process, as it may for a page out of sight:
@@ -206,7 +207,7 @@ extension WebController: WKNavigationDelegate, WKUIDelegate {
         let e = error as NSError
         if e.domain == NSURLErrorDomain, e.code == NSURLErrorCancelled { return }
         if e.domain == "WebKitErrorDomain", e.code == 102 { return }
-        problem = model.running ? "Couldn't load the UI: \(error.localizedDescription)" : "The displacer daemon is not running."
+        problem = model.running ? "Couldn't open Displacer’s window: \(error.localizedDescription)" : "The displacer daemon is not running."
     }
 
     /// target=_blank and window.open: the UI's own pages load here, anything

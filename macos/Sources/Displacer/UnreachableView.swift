@@ -121,7 +121,7 @@ struct UnreachableView: View {
                 step("socket", "Socket", detail: Text(Self.tilde(Locator.socketPath)).font(H.mono))
                 step("projects", "Projects", detail: projectsProgress)
                 step("links", "Links", detail: linksProgress)
-                step("web", "Web UI", detail: Text("the window").foregroundStyle(H.wText2))
+                step("web", "Window", detail: Text("projects, machines and activity").foregroundStyle(H.wText2))
             }
             .overlay(alignment: .top) { Rule() }
             .padding(.top, 34)
