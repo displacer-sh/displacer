@@ -3,7 +3,7 @@ The worktree strip: main on its own as the base, then the project's
 worktrees, each saying what it is (its branch, or its checkout), what it runs
 of its own, and its coding agent. Folded, it's a strip of colour bars.
 It stays open until its chevron or Escape closes it (views/Map.svelte). Worktrees
-the daemon judged stale are left out until the person shows them, which is
+the daemon judged inactive are folded behind a count until the person shows them, which is
 remembered per project; the filter always searches them all.
 -->
 <script lang="ts">
@@ -224,7 +224,7 @@ remembered per project; the filter always searches them all.
       {#if stale && !q.trim()}
         <button class="wt fold wstale" type="button" aria-expanded={showStale} onclick={toggleStale}>
           <span class="chev">{@html icon("chevron-right")}</span><span>
-            {showStale ? "Hide stale" : "Show " + count(stale, "stale worktree")}
+            {showStale ? "Hide inactive" : count(stale, "inactive worktree")}
           </span>
         </button>
       {/if}

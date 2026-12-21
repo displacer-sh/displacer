@@ -19,11 +19,12 @@ func TestStaleOf_Cases_JudgedByWorkAndTime(t *testing.T) {
 		reason string
 	}{
 		{"unknown git", nil, MapWorktree{}, false, ""},
-		{"merged, fresh", &controller.GitStat{Touched: ago(2 * day)}, MapWorktree{}, false, ""},
-		{"merged, quiet", &controller.GitStat{Touched: ago(4 * day)}, MapWorktree{}, true, "Nothing main lacks, untouched for 4 days"},
-		{"own work, quiet", &controller.GitStat{Ahead: 3, Files: 2, Touched: ago(10 * day)}, MapWorktree{}, false, ""},
-		{"uncommitted, quiet", &controller.GitStat{Files: 1, Touched: ago(4 * day)}, MapWorktree{}, false, ""},
-		{"own work, long quiet", &controller.GitStat{Ahead: 3, Touched: ago(20 * day)}, MapWorktree{}, true, "Untouched for 20 days"},
+		{"merged, fresh", &controller.GitStat{Touched: ago(30 * time.Minute)}, MapWorktree{}, false, ""},
+		{"merged, quiet", &controller.GitStat{Touched: ago(time.Hour)}, MapWorktree{}, true, "Nothing main lacks, untouched for an hour"},
+		{"own work, quiet", &controller.GitStat{Ahead: 3, Files: 2, Touched: ago(3 * time.Hour)}, MapWorktree{}, false, ""},
+		{"uncommitted, quiet", &controller.GitStat{Files: 1, Touched: ago(2 * time.Hour)}, MapWorktree{}, false, ""},
+		{"own work, long quiet", &controller.GitStat{Ahead: 3, Touched: ago(5 * time.Hour)}, MapWorktree{}, true, "Untouched for 5 hours"},
+		{"own work, days quiet", &controller.GitStat{Ahead: 3, Touched: ago(20 * day)}, MapWorktree{}, true, "Untouched for 20 days"},
 		{"agent at work", &controller.GitStat{Touched: ago(20 * day)}, MapWorktree{Agent: &MapAgent{Name: "x"}}, false, ""},
 		{"busy", &controller.GitStat{Touched: ago(20 * day)}, MapWorktree{Live: true}, false, ""},
 	}

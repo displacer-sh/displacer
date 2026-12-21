@@ -1,7 +1,7 @@
 /**
  * The Map over the demo's "problem" world: shop's machines and containers
  * draw, the strip says which rows are worktrees, its explanation goes when
- * dismissed, stale worktrees hide behind a switch, the narrow window's
+ * dismissed, inactive worktrees fold behind a count, the narrow window's
  * panel stays open through a click on the map, and a worktree's map shows
  * that worktree.
  *
@@ -72,7 +72,7 @@ test("the strip says which rows are worktrees", async ({ page }) => {
   expect(seen).toEqual([]);
 });
 
-test("stale worktrees hide until shown, and the filter finds them", async ({ page }) => {
+test("inactive worktrees hide until shown, and the filter finds them", async ({ page }) => {
   const seen = errors(page);
   await page.goto("/p/shop/map");
   const strip = page.getByRole("navigation", { name: "Worktrees" });
@@ -81,20 +81,20 @@ test("stale worktrees hide until shown, and the filter finds them", async ({ pag
   await expect(stale).toBeHidden();
   await expect(strip.locator(".wsec", { hasText: "Worktrees" })).toContainText("9");
 
-  const show = strip.getByRole("button", { name: "Show 1 stale worktree" });
+  const show = strip.getByRole("button", { name: "1 inactive worktree" });
   await show.click();
   await expect(stale).toBeVisible();
   await expect(stale).toHaveAttribute("title", /^Nothing main lacks, untouched for 5 days$/);
-  await strip.getByRole("button", { name: "Hide stale" }).click();
+  await strip.getByRole("button", { name: "Hide inactive" }).click();
   await expect(stale).toBeHidden();
 
   await strip.getByRole("searchbox", { name: "Filter worktrees" }).fill("deps");
   await expect(stale).toBeVisible();
-  await expect(strip.getByRole("button", { name: /stale/ })).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: /inactive/ })).toHaveCount(0);
 
   // the choice outlasts the page
   await strip.getByRole("searchbox", { name: "Filter worktrees" }).fill("");
-  await strip.getByRole("button", { name: "Show 1 stale worktree" }).click();
+  await strip.getByRole("button", { name: "1 inactive worktree" }).click();
   await page.reload();
   await expect(page.locator('.wt[data-key="chore-deps-bump"]')).toBeVisible();
   expect(seen).toEqual([]);
