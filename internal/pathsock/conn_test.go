@@ -171,9 +171,13 @@ func TestConn_HardNATAndPortChangingEasyNAT_TwoSTUNServers_FindsPath(t *testing.
 	b.nat.preserve = false
 	ca, cb := pair(t, a, b, s1, s2)
 	p := waitDirect(t, ca, true, 30*time.Second)
-	waitDirect(t, cb, true, 30*time.Second)
-	if !p.ManyPorts {
-		t.Fatalf("expected the hard end's path on a many-ports socket: %+v", p)
+	q := waitDirect(t, cb, true, 30*time.Second)
+	// The easy end's spray can hit the hard end's own socket as well as its
+	// many-ports helpers (one more port among them), so the path may be on
+	// either. Many-ports punching found it either way: the hard end's
+	// helper, or the easy end's spray.
+	if !p.ManyPorts && !q.ManyPorts {
+		t.Fatalf("expected many-ports punching to find the path: %+v / %+v", p, q)
 	}
 	time.Sleep(300 * time.Millisecond)
 	exchange(t, ca, cb, 20)
