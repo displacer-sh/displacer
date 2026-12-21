@@ -21,7 +21,7 @@ func TestRunProxy_HoldInPlace_WaitsForRecentConnections(t *testing.T) {
 		a, b := net.Pipe()
 		dialed <- b
 		return a, nil
-	}, Options{ProxyImage: "alpine/socat"})
+	}, Options{ProxyImage: "helper"})
 	spec := wire.ProxySpec{Project: "app", Service: "pg", Ports: []int{5432}, Target: "devbox"}
 	if err := r.RunProxy(t.Context(), spec); err != nil {
 		t.Fatal(err)

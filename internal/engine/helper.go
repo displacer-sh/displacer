@@ -8,6 +8,7 @@ package engine
 // needs sh, socat, tr and grep. config.Runtime's envDefault repeats it,
 // and a test checks they agree.
 //
-// To update it, read the digest of the new tag's index from the registry
-// (the release skill shows how) and change both.
-const DefaultHelperImage = "alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908"
+// It is built from deploy/helper/Dockerfile and published by the
+// helper-image workflow, whose summary prints the reference to pin here.
+// The release skill says how to update it.
+const DefaultHelperImage = "ghcr.io/displacer-sh/helper:1.8.1.3-r1-alpine3.25.1@sha256:f6611b89cd95f3fa68a1491f6b1d4a803a6c7fb8ab2e7c2640722c50887e079c"
