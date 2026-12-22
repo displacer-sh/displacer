@@ -84,6 +84,9 @@ func (r *Runtime) Volumes(ctx context.Context, p wire.VolumesParams) (wire.Volum
 		return out, err
 	}
 	out.Engine = id
+	if in, err := r.Engine.Info(ctx); err == nil {
+		out.Arch = in.Arch
+	}
 	sizes, err := r.Engine.VolumeSizes(ctx)
 	if err != nil {
 		r.opts.Log.Debug("volume sizes", "err", err)

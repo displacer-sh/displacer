@@ -249,6 +249,23 @@ type Info struct {
 	// Provider is the cloud the engine's machines are in, by its host
 	// mark's key, when the engine says (a cluster's nodes do); else "".
 	Provider string
+	// Arch is the CPU architecture workloads run on, as Go names it
+	// (amd64, arm64); "" when the engine can't tell, or its machines
+	// differ.
+	Arch string
+}
+
+// GoArch is a machine's architecture as uname and Docker name it
+// (x86_64, aarch64), named as Go does (amd64, arm64). Other names pass
+// through.
+func GoArch(machine string) string {
+	switch machine {
+	case "x86_64", "x86-64":
+		return "amd64"
+	case "aarch64", "armv8":
+		return "arm64"
+	}
+	return machine
 }
 
 // VolumeState is what a node knows about one named volume.

@@ -150,6 +150,9 @@ type Volume struct {
 	// Size is the named volume's x-displacer.size in bytes; 0 if it
 	// names none (see volumesize.go).
 	Size int64
+	// Cache is a named volume's x-displacer.cache: what it holds can be
+	// made again, so a move may leave it behind (see volumesize.go).
+	Cache bool
 	// NoCopy is a named volume mounted without Docker's copy of what the
 	// image has at Target into it when it's empty: compose's volume.nocopy,
 	// or a volume a job this service waits on prepares (see jobs.go).

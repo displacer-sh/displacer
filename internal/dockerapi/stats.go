@@ -21,7 +21,7 @@ func (c *Client) EngineInfo(ctx context.Context) (Engine, error) {
 		return Engine{}, wrap(err)
 	}
 	in := res.Info
-	return Engine{CPUs: in.NCPU, MemTotal: uint64(max(in.MemTotal, 0)), RootDir: in.DockerRootDir}, nil
+	return Engine{CPUs: in.NCPU, MemTotal: uint64(max(in.MemTotal, 0)), RootDir: in.DockerRootDir, Arch: engine.GoArch(in.Architecture)}, nil
 }
 
 // Running maps the IDs of running containers to their names.

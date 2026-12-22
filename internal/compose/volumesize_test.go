@@ -69,3 +69,21 @@ func TestLoad_BadVolumeSize_Refused(t *testing.T) {
 		t.Error("size lots accepted")
 	}
 }
+
+func TestLoad_VolumeCache_OnNamedMounts(t *testing.T) {
+	t.Parallel()
+	p := load(t, `
+services:
+  check:
+    image: golang
+    volumes: ["gocache:/cache", "data:/data", "./src:/src"]
+volumes:
+  gocache:
+    x-displacer: {cache: true, size: 10Gi}
+  data: {}
+`)
+	v := p.Services["check"].Volumes
+	if !v[0].Cache || v[0].Size != 10<<30 || v[1].Cache || v[2].Cache {
+		t.Errorf("check volumes = %+v", v)
+	}
+}

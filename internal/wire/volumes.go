@@ -10,6 +10,10 @@ type VolumesParams struct {
 type VolumesInfo struct {
 	Engine  string        `json:"engine"` // the Docker engine's ID
 	Volumes []VolumeState `json:"volumes"`
+	// Arch is the CPU architecture the node's services run on, as Go
+	// names it (amd64, arm64); "" from an older node, or one that can't
+	// tell.
+	Arch string `json:"arch,omitempty"`
 }
 
 // VolumeState is one volume on a node.

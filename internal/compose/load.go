@@ -91,11 +91,11 @@ func loadWith(path string, env map[string]string) (*Project, error) {
 			}
 		}
 	}
-	sizes, err := volumeSizes(cp.Volumes)
+	sizes, caches, err := volumeExts(cp.Volumes)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	applyVolumeSizes(p, sizes)
+	applyVolumeExts(p, sizes, caches)
 	applyVolumeDefs(p, cp)
 	markJobs(p, cp)
 	keepJobVolumes(p, cp)

@@ -126,20 +126,30 @@ func (e *Engine) Ping(ctx context.Context) error {
 	return err
 }
 
-// Info adds up the cluster's nodes' allocatable CPU and memory, and names
-// the cloud from the first node's provider ID.
+// Info adds up the cluster's nodes' allocatable CPU and memory, names
+// the cloud from the first node's provider ID, and names the nodes'
+// architecture when they all share one.
 func (e *Engine) Info(ctx context.Context) (engine.Info, error) {
 	nodes, err := e.cs.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return engine.Info{}, err
 	}
 	var in engine.Info
-	for _, n := range nodes.Items {
+	mixed := false
+	for i, n := range nodes.Items {
 		in.CPUs += int(n.Status.Allocatable.Cpu().Value())
 		in.MemTotal += uint64(max(n.Status.Allocatable.Memory().Value(), 0))
 		if in.Provider == "" {
 			in.Provider = providerOf(n.Spec.ProviderID)
 		}
+		if a := n.Status.NodeInfo.Architecture; i == 0 {
+			in.Arch = a
+		} else if a != in.Arch {
+			mixed = true
+		}
+	}
+	if mixed {
+		in.Arch = ""
 	}
 	return in, nil
 }

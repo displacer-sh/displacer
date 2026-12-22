@@ -134,6 +134,7 @@ func (c *Controller) planVolumes(ctx context.Context, svc, from, to string, fres
 	if src.Engine != "" && src.Engine == dst.Engine {
 		return nil, append(notes, fmt.Sprintf("%s and %s share one Docker engine, so %s's volumes are already there", from, to, svc)), nil
 	}
+	src, notes = c.skipCaches(svc, from, to, src, dst, notes)
 	m, notes, err := decideVolumes(svc, from, to, src, dst, notes)
 	if err != nil || m == nil {
 		return m, notes, err
