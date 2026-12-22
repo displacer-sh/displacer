@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +15,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"displacer.sh/displacer/internal/agentsetup"
+	"displacer.sh/displacer/internal/daemon"
+	"displacer.sh/displacer/internal/instance"
 	"displacer.sh/displacer/internal/mcp"
 	"displacer.sh/displacer/internal/version"
 )
@@ -63,6 +67,7 @@ and copilot. It prints nothing (or {}) when the daemon isn't running.`,
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Second)
 			defer cancel()
+			dir := instance.InCheckout(dir, hookCWD(os.Stdin))
 			_, err = os.Stdout.Write(agentsetup.HookOutput(a, brief(ctx, e, dir)))
 			return err
 		},
@@ -72,14 +77,53 @@ and copilot. It prints nothing (or {}) when the daemon isn't running.`,
 	return cmd
 }
 
+// hookCWD is the directory the session works in, from the JSON coding agents
+// give a hook on stdin, or "" when there is none. The variable an agent sets
+// for its project directory can name the main checkout while the session
+// works in a worktree. A terminal is never read, and an agent that leaves
+// stdin open without writing is given up on.
+func hookCWD(in *os.File) string {
+	fi, err := in.Stat()
+	if err != nil || fi.Mode()&os.ModeCharDevice != 0 {
+		return ""
+	}
+	got := make(chan string, 1)
+	go func() { // ends with the input, or with this short-lived process
+		var v struct {
+			CWD string `json:"cwd"`
+		}
+		_ = json.NewDecoder(io.LimitReader(in, 1<<20)).Decode(&v)
+		got <- v.CWD
+	}()
+	select {
+	case cwd := <-got:
+		return cwd
+	case <-time.After(hookInputWait):
+		return ""
+	}
+}
+
+// hookInputWait bounds reading a hook's input, and briefWait waiting for
+// the overlay of a worktree made moments ago. Both fit in the command's
+// five seconds.
+const (
+	hookInputWait = 500 * time.Millisecond
+	briefWait     = 3500 * time.Millisecond
+)
+
 // brief is mcp.Brief for the project in dir, or "" when there is none to
-// give.
+// give. In a worktree whose overlay isn't running it says so, since the
+// base's brief would send the agent to the services everyone shares.
 func brief(ctx context.Context, e *env, dir string) string {
 	cl := e.client()
 	if !cl.Running() {
 		return ""
 	}
-	name, err := cl.ResolveProject(ctx, dir)
+	name, err := cl.AwaitProject(ctx, dir, briefWait)
+	var we *daemon.WorktreeError
+	if errors.As(err, &we) {
+		return "displacer: " + we.Error() + "\n"
+	}
 	if err != nil {
 		return ""
 	}

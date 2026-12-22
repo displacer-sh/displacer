@@ -34,7 +34,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // Fork makes the overlay run its own copy of svc, built from this worktree,
 // on node pl ("" means the remote node, or this machine if it bind-mounts
-// host paths or there is no remote).
+// host paths, the remote can't run it or there is no remote).
 func (c *Controller) Fork(ctx context.Context, svc, pl string) (PlaceResult, error) {
 	if !c.IsOverlay() {
 		return PlaceResult{}, errors.New("this is the base; only worktree overlays fork services")
@@ -45,7 +45,7 @@ func (c *Controller) Fork(ctx context.Context, svc, pl string) (PlaceResult, err
 	}
 	var err error
 	if pl == "" {
-		pl, err = c.defaultPlacement(svc)
+		pl, err = c.defaultPlacement(ctx, svc)
 	} else {
 		pl, err = c.resolve(pl)
 	}

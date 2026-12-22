@@ -63,7 +63,7 @@ func TestAdvise_Base_ReasonsAndExceptions(t *testing.T) {
 				c.needs[n] = Need{Intent: IntentEdit}
 			}
 			var got []string
-			for _, a := range c.advise(nil) {
+			for _, a := range c.advise(t.Context(), nil) {
 				got = append(got, a.Action+":"+a.Service+":"+a.Kind)
 				if a.To != "devbox" || !strings.Contains(a.Reason, a.Service) {
 					t.Errorf("item %+v", a)

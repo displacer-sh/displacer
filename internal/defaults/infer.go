@@ -2,6 +2,7 @@ package defaults
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"displacer.sh/displacer/internal/compose"
@@ -30,8 +31,9 @@ var stores = []string{
 
 // Infer suggests where each service runs, from the compose file alone: an
 // x-displacer.placement wins; bind mounts can't move, and code built from
-// source is being worked on, so both stay local; data stores and services
-// keeping data in named volumes go remote, when there is a remote to go to.
+// source or mounted from the checkout is being worked on, so they stay
+// local; data stores and services keeping data in named volumes go remote,
+// when there is a remote to go to.
 func Infer(p *compose.Project, haveRemote bool) map[string]Suggestion {
 	out := make(map[string]Suggestion, len(p.Services))
 	for name, s := range p.Services {
@@ -61,7 +63,9 @@ func inferOne(s *compose.Service, haveRemote bool) Suggestion {
 		return remote("a data store (" + store + ")")
 	case s.Build != nil:
 		return local("built from source here")
-	case hasNamedVolume(s):
+	case len(s.Sources()) > 0:
+		return local("runs source mounted from this checkout")
+	case keepsData(s):
 		return remote("keeps data in named volumes")
 	}
 	return local("an app image")
@@ -92,28 +96,34 @@ func storeOf(image string) string {
 }
 
 // Stateful says why a service holds data worth keeping off a laptop (a
-// database, a data store's image, named volumes), or "" if it doesn't.
+// database, a data store's image, named volumes), or "" if it doesn't. A
+// service that runs the checkout's mounted source is being worked on here,
+// so its volumes alone don't make it one.
 func Stateful(s *compose.Service) string {
 	switch store := storeOf(s.Image); {
 	case s.Database != nil:
 		return "a database (x-displacer.database)"
 	case store != "":
 		return "a data store (" + store + ")"
-	case hasNamedVolume(s):
+	case len(s.Sources()) == 0 && keepsData(s):
 		return "keeps data in named volumes"
 	}
 	return ""
 }
 
-// hasNamedVolume reports whether s mounts a named volume that keeps data:
-// any but a tmpfs.
+// keepsData reports whether s mounts a named volume whose data can't be
+// made again: any but a tmpfs and those marked x-displacer.cache.
+func keepsData(s *compose.Service) bool {
+	return slices.ContainsFunc(s.Volumes, func(v compose.Volume) bool { return outlives(v) && !v.Cache })
+}
+
+// outlives reports whether v is a named volume that outlives its container.
+func outlives(v compose.Volume) bool { return !v.Bind && v.Source != "" && !v.Made.Tmpfs() }
+
+// hasNamedVolume reports whether s mounts a named volume that keeps what's
+// in it, a cache included: any but a tmpfs.
 func hasNamedVolume(s *compose.Service) bool {
-	for _, v := range s.Volumes {
-		if !v.Bind && v.Source != "" && !v.Made.Tmpfs() {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(s.Volumes, outlives)
 }
 
 // Unkept is a data store whose data isn't kept anywhere that outlives

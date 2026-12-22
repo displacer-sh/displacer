@@ -32,12 +32,12 @@ func TestBrief_Instances_SayWhereServicesRun(t *testing.T) {
 		},
 		{
 			name: "a worktree",
-			st: controller.Status{Project: "shop", Instance: "feat-x", Branch: "feat/x", Base: "shop", LocalNode: "laptop",
+			st: controller.Status{Project: "shop", Instance: "feat-x", Branch: "feat/x", Base: "shop", Dir: "/w/feat-x", LocalNode: "laptop",
 				Services: []controller.ServiceStatus{
 					{Service: "api", Node: "laptop", Forked: true},
 					{Service: "db", Node: "pg"},
 				}},
-			want:    []string{"worktree feat-x of project shop (branch feat/x)", "  forked here: api on laptop\n"},
+			want:    []string{"worktree feat-x of project shop (branch feat/x)", "directory: /w/feat-x,", "  forked here: api on laptop\n"},
 			wantNot: []string{"on servers", "on this machine"},
 		},
 	}

@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -176,31 +175,6 @@ func (cl *Client) Events(ctx context.Context, project string, ready chan<- struc
 		}
 	}
 	return sc.Err()
-}
-
-// ResolveProject finds the running project that contains dir (the deepest
-// project directory that is dir or one of its parents).
-func (cl *Client) ResolveProject(ctx context.Context, dir string) (string, error) {
-	in, err := cl.Info(ctx)
-	if err != nil {
-		return "", err
-	}
-	if dir == "" {
-		dir = "."
-	}
-	best := ProjectFor(dir, in.Projects)
-	if best == "" {
-		if len(in.Projects) == 0 {
-			return "", errors.New("no projects are running (start one with `displacer up`)")
-		}
-		names := make([]string, len(in.Projects))
-		for i, p := range in.Projects {
-			names[i] = p.Name
-		}
-		abs, _ := filepath.Abs(dir)
-		return "", fmt.Errorf("no running project contains %s (running: %s); use --project", abs, strings.Join(names, ", "))
-	}
-	return best, nil
 }
 
 // AttachCoding lists a coding agent with the daemon until ctx ends or the

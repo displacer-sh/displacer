@@ -49,7 +49,10 @@ addresses that never change. Its MCP tools are ` + "`displacer_*`" + `.
   ` + "`<SERVICE>_PORT_<port>`" + `) before a dev server or tests.
 - Say what you are about to do and let displacer shift things:
   ` + "`displacer_need`" + ` with edit, debug or loadtest before working on a service,
-  ` + "`displacer_done`" + ` after. In a git worktree, ` + "`displacer_sync`" + ` runs your branch's code.
+  ` + "`displacer_done`" + ` after.
+- In a git worktree, give every call ` + "`directory`" + `, the path you work in, so it
+  acts on your worktree and not the shared base. ` + "`displacer_sync`" + ` runs your
+  branch's code.
 - ` + "`displacer_advice`" + ` lists what displacer would move and why (data stores and
   heavy services off this machine, forks a worktree no longer needs);
   ` + "`displacer_apply`" + ` does it.

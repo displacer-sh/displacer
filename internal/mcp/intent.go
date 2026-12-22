@@ -26,12 +26,14 @@ func ptr[T any](v T) *T { return &v }
 
 // needArgs are displacer_need's arguments.
 type needArgs struct {
+	where
 	Service string `json:"service" jsonschema:"Service name from the compose file."`
 	Intent  string `json:"intent" jsonschema:"edit, debug or loadtest."`
 }
 
 // applyArgs are displacer_apply's arguments.
 type applyArgs struct {
+	where
 	IDs []string `json:"ids" jsonschema:"Advice IDs from displacer_advice, or [\"all\"]."`
 }
 

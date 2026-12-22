@@ -97,6 +97,10 @@ export interface BenchResult {
 }
 
 //////////
+// source: capable.go
+
+
+//////////
 // source: changes.go
 
 /**

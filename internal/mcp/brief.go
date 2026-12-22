@@ -17,6 +17,7 @@ func Brief(st controller.Status) string {
 	if st.Base != "" {
 		fmt.Fprintf(&b, "displacer: this is worktree %s of project %s (branch %s); services it hasn't forked are the base's.\n",
 			st.Instance, st.Project, st.Branch)
+		fmt.Fprintf(&b, "  give every displacer_* call directory: %s, so it acts on this worktree and not the base\n", st.Dir)
 	} else {
 		fmt.Fprintf(&b, "displacer: project %s runs its compose services; don't start your own copies.\n", st.Project)
 	}

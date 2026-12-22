@@ -50,9 +50,9 @@ func (c *Controller) Status(ctx context.Context) Status {
 		}
 	}
 	if c.IsOverlay() && rep.Inputs != nil {
-		st.Advice = c.advise(&rep)
+		st.Advice = c.advise(ctx, &rep)
 	} else {
-		st.Advice = c.advise(nil)
+		st.Advice = c.advise(ctx, nil)
 	}
 	if n := c.Needs(); len(n) > 0 {
 		st.Needs = n

@@ -94,6 +94,9 @@ func TestServe_ListTools_AllToolsWithSchemas(t *testing.T) {
 		if strings.Join(got, ",") != strings.Join(req, ",") {
 			t.Errorf("%s: required = %v, want %v", tl.Name, got, req)
 		}
+		if props, _ := s["properties"].(map[string]any); props["directory"] == nil {
+			t.Errorf("%s: no directory argument", tl.Name)
+		}
 		if tl.Annotations == nil {
 			t.Errorf("%s: no annotations", tl.Name)
 		}

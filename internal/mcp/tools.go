@@ -9,39 +9,61 @@ import (
 
 	"displacer.sh/displacer/internal/controller"
 	"displacer.sh/displacer/internal/daemon"
+	"displacer.sh/displacer/internal/instance"
 )
 
 // callTimeout bounds one tool call; placements build and wait for health.
 const callTimeout = 10 * time.Minute
 
-// statusArgs is the empty argument list of tools that take none.
-type statusArgs struct{}
+// overlayWait is how long a call waits for its worktree's overlay to start.
+const overlayWait = 10 * time.Second
+
+// where is the argument every tool takes: which checkout the call is for.
+// A client starts the server once, often at the main checkout, and may then
+// work in a worktree the server can't see.
+type where struct {
+	Directory string `json:"directory,omitempty" jsonschema:"Absolute path of the directory you are working in. Always give it in a git worktree: without it the call acts on the checkout this server was started in, which may be the shared base."`
+}
+
+// directory lets handler read the argument from any tool's.
+func (w where) directory() string { return w.Directory }
+
+// located is any tool's arguments.
+type located interface{ directory() string }
+
+// statusArgs is the argument list of tools that take nothing else.
+type statusArgs struct{ where }
 
 // serviceArgs are the arguments of tools that act on one service.
 type serviceArgs struct {
+	where
 	Service string `json:"service" jsonschema:"Service name from the compose file."`
 }
 
 // placeArgs are displacer_shift's arguments.
 type placeArgs struct {
+	where
 	Service   string `json:"service" jsonschema:"Service name from the compose file."`
 	Placement string `json:"placement"`
 }
 
 // forkArgs are displacer_fork's arguments. Placement is optional.
 type forkArgs struct {
+	where
 	Service   string `json:"service" jsonschema:"Service name from the compose file."`
 	Placement string `json:"placement,omitempty"`
 }
 
 // logsArgs are displacer_logs' arguments.
 type logsArgs struct {
+	where
 	Service string `json:"service" jsonschema:"Service name from the compose file."`
 	Tail    int    `json:"tail,omitempty" jsonschema:"Lines to return (default 200)."`
 }
 
 // runArgs are displacer_run's arguments.
 type runArgs struct {
+	where
 	Service string   `json:"service" jsonschema:"Service name from the compose file."`
 	Command []string `json:"command" jsonschema:"The command and its arguments, one per item, as exec runs them: [\"go\", \"test\", \"./...\"]. Use [\"sh\", \"-c\", \"...\"] for a shell."`
 	Workdir string   `json:"workdir,omitempty" jsonschema:"Directory in the container to run in (default: the container's own)."`
@@ -50,6 +72,7 @@ type runArgs struct {
 
 // offlineArgs are displacer_offline's arguments. Scope is optional.
 type offlineArgs struct {
+	where
 	Scope string `json:"scope,omitempty" jsonschema:"What comes when worktrees run forks: base (the base only), worktree (the base and this worktree) or all (every worktree). Leave it out to get the choices and what each brings."`
 }
 
@@ -58,6 +81,10 @@ type tools struct {
 	cl  *daemon.Client
 	dir string
 }
+
+// project is the project directory a call is for: the server's own, in the
+// checkout the caller works in.
+func (t tools) project(dir string) string { return instance.InCheckout(t.dir, dir) }
 
 // addTools registers every tool on s: status, placement and logs here,
 // the worktree tools in [addWorktreeTools] and the intent tools in
@@ -192,14 +219,15 @@ func offlineSchema() *jsonschema.Schema {
 }
 
 // handler adapts a tool body to the SDK. It bounds the call, resolves the
-// project on every call (the project may start after the MCP server does)
+// project on every call (the project may start after the MCP server does,
+// and the call may name another checkout of it)
 // and returns the body's text as the result. The SDK turns a returned
 // error into a tool error (isError), which the agent sees as the result.
-func handler[In any](t tools, body func(ctx context.Context, proj string, in In) (string, error)) mcp.ToolHandlerFor[In, any] {
+func handler[In located](t tools, body func(ctx context.Context, proj string, in In) (string, error)) mcp.ToolHandlerFor[In, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		ctx, cancel := context.WithTimeout(ctx, callTimeout)
 		defer cancel()
-		proj, err := t.cl.ResolveProject(ctx, t.dir)
+		proj, err := t.cl.AwaitProject(ctx, t.project(in.directory()), overlayWait)
 		if err != nil {
 			return nil, nil, err
 		}

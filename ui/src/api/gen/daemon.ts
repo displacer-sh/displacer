@@ -1003,6 +1003,20 @@ export interface ProjectsInput {
 
 
 //////////
+// source: resolve.go
+
+/**
+ * WorktreeError is ResolveProject's error for a directory in a worktree
+ * whose overlay isn't running.
+ */
+export interface WorktreeError {
+  Dir: string; // where the worktree has the project
+  Project: string; // the base's project
+  Base: string; // the base's directory
+  Missing: boolean; // the worktree has no compose file there, so it can't have an overlay
+}
+
+//////////
 // source: ring.go
 
 

@@ -151,6 +151,8 @@ func TestInfer_Services_Suggestions(t *testing.T) {
 	t.Parallel()
 	named := []compose.Volume{{Source: "data", Target: "/data"}}
 	bind := []compose.Volume{{Source: "/src", Target: "/app", Bind: true}}
+	cache := []compose.Volume{{Source: "gocache", Target: "/cache", Cache: true}}
+	source := compose.Volume{Source: "/src", Target: "/app", Bind: true, Sync: true}
 	tests := []struct {
 		name       string
 		svc        compose.Service
@@ -169,6 +171,10 @@ func TestInfer_Services_Suggestions(t *testing.T) {
 		{name: "a build stays local", svc: compose.Service{Build: &compose.Build{Context: "."}}, haveRemote: true, want: Local, wantReason: "built"},
 		{name: "a build with named volumes stays local", svc: compose.Service{Build: &compose.Build{Context: "."}, Volumes: named}, haveRemote: true, want: Local},
 		{name: "named volumes go remote", svc: compose.Service{Image: "grafana/grafana", Volumes: named}, haveRemote: true, want: Remote, wantReason: "named volumes"},
+		{name: "only a cache stays local", svc: compose.Service{Image: "golang:1", Volumes: cache}, haveRemote: true, want: Local, wantReason: "app image"},
+		{name: "a cache beside data goes remote", svc: compose.Service{Image: "acme/x", Volumes: append(cache, named...)}, haveRemote: true, want: Remote, wantReason: "named volumes"},
+		{name: "mounted source with volumes stays local", svc: compose.Service{Image: "node:22", Volumes: append(named, source)}, haveRemote: true, want: Local, wantReason: "source mounted"},
+		{name: "a store mounting its init scripts goes remote", svc: compose.Service{Image: "postgres:17", Volumes: append(named, source)}, haveRemote: true, want: Remote, wantReason: "postgres"},
 		{name: "x-displacer.database goes remote", svc: compose.Service{Image: "acme/db", Database: &compose.Database{}}, haveRemote: true, want: Remote},
 		{name: "an app image stays local", svc: compose.Service{Image: "nginx:1"}, haveRemote: true, want: Local},
 		{name: "a lookalike name stays local", svc: compose.Service{Image: "acme/postgresqlproxy"}, haveRemote: true, want: Local},
@@ -187,6 +193,27 @@ func TestInfer_Services_Suggestions(t *testing.T) {
 				t.Errorf("got %+v, want %s from %s saying %q", got, tt.want, wantSource, tt.wantReason)
 			}
 		})
+	}
+}
+
+func TestStateful_Volumes_OnlyDataCounts(t *testing.T) {
+	t.Parallel()
+	data := compose.Volume{Source: "data", Target: "/data"}
+	cache := compose.Volume{Source: "mod", Target: "/mod", Cache: true}
+	source := compose.Volume{Source: "/src", Target: "/src", Bind: true, Sync: true}
+	for _, tt := range []struct {
+		name string
+		svc  compose.Service
+		want bool
+	}{
+		{"data", compose.Service{Image: "acme/x", Volumes: []compose.Volume{data, cache}}, true},
+		{"a cache", compose.Service{Image: "golang", Volumes: []compose.Volume{cache}}, false},
+		{"mounted source with volumes", compose.Service{Image: "node", Volumes: []compose.Volume{source, data}}, false},
+		{"a store mounting its scripts", compose.Service{Image: "postgres:17", Volumes: []compose.Volume{source, data}}, true},
+	} {
+		if got := Stateful(&tt.svc); (got != "") != tt.want {
+			t.Errorf("%s: Stateful = %q, want stateful %v", tt.name, got, tt.want)
+		}
 	}
 }
 

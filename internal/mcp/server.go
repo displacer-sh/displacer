@@ -20,7 +20,8 @@ const instructions = "displacer runs this project's compose services (databases,
 	"or on container servers, at addresses that never change, so don't start your own copies or run " +
 	"`docker compose up`. Before running a dev server or tests, call displacer_status and source the env file " +
 	"it names. Say what you are about to do rather than choosing machines: displacer_need(service, edit|debug|loadtest) " +
-	"places a service for it and displacer_done puts it back. In a git worktree, displacer_sync runs your branch's " +
+	"places a service for it and displacer_done puts it back. In a git worktree, give every call the directory you " +
+	"are working in, so it acts on your worktree and not the shared base; displacer_sync runs your branch's " +
 	"code. displacer_advice lists what displacer would move and why (data stores and heavy services off this " +
 	"machine, forks your branch no longer needs); displacer_apply does it. Use displacer_shift only when the " +
 	"user names a machine."

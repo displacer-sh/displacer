@@ -115,7 +115,7 @@ func (c *Controller) Sync(ctx context.Context) (SyncResult, error) {
 	forks := sortedKeys(sug.Fork)
 	placements := map[string]string{}
 	for _, svc := range forks {
-		pl, err := c.defaultPlacement(svc)
+		pl, err := c.defaultPlacement(ctx, svc)
 		if err == nil {
 			err = c.validate(ctx, svc, pl)
 		}
@@ -196,8 +196,9 @@ func (c *Controller) databaseSharers(suggested map[string]string) map[string]str
 // defaultPlacement is where a new fork of svc goes: the worktree's
 // override in its .displacer.yaml if it has one (defaults.go), else the
 // remote node, or
-// this machine if it bind-mounts host paths or there is no remote.
-func (c *Controller) defaultPlacement(svc string) (string, error) {
+// this machine if it bind-mounts host paths, the remote node can't run it
+// or there is no remote.
+func (c *Controller) defaultPlacement(ctx context.Context, svc string) (string, error) {
 	s := c.proj.Services[svc]
 	if s == nil {
 		return "", fmt.Errorf("unknown service %q", svc)
@@ -206,7 +207,7 @@ func (c *Controller) defaultPlacement(svc string) (string, error) {
 		return c.softResolve(svc, defaults.Suggestion{Placement: v, Source: defaults.FromFile}), nil
 	}
 	pl := compose.PlacementRemote
-	if s.Tied() != "" || c.remote == "" {
+	if s.Tied() != "" || c.remote == "" || c.remoteRefuses(ctx)(svc) {
 		pl = compose.PlacementLocal
 	}
 	return c.resolve(pl)

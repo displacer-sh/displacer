@@ -148,7 +148,7 @@ func TestOverlay_ResolutionOrder_WorktreeFileOverridesBase(t *testing.T) {
 			for _, f := range tt.pinned {
 				o.pinned[f] = true
 			}
-			got, err := o.defaultPlacement("api")
+			got, err := o.defaultPlacement(t.Context(), "api")
 			if err != nil {
 				t.Fatal(err)
 			}

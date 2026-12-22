@@ -27,7 +27,8 @@ import (
 //   - when this machine is short of memory, the biggest services that can
 //     move go to the server, data stores first, until it wouldn't be.
 //
-// A service someone is working on (Need) is never advised away.
+// A service someone is working on (Need) is never advised away, nor is one
+// the server says it can't run (capable.go).
 
 // Advice kinds: why an item is advised.
 const (
@@ -88,7 +89,7 @@ func (c *Controller) Advise(ctx context.Context) []AdviceItem {
 			rep = &r
 		}
 	}
-	return c.advise(rep)
+	return c.advise(ctx, rep)
 }
 
 // advise is Advise from a change report (nil for a base, or when detection
@@ -98,11 +99,12 @@ func (c *Controller) Advise(ctx context.Context) []AdviceItem {
 // told apart, because saved placements include inferred ones, so the reason
 // says how to make it a decision. What's left here, free to go and not yet
 // advised, is offered to advisePressure.
-func (c *Controller) advise(rep *changes.Report) []AdviceItem {
+func (c *Controller) advise(ctx context.Context, rep *changes.Report) []AdviceItem {
 	var out []AdviceItem
 	if rep != nil {
-		out = append(out, c.adviseChanges(*rep)...)
+		out = append(out, c.adviseChanges(ctx, *rep)...)
 	}
+	refused := c.remoteRefuses(ctx) // before c.mu is held: it may ask the server
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	if c.phase != "" || c.remote == "" {
@@ -115,7 +117,7 @@ func (c *Controller) advise(rep *changes.Report) []AdviceItem {
 	}
 	var movable []string
 	for _, svc := range c.proj.SortedNames() {
-		if c.placement[svc] != local || advised[svc] || !c.mayMove(svc) {
+		if c.placement[svc] != local || advised[svc] || !c.mayMove(svc) || refused(svc) {
 			continue
 		}
 		s := c.proj.Services[svc]
@@ -210,11 +212,11 @@ func gib(b uint64) string { return fmt.Sprintf("%.1f GiB", float64(b)/(1<<30)) }
 // the branch no longer needs.
 // A fork advised to unfork isn't also advised to redeploy, since rebuilding
 // it would be wasted.
-func (c *Controller) adviseChanges(r changes.Report) []AdviceItem {
+func (c *Controller) adviseChanges(ctx context.Context, r changes.Report) []AdviceItem {
 	sug := c.suggest(r)
 	var out []AdviceItem
 	for _, svc := range sortedKeys(sug.Fork) {
-		to, err := c.defaultPlacement(svc)
+		to, err := c.defaultPlacement(ctx, svc)
 		if err != nil {
 			continue
 		}
@@ -245,7 +247,8 @@ func (c *Controller) adviseChanges(r changes.Report) []AdviceItem {
 // wanted is every service the worktree's branch needs forked: what it
 // changed or overrides, what calls those, and what shares a database with
 // any of them, as suggest works it out but counting no existing fork as a
-// reason by itself.
+// reason by itself. A service the base lacks is always wanted, since only
+// the worktree can run it.
 func (c *Controller) wanted(r changes.Report) map[string]bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -255,6 +258,11 @@ func (c *Controller) wanted(r changes.Report) map[string]bool {
 	}
 	for svc := range c.overrides() {
 		w[svc] = true
+	}
+	for svc := range c.forks {
+		if c.base.proj.Services[svc] == nil {
+			w[svc] = true
+		}
 	}
 	for grew := true; grew; {
 		grew = false

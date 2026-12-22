@@ -87,6 +87,7 @@ type Controller struct {
 
 	changes     detectCache   // an overlay's change reports (detect.go)
 	detectSlots chan struct{} // see Deps.DetectSlots
+	remoteCan   capsCache     // what remote can run (capable.go)
 
 	routerPort int
 	envMu      sync.Mutex // serializes env file writes; guards env and envUp
