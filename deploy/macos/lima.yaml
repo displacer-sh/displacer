@@ -3,7 +3,7 @@
 #   limactl create --name displacer deploy/macos/lima.yaml
 #   limactl start displacer
 #
-# Then install the agent inside it with deploy/linux/displacer-agent.service;
+# Then install the agent inside it with deploy/linux/displacer-agent-rootful.service;
 # deploy/update.sh installs later builds. Lima's docker-rootful template
 # provides Docker; this adds the port laptops and other agents connect to,
 # and a read-only mount the update script drops new binaries into.

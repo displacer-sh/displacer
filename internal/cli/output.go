@@ -50,6 +50,9 @@ func printStatus(st controller.Status) {
 		if note == "" && s.Pinned {
 			note = "pinned to base"
 		}
+		if note == "" && s.Source != "" {
+			note = s.Source
+		}
 		if note == "" && s.BindMounts {
 			note = "bind mounts (local only)"
 		}

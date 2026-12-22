@@ -203,4 +203,31 @@ type Caps struct {
 	// Unsupported is the compose attributes, by their names in
 	// wire.RunOptions.Names, that the engine can't apply.
 	Unsupported []string
+	// SyncedSource means the engine is a SourceHelpers: it keeps services'
+	// synced source.
+	SyncedSource bool
 }
+
+// SourceHelpers is an engine that keeps synced sources' copies (node/
+// source.go): volumes it never reaches itself, written by displacer-source
+// (internal/sourcefs) in a helper, a container or pod from the helper
+// image that mounts the volume at /v. A helper stays up while it's used
+// and ends itself once it's been idle a while.
+type SourceHelpers interface {
+	// SourceExec runs args (sourcefs.Args) in volume's helper in scope,
+	// starting a helper if none runs and making the volume with labels if
+	// it isn't there.
+	SourceExec(ctx context.Context, scope, volume string, labels map[string]string, args []string, stdin io.Reader, stdout io.Writer) error
+	// OwnSource gives volume's copy to the user a container of image runs
+	// as with user (compose's user:, or "" for the image's own), before the
+	// service starts there. An engine may do it instead as each workload
+	// with the copy in its Spec.Sources starts.
+	OwnSource(ctx context.Context, scope, volume string, labels map[string]string, image, user string) error
+}
+
+// SourceRoot is where a source helper mounts its volume.
+const SourceRoot = "/" + VolumeRoot
+
+// SourceIdleMinutes is how long a source helper waits unused before it
+// ends.
+const SourceIdleMinutes = 30

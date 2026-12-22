@@ -147,14 +147,14 @@ func UserData(o Options, format string) ([]byte, error) {
 	}
 	data := struct {
 		Options
-		Credential, ExpiresText, EnvFile, Unit, Install string
+		Credential, ExpiresText, EnvFile, Unit, DockerUnit, Install string
 	}{Options: o, Credential: o.Credential.String(),
 		ExpiresText: o.Credential.Expires.UTC().Format(time.RFC3339)}
 	var err error
 	for _, part := range []struct {
 		dst  *string
 		name string
-	}{{&data.EnvFile, "agent.env"}, {&data.Unit, "agent.service"}, {&data.Install, "install.sh"}} {
+	}{{&data.EnvFile, "agent.env"}, {&data.Unit, "agent.service"}, {&data.DockerUnit, "docker.service"}, {&data.Install, "install.sh"}} {
 		if *part.dst, err = render(part.name, data); err != nil {
 			return nil, err
 		}

@@ -71,15 +71,15 @@ func unappliedVolumeDef(project, name string, vc types.VolumeConfig) []string {
 // (read_only: true), or mounts a named volume whose data lives outside
 // Docker (wire.VolumeOptions.Outside). It's "" for a service that can
 // move. Secrets and configs alone don't tie a service: their contents go
-// with it.
+// with it, nor does its source (Volume.Sync), which is synced to it.
 func (s *Service) Tied() string {
 	for _, v := range s.Volumes {
-		if v.Bind && v.Secret == "" {
+		if v.Bind && v.Secret == "" && !v.Sync {
 			return "bind-mounts host paths"
 		}
 	}
 	for _, v := range s.Volumes {
-		if v.Bind {
+		if v.Bind && v.Secret != "" {
 			return fmt.Sprintf("mounts %s from this machine (with read_only: true it can't be copied in)", v.Secret)
 		}
 	}

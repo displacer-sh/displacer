@@ -100,6 +100,9 @@ func (r *Runtime) serve(ctx context.Context, peer *tunnel.Peer, person string, h
 	case wire.OpRun:
 		r.serveRun(ctx, owner, h, c)
 
+	case wire.OpSource:
+		r.serveSource(ctx, owner, h, c)
+
 	case wire.OpDBOut, wire.OpDBIn:
 		if r.opts.Owned && person == "" {
 			tunnel.Reply(c, nil, fmt.Errorf("%s: only a controller may ask", h.Op))
@@ -127,7 +130,7 @@ func (r *Runtime) authorizeStream(ctx context.Context, h wire.Header) error {
 		return r.allowOn(ctx, policy.Ports, h.Op, h.Project, h.Service)
 	case wire.OpRPC:
 		return r.authorizeRPC(ctx, h.Method, h.Params)
-	case wire.OpBuild, wire.OpVolumeIn, wire.OpDBOut, wire.OpDBIn:
+	case wire.OpBuild, wire.OpVolumeIn, wire.OpDBOut, wire.OpDBIn, wire.OpSource:
 		return r.allowParams(ctx, policy.Run, h.Op, h.Params, false)
 	case wire.OpAgentLogs:
 		return r.allow(ctx, AdminOnly, h.Op, "", "", "")

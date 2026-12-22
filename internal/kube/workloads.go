@@ -56,8 +56,10 @@ func (e *Engine) Create(ctx context.Context, s engine.Spec) (string, error) {
 		pod.ImagePullSecrets = []corev1.LocalObjectReference{{Name: secret}}
 	}
 	h := hashOf(s.Name)
+	labels := withLabel(kubeLabels(s.Labels), labelWorkload, h)
+	e.sourceInit(&pod, labels, s)
 	meta := metav1.ObjectMeta{Name: workloadName(s.Name), Namespace: ns,
-		Labels: withLabel(kubeLabels(s.Labels), labelWorkload, h), Annotations: annotate(s.Name, s.Labels)}
+		Labels: labels, Annotations: annotate(s.Name, s.Labels)}
 	tmpl := corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: meta.Labels, Annotations: meta.Annotations}, Spec: pod}
 	if s.Job {
 		tmpl.Spec.RestartPolicy = corev1.RestartPolicyNever

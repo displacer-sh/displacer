@@ -19,6 +19,10 @@ die() {
 	exit 1
 }
 
+fetch() {
+	curl -fsSL --retry 10 --retry-delay 3 --retry-connrefused -o "$2" "$1" || die "can't download $1"
+}
+
 [ "$(id -u)" = 0 ] || die "run this as root"
 case "$(uname -m)" in
 x86_64 | amd64) arch=amd64 ;;
@@ -28,40 +32,62 @@ esac
 
 {{if .HubRole -}}
 # curl and openssl fetch and verify the release. A hub runs no containers.
-{{else -}}
-# curl and openssl fetch and verify the release. Docker runs the services.
-{{end -}}
 need=""
 command -v curl >/dev/null 2>&1 || need="$need curl ca-certificates"
 command -v openssl >/dev/null 2>&1 || need="$need openssl"
-docker=no
-{{- if not .HubRole}}
-command -v docker >/dev/null 2>&1 || [ -S /var/run/docker.sock ] || docker=yes
-{{- end}}
-if [ -n "$need" ] || [ "$docker" = yes ]; then
+if [ -n "$need" ]; then
 	if command -v apt-get >/dev/null 2>&1; then
-		[ "$docker" = no ] || need="$need docker.io"
 		export DEBIAN_FRONTEND=noninteractive
 		apt-get update -q && apt-get install -y -q $need
 	elif command -v dnf >/dev/null 2>&1; then
-		[ "$docker" = no ] || need="$need moby-engine"
 		dnf install -y $need
 	else
-		[ "$docker" = no ] || need="$need Docker"
 		die "install$need and run this again"
 	fi
-	[ "$docker" = no ] || systemctl enable --now docker
 fi
+{{else -}}
+# curl and openssl fetch and verify the release. Docker runs the services
+# in its rootless mode, which only Docker's own packages carry
+# (docker-ce-rootless-extras), so they come from Docker's repository.
+# uidmap or shadow-utils map the account's subordinate ids, slirp4netns
+# gives its containers a network and dbus-user-session lets systemd run
+# its user units.
+. /etc/os-release
+if command -v apt-get >/dev/null 2>&1; then
+	export DEBIAN_FRONTEND=noninteractive
+	need="curl ca-certificates openssl uidmap slirp4netns dbus-user-session"
+	if ! command -v dockerd-rootless.sh >/dev/null 2>&1; then
+		apt-get update -q && apt-get install -y -q curl ca-certificates
+		install -d -m 755 /etc/apt/keyrings
+		fetch "https://download.docker.com/linux/$ID/gpg" /etc/apt/keyrings/docker.asc
+		chmod 644 /etc/apt/keyrings/docker.asc
+		echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID ${UBUNTU_CODENAME:-$VERSION_CODENAME} stable" >/etc/apt/sources.list.d/docker.list
+		need="$need docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras"
+	fi
+	apt-get update -q && apt-get install -y -q $need
+elif command -v dnf >/dev/null 2>&1; then
+	need="curl ca-certificates openssl shadow-utils slirp4netns"
+	if ! command -v dockerd-rootless.sh >/dev/null 2>&1; then
+		case $ID in
+		fedora) repo=fedora ;;
+		rhel) repo=rhel ;;
+		*) repo=centos ;;
+		esac
+		command -v curl >/dev/null 2>&1 || dnf install -y curl
+		fetch "https://download.docker.com/linux/$repo/docker-ce.repo" /etc/yum.repos.d/docker-ce.repo
+		need="$need docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras"
+	fi
+	dnf install -y $need
+else
+	die "install Docker with its rootless mode (docker-ce-rootless-extras), uidmap and slirp4netns, then run this again"
+fi
+{{end -}}
 case "$(openssl version)" in
 "OpenSSL 0."* | "OpenSSL 1."* | LibreSSL*) die "verifying the release needs OpenSSL 3 or newer" ;;
 esac
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-fetch() {
-	curl -fsSL --retry 10 --retry-delay 3 --retry-connrefused -o "$2" "$1" || die "can't download $1"
-}
 
 # verify FILE SIG checks the minisign signature SIG of FILE against the
 # release keys with openssl, as minisign does: Ed25519 over the file ("Ed")
@@ -135,8 +161,8 @@ fi
 
 chmod 755 "$work/displacer"
 "$work/displacer" version >/dev/null 2>&1 || die "the downloaded displacer doesn't run here"
-install -m 755 "$work/displacer" /usr/local/bin/displacer
 {{- if .HubRole}}
+install -m 755 "$work/displacer" /usr/local/bin/displacer
 mkdir -p /var/lib/displacer-hub
 chmod 700 /etc/displacer /var/lib/displacer-hub
 chmod 600 /etc/displacer/hub.env /var/lib/displacer-hub/token
@@ -145,13 +171,50 @@ systemctl enable displacer-hub
 systemctl restart displacer-hub
 say "installed $(/usr/local/bin/displacer version 2>&1 | head -n 1); the hub listens on TCP 7443 and UDP 3478"
 {{- else}}
-mkdir -p /var/lib/displacer
-chmod 700 /etc/displacer /var/lib/displacer
-chmod 600 /etc/displacer/agent.env
+# The agent and its Docker run as the account displacer, never as root:
+# Docker in its rootless mode, both as that account's user units.
+# Lingering starts them at boot with nobody logged in, and systemd hands
+# the account the cgroup controllers that containers' memory and CPU
+# limits need. Rootful Docker isn't needed, so it's turned off.
+systemctl disable --now docker.service docker.socket >/dev/null 2>&1 || true
+id displacer >/dev/null 2>&1 ||
+	useradd --system --create-home --home-dir /var/lib/displacer --shell /usr/sbin/nologin displacer
+# 65536 subordinate ids for the containers' users, after any already given.
+for f in subuid subgid; do
+	grep -qs '^displacer:' /etc/$f && continue
+	start=$(awk -F: 'BEGIN { m = 100000 } $2 + $3 > m { m = $2 + $3 } END { print m }' /etc/$f 2>/dev/null || echo 100000)
+	echo "displacer:$start:65536" >>/etc/$f
+done
+# Ubuntu 24.04 and later let only programs with a profile make user
+# namespaces.
+if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] &&
+	! grep -qs '/usr/bin/rootlesskit' /etc/apparmor.d/*; then
+	printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' '/usr/bin/rootlesskit flags=(unconfined) {' '  userns,' '}' >/etc/apparmor.d/displacer-rootlesskit
+	apparmor_parser -r /etc/apparmor.d/displacer-rootlesskit
+fi
+uid=$(id -u displacer)
+mkdir -p "/etc/systemd/system/user@$uid.service.d"
+printf '[Service]\nDelegate=cpu cpuset io memory pids\n' >"/etc/systemd/system/user@$uid.service.d/delegate.conf"
 systemctl daemon-reload
-systemctl enable displacer-agent
-systemctl restart displacer-agent
-say "installed $(/usr/local/bin/displacer version 2>&1 | head -n 1); the agent joins as {{.Name}} once your laptop reaches it through the hub"
+loginctl enable-linger displacer
+home=/var/lib/displacer
+install -d -o displacer -g displacer -m 700 $home/bin $home/.config $home/.config/systemd $home/.config/systemd/user
+install -o displacer -g displacer -m 755 "$work/displacer" $home/bin/displacer
+install -o displacer -g displacer -m 644 /usr/local/lib/displacer/displacer-docker.service /usr/local/lib/displacer/displacer-agent.service $home/.config/systemd/user/
+# The agent rewrites its env file to take the spent join code out.
+chown -R displacer:displacer /etc/displacer
+chmod 700 /etc/displacer
+chmod 600 /etc/displacer/agent.env
+i=0
+until [ -S "/run/user/$uid/bus" ] || [ $i -ge 30 ]; do
+	sleep 1
+	i=$((i + 1))
+done
+user() { systemctl --user -M displacer@ "$@"; }
+user daemon-reload
+user enable displacer-docker displacer-agent
+user restart displacer-docker displacer-agent
+say "installed $($home/bin/displacer version 2>&1 | head -n 1) as the user displacer on rootless Docker; the agent joins as {{.Name}} once your laptop reaches it through the hub"
 {{- end}}
 
 # Nobody logs in to patch this server, so it installs the OS's security

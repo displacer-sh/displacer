@@ -1,16 +1,16 @@
 name: helper-image
 
 # displacer's helper image (deploy/helper/Dockerfile), the one it runs its
-# stand-ins, volume copies and run-stopping containers from:
-# ghcr.io/displacer-sh/helper:SOCAT-alpineALPINE for amd64 and arm64, with
-# an attestation of where it was built. A published tag never changes:
+# stand-ins, volume copies, run-stopping containers and synced sources'
+# copies from: ghcr.io/displacer-sh/helper:SOCAT-alpineALPINE-sourceSOURCE
+# for amd64 and arm64, with an attestation of where it was built. A published tag never changes:
 # the run fails rather than replace one. Its summary prints the digest to
 # pin as engine.DefaultHelperImage.
 
 on:
   push:
     branches: [main]
-    paths: [deploy/helper/**, .github/workflows/helper-image.yml]
+    paths: [deploy/helper/**, cmd/displacer-source/**, internal/sourcefs/**, .github/workflows/helper-image.yml]
   workflow_dispatch:
 
 permissions:
@@ -31,11 +31,12 @@ jobs:
         run: |
           alpine=$(sed -n 's/^ARG ALPINE=//p' deploy/helper/Dockerfile)
           socat=$(sed -n 's/^ARG SOCAT=//p' deploy/helper/Dockerfile)
-          if [ -z "$alpine" ] || [ -z "$socat" ]; then
-            echo "::error::deploy/helper/Dockerfile must set ARG ALPINE and ARG SOCAT"
+          source=$(sed -n 's/^ARG SOURCE=//p' deploy/helper/Dockerfile)
+          if [ -z "$alpine" ] || [ -z "$socat" ] || [ -z "$source" ]; then
+            echo "::error::deploy/helper/Dockerfile must set ARG ALPINE, ARG SOCAT and ARG SOURCE"
             exit 1
           fi
-          echo "TAG=$socat-alpine$alpine" >> "$GITHUB_ENV"
+          echo "TAG=$socat-alpine$alpine-source$source" >> "$GITHUB_ENV"
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -46,13 +47,14 @@ jobs:
       - name: Refuse to replace a published tag
         run: |
           if docker buildx imagetools inspect "$IMAGE:$TAG" >/dev/null 2>&1; then
-            echo "::error::$IMAGE:$TAG is published already. Change ALPINE or SOCAT in deploy/helper/Dockerfile for a new image."
+            echo "::error::$IMAGE:$TAG is published already. Change ALPINE or SOCAT, or raise SOURCE, in deploy/helper/Dockerfile for a new image."
             exit 1
           fi
       - id: build
         uses: docker/build-push-action@v6
         with:
-          context: deploy/helper
+          context: .
+          file: deploy/helper/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           provenance: mode=max
@@ -61,7 +63,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/displacer-sh/displacer
             org.opencontainers.image.version=${{ env.TAG }}
-            org.opencontainers.image.description=displacer's helper: stand-ins, volume copies and stopping a run
+            org.opencontainers.image.description=displacer's helper: stand-ins, volume copies, stopping a run and synced source
             org.opencontainers.image.licenses=Apache-2.0
       - uses: actions/attest-build-provenance@v2
         with:

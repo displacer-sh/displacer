@@ -23,6 +23,9 @@ type Spec struct {
 	// Binds are "src:dst[:ro]" mounts, where src is a volume name or a
 	// host path.
 	Binds []string
+	// Sources are the volumes in Binds that are synced sources' copies
+	// (SourceHelpers).
+	Sources []string
 	// VolumeRequests maps a volume in Binds to the size it asks for, in
 	// bytes, when the compose file names one. An engine that sizes
 	// volumes up front, like Kubernetes, makes a new one that size.
@@ -290,6 +293,9 @@ type ImageInfo struct {
 	// compose network they're reachable whether the compose file names
 	// them or not. An engine that can't read them leaves them out.
 	Ports []int
+	// User is the user its containers run as when the compose file names
+	// none ("1000", "node", "node:node"); "" is root.
+	User string
 }
 
 // Restart is when an engine starts a workload again after it exits:

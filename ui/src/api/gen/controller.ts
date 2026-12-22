@@ -724,6 +724,10 @@ export interface RunRequest {
 
 
 //////////
+// source: source.go
+
+
+//////////
 // source: startreals.go
 
 
@@ -835,6 +839,12 @@ export interface ServiceStatus {
    * a volume whose data is outside Docker (compose.Service.Tied).
    */
   bindMounts: boolean;
+  /**
+   * Source is how the copy of its source stands on the node it runs on,
+   * when it bind-mounts the project's source and runs off the laptop:
+   * "source synced to mini", or why not. "" otherwise.
+   */
+  source?: string;
   dependsOn?: string[];
   busy?: string;
   /**

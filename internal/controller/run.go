@@ -48,8 +48,20 @@ func (c *Controller) Run(ctx context.Context, req RunRequest, stdout, stderr io.
 	if !ok {
 		return 0, fmt.Errorf("node %s can't run commands", n.Name())
 	}
-	return r.Run(ctx, wire.RunParams{Project: c.id, Service: svc, Cmd: req.Cmd, Env: req.Env,
+	src, synced := c.remoteSource(svc)
+	if synced {
+		if err := c.syncSources(ctx, svc, src); err != nil {
+			return 0, err
+		}
+	}
+	code, err := r.Run(ctx, wire.RunParams{Project: c.id, Service: svc, Cmd: req.Cmd, Env: req.Env,
 		Dir: req.Dir, TTY: req.TTY, Cols: req.Cols, Rows: req.Rows}, stdout, stderr)
+	if synced && ctx.Err() == nil {
+		if rerr := c.returnSources(ctx, svc, src, stderr); rerr != nil && err == nil {
+			_, _ = fmt.Fprintf(stderr, "displacer: %v\n", rerr)
+		}
+	}
+	return code, err
 }
 
 // Run runs a command in a service on this machine.

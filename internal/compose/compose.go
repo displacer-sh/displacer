@@ -37,10 +37,13 @@ type Service struct {
 	Command    []string
 	Entrypoint []string
 	User       string // compose user: the container runs as it; "" is the image's
-	Env        []string
-	Ports      []int         // all container ports (published + exposed), sorted
-	Published  []PortMapping // host routes on the laptop
-	Volumes    []Volume
+	// NoSync is x-displacer.sync: false: its bind mounts of source stay
+	// bind mounts, and keep it on the laptop.
+	NoSync    bool
+	Env       []string
+	Ports     []int         // all container ports (published + exposed), sorted
+	Published []PortMapping // host routes on the laptop
+	Volumes   []Volume
 	// Secrets are its secrets and configs, which go with it (secrets.go).
 	Secrets     []Secret
 	Healthcheck *Healthcheck
@@ -159,6 +162,9 @@ type Volume struct {
 	// "config nginx"), for a service whose root filesystem is read_only
 	// (secrets.go); "" for any other mount.
 	Secret string
+	// Sync is a bind mount of the project's source, which a node other
+	// than the laptop mounts a synced copy of (source.go).
+	Sync bool
 }
 
 // Healthcheck is a service's health check.
@@ -171,10 +177,11 @@ type Healthcheck struct {
 	StartInterval time.Duration // between checks in StartPeriod
 }
 
-// HasBind reports whether the service bind-mounts host paths.
+// HasBind reports whether the service bind-mounts host paths, besides
+// its synced source, which another node holds a copy of.
 func (s *Service) HasBind() bool {
 	for _, v := range s.Volumes {
-		if v.Bind {
+		if v.Bind && !v.Sync {
 			return true
 		}
 	}

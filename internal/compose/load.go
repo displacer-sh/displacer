@@ -28,6 +28,7 @@ type serviceExt struct {
 	Sleep     string       `mapstructure:"sleep"`   // never, or "" to sleep when idle
 	Icon      string       `mapstructure:"icon"`    // the UI mark: a Simple Icons slug or a category
 	Migrate   []string     `mapstructure:"migrate"` // a command run in it when a team base moves
+	Sync      *bool        `mapstructure:"sync"`    // false keeps its bind mounts of source as they are
 }
 
 // Load reads a compose file with compose-go and converts it. Interpolation
@@ -105,6 +106,7 @@ func loadWith(path string, env map[string]string) (*Project, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	applyReplicas(p)
+	markSources(p)
 	return p, nil
 }
 

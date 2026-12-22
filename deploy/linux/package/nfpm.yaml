@@ -1,7 +1,14 @@
 # The .deb and .rpm of displacer for Linux servers, built by `make packages`
 # with nfpm. The Makefile fills in @VERSION@, @ARCH@, @BIN@ and @UNITS@.
 # The units are deploy/linux's, pointed at /usr/bin. They're installed and
-# left off: `sudo systemctl enable --now displacer-agent` starts one.
+# left off. The agent runs as the account displacer, which postinstall
+# makes, on rootless Docker, as that account's user units:
+#
+#   sudo loginctl enable-linger displacer
+#   sudo systemctl --user -M displacer@ enable --now displacer-docker displacer-agent
+#
+# The rootful agent of earlier packages stays as the system unit
+# displacer-agent, for a server already running it.
 name: displacer
 arch: "@ARCH@"
 platform: linux
@@ -15,20 +22,30 @@ description: |
   Runs a Docker Compose project's services on this machine or on your
   servers, with stable names and ports, and moves them live. This package
   carries the displacer binary and the systemd units for its agent and hub.
-# The agent runs services in Docker. Either distribution's package will do.
+# The agent runs services in Docker's rootless mode, which only Docker's
+# own packages carry (from download.docker.com).
 overrides:
   deb:
     recommends:
-      - docker.io | docker-ce
+      - docker-ce-rootless-extras
+      - uidmap
+      - slirp4netns
+      - dbus-user-session
   rpm:
     recommends:
-      - (docker-ce or moby-engine or docker)
+      - docker-ce-rootless-extras
+      - shadow-utils
+      - slirp4netns
 contents:
   - src: "@BIN@"
     dst: /usr/bin/displacer
     file_info:
       mode: 0755
+  - src: "@UNITS@/displacer-docker.service"
+    dst: /usr/lib/systemd/user/displacer-docker.service
   - src: "@UNITS@/displacer-agent.service"
+    dst: /usr/lib/systemd/user/displacer-agent.service
+  - src: "@UNITS@/displacer-agent-rootful.service"
     dst: /usr/lib/systemd/system/displacer-agent.service
   - src: "@UNITS@/displacer-hub.service"
     dst: /usr/lib/systemd/system/displacer-hub.service

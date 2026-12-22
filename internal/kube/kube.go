@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -62,6 +63,7 @@ type Engine struct {
 	// agentNS is the agent's namespace, let in by every NetworkPolicy.
 	agentNS string
 	vol     volumeOptions
+	srcPods sync.Map // a synced source's volume name to its last sourcePod
 	build   buildOptions
 	books   buildBook
 	// replaced is the record of team builds: pushed, replaced and kept.
@@ -114,7 +116,7 @@ func (e *Engine) Kind() string { return "kubernetes" }
 // equivalent in a pod (podoptions.go).
 func (e *Engine) Caps() engine.Caps {
 	b := e.build.buildkit != ""
-	return engine.Caps{VolumeMoves: true, SizedVolumes: true, Build: b, LocalImages: b,
+	return engine.Caps{VolumeMoves: true, SizedVolumes: true, Build: b, LocalImages: b, SyncedSource: true,
 		Unsupported: slices.Clone(unsupported)}
 }
 

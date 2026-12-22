@@ -205,6 +205,9 @@ func (e *Engine) VolumeRemove(ctx context.Context, name string) error {
 	if err != nil || c == nil {
 		return err
 	}
+	if err := e.removeSourceHelpers(ctx, c.Namespace, name); err != nil {
+		return err
+	}
 	err = e.cs.CoreV1().PersistentVolumeClaims(c.Namespace).Delete(ctx, c.Name, metav1.DeleteOptions{})
 	if err != nil && !apierrors.IsNotFound(err) {
 		return err

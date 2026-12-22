@@ -46,6 +46,8 @@ func TestGateSpec_Settings_DroppedOrRefused(t *testing.T) {
 		{"host network on a node without it", ServiceSpec{Service: "mon", NetworkMode: "host"}, but(FeatNetworkMode), nil, FeatNetworkMode, nil},
 		{"secrets on a node without them", ServiceSpec{Service: "db", Secrets: []SecretFile{{Name: "pw", Target: "/run/secrets/pw", Data: []byte("x")}}}, but(FeatSecretFiles), nil, FeatSecretFiles, nil},
 		{"secrets on a node with them", ServiceSpec{Service: "db", Secrets: []SecretFile{{Name: "pw", Target: "/run/secrets/pw", Data: []byte("x")}}}, all, nil, "", func(s ServiceSpec) bool { return string(s.Secrets[0].Data) == "x" }},
+		{"source on a node without synced source", ServiceSpec{Service: "api", Sources: []string{"dx_p_api_src0"}}, but(FeatSyncedSource), nil, FeatSyncedSource, nil},
+		{"source on a node with it", ServiceSpec{Service: "api", Sources: []string{"dx_p_api_src0"}}, all, nil, "", func(s ServiceSpec) bool { return len(s.Sources) == 1 }},
 		{"no wait on a node without waitService: it waits, silently", ServiceSpec{Service: "api", NoWait: true}, but(FeatWaitService), nil, "", func(s ServiceSpec) bool { return !s.NoWait }},
 		{"no wait on a node with waitService", ServiceSpec{Service: "api", NoWait: true}, all, nil, "", func(s ServiceSpec) bool { return s.NoWait }},
 		{"health start on a node without it: the rest of the check stays", ServiceSpec{Service: "db", Healthcheck: slowStart}, but(FeatHealthStart), []string{FeatHealthStart}, "", func(s ServiceSpec) bool {

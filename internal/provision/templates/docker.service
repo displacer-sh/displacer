@@ -1,0 +1,26 @@
+# Docker for the displacer agent, as `displacer machine new` sets it up:
+# Docker's rootless mode as a user unit of the account displacer, so a
+# container's root is that account on the machine, never the machine's root.
+[Unit]
+Description=Docker for the displacer agent (rootless)
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=all
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_DETACH_NETNS=false
+ExecStart=/usr/bin/dockerd-rootless.sh
+ExecReload=/bin/kill -s HUP $MAINPID
+Delegate=yes
+KillMode=mixed
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

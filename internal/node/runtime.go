@@ -298,5 +298,5 @@ func (r *Runtime) Caps() wire.Caps {
 	c := r.Engine.Caps()
 	return wire.Caps{Engine: r.Engine.Kind(), BindMounts: c.BindMounts, Build: c.Build,
 		LocalImages: c.LocalImages, VolumeMoves: c.VolumeMoves, SizedVolumes: c.SizedVolumes,
-		Unsupported: c.Unsupported}
+		Unsupported: c.Unsupported, SyncedSource: c.SyncedSource}
 }

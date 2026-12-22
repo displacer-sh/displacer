@@ -1,20 +1,23 @@
-# The displacer agent, as `displacer machine new` sets it up. It reads its
-# settings from /etc/displacer/agent.env itself, so it can take the spent
-# join code out of that file once it joins.
+# The displacer agent, as `displacer machine new` sets it up: a user unit
+# of the account displacer, beside its rootless Docker
+# (displacer-docker.service). Neither runs as root. It reads its settings
+# from /etc/displacer/agent.env itself, so it can take the spent join code
+# out of that file once it joins. It runs in RootlessKit's namespaces,
+# where the containers' networks are.
 [Unit]
 Description=displacer agent
-Wants=docker.service network-online.target
-After=docker.service network-online.target
+After=displacer-docker.service
+BindsTo=displacer-docker.service
 # Room for an update's trial starts and a rollback without systemd giving up.
 StartLimitIntervalSec=60
 StartLimitBurst=10
 
 [Service]
-Environment=DOCKER_HOST=unix:///var/run/docker.sock
+Environment=DOCKER_HOST=unix://%t/docker.sock
 Environment=DISPLACER_ENV_FILE=/etc/displacer/agent.env
-ExecStart=/usr/local/bin/displacer agent --state /var/lib/displacer
+ExecStart=/bin/sh -c 'exec nsenter -U --preserve-credentials -n -m -t "$$(cat %t/dockerd-rootless/child_pid)" unshare -m /bin/sh -c "mount --bind %t/dockerd-rootless/resolv.conf /etc/resolv.conf; exec %h/bin/displacer agent --state %h/state"'
 Restart=always
 RestartSec=2
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

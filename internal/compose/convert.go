@@ -39,6 +39,7 @@ func convert(sc types.ServiceConfig, cp *types.Project) (*Service, error) {
 	if s.Run, err = runOptions(sc, warn); err != nil {
 		return nil, err
 	}
+	s.NoSync = ext.Sync != nil && !*ext.Sync
 	if ext.Placement != "" {
 		if !validNodeName(ext.Placement) {
 			return nil, fmt.Errorf("x-displacer.placement must be a node name (or local or remote), got %q", ext.Placement)

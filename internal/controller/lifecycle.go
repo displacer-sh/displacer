@@ -282,6 +282,8 @@ func canRun(s *compose.Service, svc, n string, caps wire.Caps) error {
 	switch {
 	case s.HasBind() && !caps.BindMounts:
 		why = "bind-mounts host paths"
+	case len(s.Sources()) > 0 && !caps.SyncedSource:
+		why = "bind-mounts its source, and that node's agent is too old to keep a copy of it"
 	case s.Build != nil && !caps.Build:
 		why = "is built from source, and builds there aren't supported yet"
 	case s.Build != nil && !caps.LocalImages:
@@ -351,6 +353,11 @@ func (c *Controller) launch(ctx context.Context, svc, n string, noWait bool) (wa
 		c.say(Event{Kind: KindBuild, Service: svc, To: n, Outcome: OutcomeStarted}, "building %s on %s", svc, n)
 		if err := c.build(ctx, tgt, s, spec.Image); err != nil {
 			return false, fmt.Errorf("build: %w", err)
+		}
+	}
+	if len(spec.Sources) > 0 {
+		if err := c.syncSources(ctx, svc, n); err != nil {
+			return false, err
 		}
 	}
 	if err := tgt.RunService(ctx, spec); err != nil {

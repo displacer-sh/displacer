@@ -72,6 +72,12 @@ type ServiceSpec struct {
 	// already applied, so they share this field. A node
 	// without FeatSecretFiles is refused a spec that has any.
 	Secrets []SecretFile `json:"secrets,omitempty"`
+	// Sources are the named volumes in Binds that hold a copy of the
+	// laptop's source (OpSource). Before the service starts, the node
+	// gives each to the user the container runs as, so the service can
+	// write in its source as it could in a bind mount. A node without
+	// FeatSyncedSource is refused a spec that has any.
+	Sources []string `json:"sources,omitempty"`
 	// NoWait makes RunService return once the container has started,
 	// rather than once it is ready (or, for a job, has finished): the
 	// caller waits with MWaitService where it needs to. A node without

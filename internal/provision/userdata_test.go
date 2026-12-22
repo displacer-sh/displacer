@@ -112,7 +112,7 @@ func TestUserData_CloudInit_ParsesAndMatchesScript(t *testing.T) {
 			t.Errorf("agent.env lacks %q:\n%s", want, env)
 		}
 	}
-	if !strings.Contains(files["/etc/systemd/system/displacer-agent.service"], "DISPLACER_ENV_FILE=/etc/displacer/agent.env") {
+	if !strings.Contains(files["/usr/local/lib/displacer/displacer-agent.service"], "DISPLACER_ENV_FILE=/etc/displacer/agent.env") {
 		t.Error("the unit doesn't name the env file, so the agent can't remove the spent code")
 	}
 	if len(cc.RunCmd) != 1 || strings.Join(cc.RunCmd[0], " ") != "sh /usr/local/lib/displacer/install.sh" {

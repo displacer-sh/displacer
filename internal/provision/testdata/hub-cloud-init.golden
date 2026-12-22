@@ -77,6 +77,10 @@ write_files:
       	exit 1
       }
 
+      fetch() {
+      	curl -fsSL --retry 10 --retry-delay 3 --retry-connrefused -o "$2" "$1" || die "can't download $1"
+      }
+
       [ "$(id -u)" = 0 ] || die "run this as root"
       case "$(uname -m)" in
       x86_64 | amd64) arch=amd64 ;;
@@ -88,20 +92,15 @@ write_files:
       need=""
       command -v curl >/dev/null 2>&1 || need="$need curl ca-certificates"
       command -v openssl >/dev/null 2>&1 || need="$need openssl"
-      docker=no
-      if [ -n "$need" ] || [ "$docker" = yes ]; then
+      if [ -n "$need" ]; then
       	if command -v apt-get >/dev/null 2>&1; then
-      		[ "$docker" = no ] || need="$need docker.io"
       		export DEBIAN_FRONTEND=noninteractive
       		apt-get update -q && apt-get install -y -q $need
       	elif command -v dnf >/dev/null 2>&1; then
-      		[ "$docker" = no ] || need="$need moby-engine"
       		dnf install -y $need
       	else
-      		[ "$docker" = no ] || need="$need Docker"
       		die "install$need and run this again"
       	fi
-      	[ "$docker" = no ] || systemctl enable --now docker
       fi
       case "$(openssl version)" in
       "OpenSSL 0."* | "OpenSSL 1."* | LibreSSL*) die "verifying the release needs OpenSSL 3 or newer" ;;
@@ -109,10 +108,6 @@ write_files:
 
       work=$(mktemp -d)
       trap 'rm -rf "$work"' EXIT
-
-      fetch() {
-      	curl -fsSL --retry 10 --retry-delay 3 --retry-connrefused -o "$2" "$1" || die "can't download $1"
-      }
 
       # verify FILE SIG checks the minisign signature SIG of FILE against the
       # release keys with openssl, as minisign does: Ed25519 over the file ("Ed")

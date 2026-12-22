@@ -1,0 +1,9 @@
+# The helper image's build sees only what displacer-source is built from.
+*
+!go.mod
+!go.sum
+!cmd/displacer-source
+!internal/sourcefs
+!internal/wire
+internal/wire/testdata
+**/*_test.go

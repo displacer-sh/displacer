@@ -47,9 +47,10 @@ func New(d *dockerapi.Client, helperImage string) *Engine {
 // Kind is "docker".
 func (e *Engine) Kind() string { return "docker" }
 
-// Caps says Docker does everything but size its volumes.
+// Caps says Docker does everything but size its volumes, and keeps
+// synced source where this process can write its volumes' directories.
 func (e *Engine) Caps() engine.Caps {
-	return engine.Caps{BindMounts: true, Build: true, LocalImages: true, VolumeMoves: true}
+	return engine.Caps{BindMounts: true, Build: true, LocalImages: true, VolumeMoves: true, SyncedSource: true}
 }
 
 // Create creates a container from s, first making each volume the
@@ -195,6 +196,9 @@ func (e *Engine) VolumeImport(ctx context.Context, _, name string, v engine.NewV
 
 // VolumeRemove removes a volume.
 func (e *Engine) VolumeRemove(ctx context.Context, name string) error {
+	if err := e.D.RemoveSourceHelper(ctx, name); err != nil {
+		return err
+	}
 	return e.D.VolumeRemove(ctx, name)
 }
 

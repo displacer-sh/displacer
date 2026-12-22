@@ -96,6 +96,9 @@ func GateSpec(s ServiceSpec, node string, v Version, has func(string) bool) (Ser
 	if len(s.Secrets) > 0 && !has(FeatSecretFiles) {
 		return refuse(FeatSecretFiles, "run "+s.Service+" with its file secrets")
 	}
+	if len(s.Sources) > 0 && !has(FeatSyncedSource) {
+		return refuse(FeatSyncedSource, "run "+s.Service+" with a copy of its source")
+	}
 	var dropped []Dropped
 	if (s.Memory != 0 || s.NanoCPUs != 0) && !has(FeatLimits) {
 		s.Memory, s.NanoCPUs = 0, 0

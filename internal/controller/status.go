@@ -90,7 +90,8 @@ func (c *Controller) Status(ctx context.Context) Status {
 		ss := ServiceStatus{Service: svc, Ports: s.Ports, Build: s.Build != nil, BindMounts: s.Tied() != "",
 			From: c.baseImagesOf(s), Icon: s.Icon, NetworkOf: s.NetworkOf, NetworkMode: s.NetworkMode,
 			Busy: c.busy[svc], Away: c.away[svc].From, NotHere: notHere[svc], DependsOn: s.DependsOn, Forked: c.IsOverlay() && c.forks[svc],
-			Changed: rep.Reason(svc), Pinned: c.pinned[svc], URL: urls[svc], HostPorts: c.hostPortsOf(svc)}
+			Changed: rep.Reason(svc), Pinned: c.pinned[svc], URL: urls[svc], HostPorts: c.hostPortsOf(svc),
+			Source: c.sourceState(svc, c.placement[svc])}
 		if st.Suggestions != nil {
 			if why, ok := st.Suggestions.Fork[svc]; ok {
 				ss.Suggest = "fork: " + why

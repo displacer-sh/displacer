@@ -68,6 +68,7 @@ func (c *Client) Image(ctx context.Context, ref string) (ImageInfo, error) {
 	info := ImageInfo{ID: res.ID, Size: res.Size}
 	if res.Config != nil {
 		info.Ports = exposedTCP(res.Config.ExposedPorts)
+		info.User = res.Config.User
 	}
 	return info, nil
 }

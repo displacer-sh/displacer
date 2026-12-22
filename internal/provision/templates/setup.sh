@@ -14,8 +14,8 @@
 # the hub (not your team) for as long as that token is in use.
 {{- end}}
 #
-# It writes the same three files the cloud-init form does (the agent's
-# settings, its systemd unit and the install script) and runs the last.
+# It writes the same files the cloud-init form does (the agent's settings,
+# its systemd units and the install script) and runs the last.
 set -eu
 [ "$(id -u)" = 0 ] || {
 	echo "displacer setup: run this as root" >&2
@@ -28,7 +28,9 @@ chmod 700 /etc/displacer
 	cat >/etc/displacer/agent.env <<'DISPLACER_EOF'
 {{.EnvFile}}DISPLACER_EOF
 )
-cat >/etc/systemd/system/displacer-agent.service <<'DISPLACER_EOF'
+cat >/usr/local/lib/displacer/displacer-docker.service <<'DISPLACER_EOF'
+{{.DockerUnit}}DISPLACER_EOF
+cat >/usr/local/lib/displacer/displacer-agent.service <<'DISPLACER_EOF'
 {{.Unit}}DISPLACER_EOF
 cat >/usr/local/lib/displacer/install.sh <<'DISPLACER_EOF'
 {{.Install}}DISPLACER_EOF

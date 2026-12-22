@@ -71,9 +71,13 @@ type ServiceStatus struct {
 	Icon string `json:"icon,omitempty"`
 	// BindMounts means its mounts tie it to this machine: host paths, or
 	// a volume whose data is outside Docker (compose.Service.Tied).
-	BindMounts bool     `json:"bindMounts"`
-	DependsOn  []string `json:"dependsOn,omitempty"`
-	Busy       string   `json:"busy,omitempty"`
+	BindMounts bool `json:"bindMounts"`
+	// Source is how the copy of its source stands on the node it runs on,
+	// when it bind-mounts the project's source and runs off the laptop:
+	// "source synced to mini", or why not. "" otherwise.
+	Source    string   `json:"source,omitempty"`
+	DependsOn []string `json:"dependsOn,omitempty"`
+	Busy      string   `json:"busy,omitempty"`
 	// Away is the server a service came home from (`displacer offline`), if it
 	// did and hasn't gone back.
 	Away string `json:"away,omitempty"`

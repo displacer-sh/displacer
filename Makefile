@@ -47,7 +47,7 @@ SPARKLE_PUBLIC_KEY ?= $(shell cat macos/sparkle.pub 2>/dev/null)
 SPARKLE_BIN       := macos/.build/artifacts/sparkle/Sparkle/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help build install build-linux release app app-dist app-cli notary-status packages apt-repo ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version
+.PHONY: help build install build-linux release app app-dist app-cli notary-status packages apt-repo ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version test-remote
 
 help: ## list the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -122,7 +122,7 @@ packages: ## the .deb and .rpm of dist/VERSION's Linux binaries (make release ru
 		test -x $(DIST)/displacer-$(VERSION)-linux-$$a || { echo "$(DIST)/displacer-$(VERSION)-linux-$$a: run make release"; exit 1; }; \
 	done
 	mkdir -p $(DIST)/pkg/units
-	for u in deploy/linux/*.service; do sed 's#/usr/local/bin/displacer#/usr/bin/displacer#g' $$u > $(DIST)/pkg/units/$${u##*/}; done
+	for u in deploy/linux/*.service; do sed -e 's#/usr/local/bin/displacer#/usr/bin/displacer#g' -e 's#%h/bin/displacer#/usr/bin/displacer#g' $$u > $(DIST)/pkg/units/$${u##*/}; done
 	@for a in amd64 arm64; do \
 		sed -e 's#@VERSION@#$(VERSION)#' -e "s#@ARCH@#$$a#" -e "s#@BIN@#$(DIST)/displacer-$(VERSION)-linux-$$a#" \
 			-e 's#@UNITS@#$(DIST)/pkg/units#' deploy/linux/package/nfpm.yaml > $(DIST)/pkg/nfpm-$$a.yaml; \
@@ -163,6 +163,9 @@ run: ## run the daemon from source in the foreground
 # test cache can't see change.
 test: ## every test, uncached
 	go test -count=1 ./...
+
+test-remote: ## go vet and every test in the check service, wherever displacer runs it
+	displacer run check sh -c 'go vet ./... && go test -count=1 ./...'
 
 test-short: ## the tests that need no git
 	go test -short -count=1 ./...

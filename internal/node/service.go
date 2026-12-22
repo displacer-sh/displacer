@@ -64,6 +64,9 @@ func (r *Runtime) RunService(ctx context.Context, s wire.ServiceSpec) error {
 		}
 	}
 	r.addImagePorts(ctx, &s)
+	if err := r.ownSources(ctx, s); err != nil {
+		return err
+	}
 	ids, err := r.createService(ctx, s)
 	unlock()
 	if err != nil {
@@ -144,7 +147,7 @@ func (r *Runtime) createService(ctx context.Context, s wire.ServiceSpec) ([]stri
 	}
 	spec := engine.Spec{
 		Name: name, Image: s.Image, Cmd: s.Cmd, Entrypoint: s.Entrypoint, User: s.User, Env: s.Env,
-		Labels: labels, Ports: s.Ports, Binds: s.Binds, VolumeRequests: s.VolumeRequests, Memory: s.Memory, NanoCPUs: s.NanoCPUs,
+		Labels: labels, Ports: s.Ports, Binds: s.Binds, Sources: s.Sources, VolumeRequests: s.VolumeRequests, Memory: s.Memory, NanoCPUs: s.NanoCPUs,
 		Scope: r.netName(s.Project), Aliases: append([]string{s.Service}, s.Aliases...), Job: s.Job, Restart: engineRestart(s.Restart), Built: !s.Pull,
 		PullAuth: pullAuth, BuildRegistry: buildRegistry, VolumeOptions: volumeOptions(s.VolumeOptions), Files: files,
 	}

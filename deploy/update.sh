@@ -10,7 +10,7 @@
 # needs SSH to the server and sudo there. On a Mac the agent runs in a Lima
 # VM named "displacer" (deploy/macos/lima.yaml) and the script installs the
 # binary inside it. On Linux it runs under systemd as displacer-agent
-# (deploy/linux/displacer-agent.service). The agent keeps its key and team,
+# (deploy/linux/displacer-agent-rootful.service). The agent keeps its key and team,
 # so it stays in its team across an update.
 set -eu
 

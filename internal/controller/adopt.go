@@ -38,6 +38,7 @@ func (c *Controller) runSpec(svc, n string) wire.ServiceSpec {
 	spec := c.serviceSpec(svc)
 	if n != c.localName() {
 		spec.Environment = c.defaults.EnvironmentOf(svc)
+		c.sourceSpec(&spec, svc)
 	}
 	return spec
 }

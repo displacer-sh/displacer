@@ -15,6 +15,10 @@ type Caps struct {
 	// can't apply. Added with FeatRunOptions: a node without that feature
 	// is refused every one of them anyway.
 	Unsupported []string `json:"unsupported,omitempty"`
+	// SyncedSource means it keeps a copy of a service's source for it
+	// (OpSource), so a service that bind-mounts a directory of the
+	// project can run there. Added with FeatSyncedSource.
+	SyncedSource bool `json:"syncedSource,omitempty"`
 }
 
 // DockerCaps is what every node could do before nodes said: a Docker

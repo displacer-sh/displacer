@@ -52,6 +52,7 @@ type Deps struct {
 // Controller owns one project's placements, host routes and events. The
 // daemon owns the connections; a controller only uses them.
 type Controller struct {
+	srcs  sources // copies of source on other nodes (source.go)
 	proj  *compose.Project
 	ident instance.Identity
 	id    string      // runtime name: "<project>" or "<project>.<instance>"

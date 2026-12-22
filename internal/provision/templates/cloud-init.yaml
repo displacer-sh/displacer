@@ -16,7 +16,12 @@ write_files:
     permissions: "0600"
     content: |
 {{indent 6 .EnvFile}}
-  - path: /etc/systemd/system/displacer-agent.service
+  - path: /usr/local/lib/displacer/displacer-docker.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+{{indent 6 .DockerUnit}}
+  - path: /usr/local/lib/displacer/displacer-agent.service
     owner: root:root
     permissions: "0644"
     content: |

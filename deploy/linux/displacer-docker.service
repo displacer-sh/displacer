@@ -1,0 +1,50 @@
+# Docker for the displacer agent, rootless: dockerd runs as the ordinary
+# user displacer inside a user namespace, so a container's root is that
+# user on the machine and never the machine's root, and the agent beside it
+# needs no root either. It's Docker's own rootless mode
+# (docker-ce-rootless-extras), as a user unit of the displacer account:
+# that account's systemd makes containers' cgroups, so their memory and CPU
+# limits hold. Lingering starts it at boot with nobody logged in.
+#
+# `displacer machine new` and the .deb and .rpm set it up. By hand, as
+# root, once:
+#
+#   apt-get install -y docker-ce docker-ce-rootless-extras uidmap slirp4netns   # from Docker's apt repository
+#   systemctl disable --now docker.service docker.socket   # rootful Docker isn't needed
+#   useradd --system --create-home --home-dir /var/lib/displacer --shell /usr/sbin/nologin displacer
+#   usermod --add-subuids 100000-165535 --add-subgids 100000-165535 displacer   # a range no other user has
+#   mkdir -p /etc/systemd/system/user@$(id -u displacer).service.d
+#   printf '[Service]\nDelegate=cpu cpuset io memory pids\n' > /etc/systemd/system/user@$(id -u displacer).service.d/delegate.conf
+#   systemctl daemon-reload && loginctl enable-linger displacer
+#   install -d -o displacer -g displacer /var/lib/displacer/.config/systemd/user
+#   install -o displacer -g displacer -m644 displacer-docker.service displacer-agent.service /var/lib/displacer/.config/systemd/user/
+#
+# then displacer-agent.service's steps. Docker keeps its images, containers
+# and volumes in /var/lib/displacer/.local/share/docker. To look at what it
+# runs: `sudo -u displacer DOCKER_HOST=unix:///run/user/$(id -u displacer)/docker.sock docker ps`.
+[Unit]
+Description=Docker for the displacer agent (rootless)
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=all
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# DETACH_NETNS=false (Docker 26 and later detach it by default) keeps
+# dockerd in RootlessKit's network namespace with the agent, so a service
+# with network_mode: host lands beside the agent, where it reaches it.
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_DETACH_NETNS=false
+ExecStart=/usr/bin/dockerd-rootless.sh
+ExecReload=/bin/kill -s HUP $MAINPID
+Delegate=yes
+KillMode=mixed
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

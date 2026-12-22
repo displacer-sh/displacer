@@ -37,12 +37,15 @@ func newAgentUpdateCmd(e *env) *cobra.Command {
 		Short: "Update this agent from its release channel now, or say what that would do",
 		Long: `Check the release channel in DISPLACER_UPDATE_URL, verify its signature, and
 install the newer release in place of this binary. The running agent keeps
-its build until it restarts (sudo systemctl restart displacer-agent). An
+its build until it restarts (sudo systemctl --user -M displacer@ restart
+displacer-agent, or for an agent running as root, sudo systemctl restart
+displacer-agent). An
 agent in Kubernetes never replaces itself: this says what its channel
 offers, and you update its image.
 
 A running agent checks on its own every DISPLACER_UPDATE_EVERY, and right
-away on SIGUSR1 (sudo systemctl kill -s USR1 displacer-agent). It restarts
+away on SIGUSR1 (systemctl kill -s USR1 displacer-agent, with the same
+--user -M displacer@ for the account displacer). It restarts
 itself after installing.
 
   displacer agent update            install the newer release
@@ -107,7 +110,7 @@ func runAgentUpdate(ctx context.Context, e *env, stateDir, url string, check boo
 	if err := u.Apply(ctx, p); err != nil {
 		return err
 	}
-	fmt.Printf("Installed %s. Restart the agent to run it: sudo systemctl restart displacer-agent\n", p.Manifest.Version)
+	fmt.Printf("Installed %s. Restart the agent to run it: sudo systemctl --user -M displacer@ restart displacer-agent (as root: sudo systemctl restart displacer-agent)\n", p.Manifest.Version)
 	return nil
 }
 

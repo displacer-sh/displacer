@@ -89,6 +89,9 @@ func (r *Runtime) scopeService(o string, s *wire.ServiceSpec) {
 		}
 	}
 	scoped := func(v string) string { return r.scopeVolume(o, p, v) }
+	for i, v := range s.Sources {
+		s.Sources[i] = scoped(v)
+	}
 	s.VolumeRequests = renameKeys(s.VolumeRequests, scoped)
 	s.VolumeOptions = renameKeys(s.VolumeOptions, scoped)
 }
