@@ -55,7 +55,7 @@ func render(_ px: Int) -> Data {
     ctx.strokePath()
     ctx.restoreGState()
 
-    let box = tile.insetBy(dx: 120, dy: 170)
+    let box = tile.insetBy(dx: 80, dy: 170)
     for (part, color) in [(CrescentMark.Part.dots, rgb(0xFFA663)), (.disc, rgb(0xEDEFEE))] {
         ctx.saveGState()
         ctx.setShadow(offset: CGSize(width: 0, height: 10), blur: 18, color: rgb(0x000000, 0.45))
