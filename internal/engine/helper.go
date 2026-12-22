@@ -11,4 +11,4 @@ package engine
 // It is built from deploy/helper/Dockerfile and published by the
 // helper-image workflow, whose summary prints the reference to pin here.
 // The release skill says how to update it.
-const DefaultHelperImage = "ghcr.io/displacer-sh/helper:1.8.1.3-r1-alpine3.25.1@sha256:f6611b89cd95f3fa68a1491f6b1d4a803a6c7fb8ab2e7c2640722c50887e079c"
+const DefaultHelperImage = "ghcr.io/displacer-sh/helper:1.8.1.3-r1-alpine3.25.1-source1@sha256:f36ac7df95d6b47292062843e368effe21f730dba9486c0f676706136031899d"

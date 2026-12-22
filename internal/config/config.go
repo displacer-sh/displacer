@@ -263,7 +263,7 @@ type Runtime struct {
 	// ProxyImage is the image displacer's own containers run (proxies,
 	// volume helpers, stopping a run). It needs sh, socat, tr and grep. The
 	// default is engine.DefaultHelperImage, pinned by digest.
-	ProxyImage string `env:"DISPLACER_PROXY_IMAGE" envDefault:"ghcr.io/displacer-sh/helper:1.8.1.3-r1-alpine3.25.1@sha256:f6611b89cd95f3fa68a1491f6b1d4a803a6c7fb8ab2e7c2640722c50887e079c"`
+	ProxyImage string `env:"DISPLACER_PROXY_IMAGE" envDefault:"ghcr.io/displacer-sh/helper:1.8.1.3-r1-alpine3.25.1-source1@sha256:f36ac7df95d6b47292062843e368effe21f730dba9486c0f676706136031899d"`
 }
 
 // ByteSize is a size such as 20GB, 512MiB or 0 (binary units: 1GB is
