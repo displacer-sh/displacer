@@ -74,7 +74,7 @@ func (s Server) Replace(ctx context.Context, db, owner string, r io.Reader, now 
 		if err != nil {
 			return "", err
 		}
-		if _, err := s.Psql(ctx, fmt.Sprintf("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = %s AND pid <> pg_backend_pid()", Literal(db))); err != nil {
+		if _, err := s.Psql(ctx, endSessions(db)); err != nil {
 			return "", err
 		}
 		if full {

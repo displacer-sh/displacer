@@ -132,6 +132,10 @@ func CreateSQL(name, owner, template string, version int) string {
 }
 
 // Create makes database name owned by owner, from template if it isn't "".
+// Postgres refuses to copy a database anyone is connected to, and
+// monitoring tools connect to every database, so a snapshot displacer made
+// is closed to connections while it's copied. Another template, such as
+// one a team fills by hand, is left alone.
 func (s Server) Create(ctx context.Context, name, owner, template string) error {
 	v := 0
 	if template != "" {
@@ -140,9 +144,31 @@ func (s Server) Create(ctx context.Context, name, owner, template string) error 
 			return err
 		}
 		v, _ = strconv.Atoi(out)
+		_, ours, err := s.snapshotTime(ctx, template)
+		if err != nil {
+			return err
+		}
+		if ours {
+			// Reopened even if ctx ends. Left closed, it would still be
+			// copied and refreshed, so failing to reopen it isn't an error.
+			defer func() { _, _ = s.Psql(context.WithoutCancel(ctx), allowConnections(template, true)) }()
+			if _, err := s.Psql(ctx, allowConnections(template, false), endSessions(template)); err != nil {
+				return fmt.Errorf("close %s to copy it: %w", template, err)
+			}
+		}
 	}
 	_, err := s.Psql(ctx, CreateSQL(name, owner, template, v))
 	return err
+}
+
+// allowConnections is the SQL that opens or closes database db.
+func allowConnections(db string, allow bool) string {
+	return fmt.Sprintf("ALTER DATABASE %s WITH ALLOW_CONNECTIONS %t", Ident(db), allow)
+}
+
+// endSessions is the SQL that ends every other session on database db.
+func endSessions(db string) string {
+	return fmt.Sprintf("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = %s AND pid <> pg_backend_pid()", Literal(db))
 }
 
 // Drop drops database name if it exists, disconnecting its sessions.
@@ -153,6 +179,19 @@ func (s Server) Drop(ctx context.Context, name string) error {
 
 // templateComment marks a template displacer made, with when.
 const templateComment = "displacer snapshot of %s at %d"
+
+// snapshotTime is when displacer made db as a snapshot, and whether it did.
+func (s Server) snapshotTime(ctx context.Context, db string) (time.Time, bool, error) {
+	comment, err := s.Psql(ctx, "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = "+Literal(db))
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	var at int64
+	if _, err := fmt.Sscanf(comment, templateComment, new(string), &at); err != nil {
+		return time.Time{}, false, nil // no comment, or someone else's
+	}
+	return time.Unix(at, 0), true, nil
+}
 
 // Snapshot makes src's template (TemplateName) no older than maxAge and
 // returns its name, and whether it had to refresh it. Postgres can't copy a
@@ -177,13 +216,11 @@ func (s Server) SnapshotAs(ctx context.Context, src, tmpl, role string, maxAge t
 // role as when that isn't empty. The dump goes to a file in the container
 // rather than a pipe, so a failing pg_dump can't pass for an empty one.
 func (s Server) snapshot(ctx context.Context, src, tmpl, owner, as string, maxAge time.Duration) (string, bool, error) {
-	comment, err := s.Psql(ctx, "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = "+Literal(tmpl))
+	at, ok, err := s.snapshotTime(ctx, tmpl)
 	if err != nil {
 		return "", false, err
 	}
-	var at int64
-	if _, err := fmt.Sscanf(comment, templateComment, new(string), &at); err == nil &&
-		time.Since(time.Unix(at, 0)) < maxAge {
+	if ok && time.Since(at) < maxAge {
 		return tmpl, false, nil
 	}
 	if _, err := s.Psql(ctx,

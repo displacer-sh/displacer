@@ -149,8 +149,9 @@ func changedPaths(ctx context.Context, top, mb string) (paths []string, added, d
 	return paths, added, deleted, nil
 }
 
-// buildInputs are the changed paths a service's build sees: files in its
-// build context that .dockerignore doesn't exclude, and its Dockerfile.
+// buildInputs are the changed paths a service's build sees: files its
+// Dockerfile copies from the build context (dockerfile.go) that
+// .dockerignore doesn't exclude, the Dockerfile and its ignore files.
 // .git and .displacer at the top of the context never count. A service
 // built from outside the repository has none, since git can't tell what
 // changed there.
@@ -179,9 +180,10 @@ func buildInputs(top string, s *compose.Service, paths []string) ([]string, erro
 	if err != nil {
 		return nil, fmt.Errorf(".dockerignore in %s: %w", ctxDir, err)
 	}
+	src := copied(s.Build, ctxDir, dockerfile)
 	var in []string
 	for _, p := range paths {
-		if p == dfRel {
+		if p == dfRel || p == dfRel+".dockerignore" || p == filepath.Join(ctxRel, ".dockerignore") {
 			in = append(in, p)
 			continue
 		}
@@ -195,6 +197,9 @@ func buildInputs(top string, s *compose.Service, paths []string) ([]string, erro
 		if excluded, err := pm.MatchesOrParentMatches(filepath.ToSlash(rel)); err == nil && excluded {
 			continue
 		}
+		if !src.has(filepath.ToSlash(rel)) {
+			continue
+		}
 		in = append(in, p)
 	}
 	return in, nil
@@ -202,8 +207,18 @@ func buildInputs(top string, s *compose.Service, paths []string) ([]string, erro
 
 // sameDefinition compares two services as written, with paths taken
 // relative to their projects (the checkouts live in different directories).
+// A host path both mount, such as the Docker socket, is the same path
+// wherever the checkouts are, though it's relative to each differently.
 func sameDefinition(a *compose.Service, aDir string, b *compose.Service, bDir string) bool {
-	return reflect.DeepEqual(normalize(a, aDir), normalize(b, bDir))
+	na, nb := normalize(a, aDir), normalize(b, bDir)
+	if len(a.Volumes) == len(b.Volumes) {
+		for i := range a.Volumes {
+			if a.Volumes[i].Bind && b.Volumes[i].Bind && a.Volumes[i].Source == b.Volumes[i].Source {
+				na.Volumes[i].Source, nb.Volumes[i].Source = "", ""
+			}
+		}
+	}
+	return reflect.DeepEqual(na, nb)
 }
 
 // normalize is s with its build context, an absolute Dockerfile and bind
