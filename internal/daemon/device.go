@@ -250,13 +250,21 @@ func (d *Daemon) certRefused(last *time.Time) {
 			continue
 		}
 		for _, a := range l.Attempts {
-			if strings.Contains(a.Err, "certificate") || strings.Contains(a.Err, "credential") {
+			if refusedCert(a.Err) {
 				*last = time.Now()
 				d.dev.CertRefused()
 				return
 			}
 		}
 	}
+}
+
+// refusedCert reports whether a failed try to reach a team machine reads as
+// it refusing this device's certificate. A device whose certificate has
+// expired shows none, and the machine calls that unauthorized.
+func refusedCert(err string) bool {
+	return strings.Contains(err, "certificate") || strings.Contains(err, "credential") ||
+		strings.Contains(err, "unauthorized")
 }
 
 // machineUp sends a team machine that just connected the team's log and

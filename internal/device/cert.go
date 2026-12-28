@@ -36,7 +36,9 @@ func (d *Device) RenewCert(ctx context.Context) (trust.Cert, error) {
 	if d.log != l {
 		return trust.Cert{}, ErrNoTeam
 	}
-	d.cert, d.certAt = cert, d.o.Now()
+	// Round(0) drops the monotonic clock, which stops while a laptop sleeps
+	// and would put the renewal off past the certificate's end.
+	d.cert, d.certAt = cert, d.o.Now().Round(0)
 	return cert, nil
 }
 
@@ -77,7 +79,8 @@ func (d *Device) renewSoon() {
 	}
 }
 
-// renewDue reports whether the certificate is past half its life.
+// renewDue reports whether the certificate is past half its life, by the
+// wall clock: that's what machines judge it by.
 func (d *Device) renewDue(now time.Time) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
