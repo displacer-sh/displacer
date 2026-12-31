@@ -45,6 +45,7 @@ type punchState struct {
 	sprayed map[tx]time.Time
 	next    time.Time
 	wait    time.Duration
+	kept    bool // the last try left helper sockets open
 }
 
 // hardness ranks how hard a NAT is to reach from outside: -1 unknown, 0 one
@@ -105,6 +106,9 @@ func (c *Conn) punchLocked(now time.Time) {
 		c.punchStepLocked()
 		return
 	}
+	if p.kept {
+		c.dropHelpersLocked(now)
+	}
 	if c.active.Load() != nil || !c.hasPeer || len(c.key) == 0 || now.Before(p.next) ||
 		now.Before(c.burst.Add(punchAfter-burstFor)) || c.main[0] == nil {
 		return
@@ -153,23 +157,12 @@ func (c *Conn) punchStepLocked() {
 	}
 }
 
-// endPunchLocked ends a try: it closes the helper sockets no path uses and
-// forgets their endpoints, and sets when to try again. c.mu is held.
+// endPunchLocked ends a try: it closes the helper sockets neither end uses,
+// and sets when to try again. c.mu is held.
 func (c *Conn) endPunchLocked(now time.Time) {
 	p := &c.punch
 	found := c.active.Load() != nil
-	keep := map[*sock]bool{}
-	if a := c.active.Load(); a != nil {
-		keep[a.sock] = true
-	}
-	c.eps = slices.DeleteFunc(c.eps, func(e *endpoint) bool { return e.sock.helper && !keep[e.sock] })
-	c.helpers = slices.DeleteFunc(c.helpers, func(s *sock) bool {
-		if keep[s] {
-			return false
-		}
-		_ = s.pc.Close()
-		return true
-	})
+	c.dropHelpersLocked(now)
 	switch {
 	case found:
 		p.wait = 0
@@ -183,4 +176,30 @@ func (c *Conn) endPunchLocked(now time.Time) {
 		c.cfg.Log.Info("many-ports punching found no path; staying relayed", "retry_in", p.wait)
 	}
 	p.role, p.sprayed = roleNone, nil
+}
+
+// dropHelpersLocked closes the helper sockets neither end uses and forgets
+// their endpoints. A try can find several paths at once, and the other end
+// may take a different one from this end's. It only takes a path whose
+// helper answered its ping, so a helper that has heard from the other end
+// stays open until it has been silent for forgetAfter. c.mu is held.
+func (c *Conn) dropHelpersLocked(now time.Time) {
+	keep := map[*sock]bool{}
+	if a := c.active.Load(); a != nil {
+		keep[a.sock] = true
+	}
+	for _, e := range c.eps {
+		if now.Sub(e.lastHeard()) <= forgetAfter {
+			keep[e.sock] = true
+		}
+	}
+	c.eps = slices.DeleteFunc(c.eps, func(e *endpoint) bool { return e.sock.helper && !keep[e.sock] })
+	c.helpers = slices.DeleteFunc(c.helpers, func(s *sock) bool {
+		if keep[s] {
+			return false
+		}
+		_ = s.pc.Close()
+		return true
+	})
+	c.punch.kept = len(c.helpers) > 0
 }
