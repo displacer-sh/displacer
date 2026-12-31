@@ -2,6 +2,7 @@ package mesh
 
 import (
 	"bufio"
+	"log/slog"
 	"net"
 	"net/netip"
 	"sync/atomic"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"displacer.sh/displacer/internal/pathsock"
+	"displacer.sh/displacer/internal/tunnel"
 )
 
 // cutNet is the host's network with a switch that silently drops every
@@ -145,4 +147,60 @@ func TestMesh_LinkQUIC_PeerGone_LinkDownSoon(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatalf("link still up %v after the other end went away", pathIdle)
+}
+
+// A link over the path layer closes once it has no path left, whether or
+// not its control stream is still there: a node that goes away can end the
+// stream first, with nothing after it getting through.
+func TestMesh_LinkQUIC_NoPathNoControlStream_LinkDownSoon(t *testing.T) {
+	ctx := t.Context()
+	agent := newTestNode(t, ctx, "b", RoleAgent, "btoken")
+	defer agent.Close()
+	laptop := newTestNode(t, ctx, "laptop", RoleLaptop, "")
+	defer laptop.Close()
+
+	// QUIC between them over the path layer, relayed by a pipe. The test
+	// never opens the control stream.
+	near, far := net.Pipe()
+	ends := make([]*pathsock.Conn, 2)
+	for i, c := range []net.Conn{near, far} {
+		ps, err := pathsock.New(ctx, pathsock.Config{Loopback: true, Log: slog.New(slog.DiscardHandler)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ps.Close() }()
+		ps.SetRelay(c)
+		ends[i] = ps
+	}
+	served := make(chan error, 1)
+	go func() {
+		sc := agent.serverConfig()
+		sc.QUICIdle = pathIdle
+		_, err := tunnel.ServerQUIC(ctx, ends[1], sc)
+		served <- err
+	}()
+	spec := LinkSpec{Name: "b", Kind: KindAgent, Fingerprint: agent.id.Fingerprint, Token: "btoken"}
+	cc := laptop.clientConfig(spec)
+	cc.QUICIdle = pathIdle
+	p, err := tunnel.ClientQUIC(ctx, ends[0], pathsock.PeerAddr, cc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-served; err != nil {
+		t.Fatal(err)
+	}
+	pl := newPathLink(randomID(), "b", "hub", true)
+	pl.ps = ends[0]
+	if !laptop.attachWith(ctx, p, PathP2P, "hub", pl, nil) {
+		t.Fatal("the session wasn't attached")
+	}
+
+	_ = ends[1].Close() // the other end goes away, and the relay with it
+	start := time.Now()
+	select {
+	case <-p.Done():
+		t.Logf("link closed %v after the other end went away", time.Since(start))
+	case <-time.After(3 * pathDead):
+		t.Fatalf("link still up %v after its last path ended", time.Since(start))
+	}
 }

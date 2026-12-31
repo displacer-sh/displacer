@@ -322,8 +322,7 @@ func (m *Mesh) servePaths(p *tunnel.Peer, c net.Conn) {
 }
 
 // runPathControl sends this end's PathInfo whenever it changes and takes
-// the other end's, until the stream or the session ends. It closes the
-// session once it has had no path for pathDead.
+// the other end's, until the stream or the session ends.
 func (m *Mesh) runPathControl(pl *pathLink, p *tunnel.Peer, c net.Conn) {
 	defer func() { _ = c.Close() }()
 	stop := context.AfterFunc(m.ctx, func() { _ = c.Close() })
@@ -344,6 +343,25 @@ func (m *Mesh) runPathControl(pl *pathLink, p *tunnel.Peer, c net.Conn) {
 	if !send() {
 		return
 	}
+	for {
+		select {
+		case <-pl.info:
+			if !send() {
+				return
+			}
+		case <-done:
+			return
+		case <-p.Done():
+			return
+		}
+	}
+}
+
+// watchPathless closes p, a session over pl's path layer, once it has had
+// no path for pathDead. It runs as long as the session does, apart from the
+// control stream: a node that goes away may end that stream first, and
+// nothing after it gets through.
+func (m *Mesh) watchPathless(pl *pathLink, p *tunnel.Peer) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	var pathless time.Time
@@ -360,13 +378,9 @@ func (m *Mesh) runPathControl(pl *pathLink, p *tunnel.Peer, c net.Conn) {
 				_ = p.Close()
 				return
 			}
-		case <-pl.info:
-			if !send() {
-				return
-			}
-		case <-done:
-			return
 		case <-p.Done():
+			return
+		case <-m.ctx.Done():
 			return
 		}
 	}

@@ -63,6 +63,9 @@ func (m *Mesh) attachWith(ctx context.Context, p *tunnel.Peer, path Path, via st
 	if path == PathP2P && pl == nil {
 		m.goTrackedLocked(func() { m.watchQuiet(p.Name, s) })
 	}
+	if pl != nil {
+		m.goTrackedLocked(func() { m.watchPathless(pl, p) })
+	}
 	m.goTrackedLocked(func() {
 		defer func() {
 			if onEnd != nil {
