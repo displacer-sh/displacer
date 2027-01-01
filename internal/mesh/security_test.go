@@ -132,24 +132,19 @@ func TestMesh_HubOffer_Refused(t *testing.T) {
 	hubAddr := hub.listen(t, ctx)
 	agent := newTestNode(t, ctx, "b", RoleAgent, "btoken")
 	defer agent.Close()
-	if _, err := agent.JoinHub(ctx, HubSpec{Addr: hubAddr, Token: "hubtoken"}); err != nil {
+	// Knowing the hub already, the agent joins with one session, so the hub
+	// can't call it on a first-use check's session as that closes.
+	if _, err := agent.JoinHub(ctx, HubSpec{Name: "hub", Fingerprint: hub.id.Fingerprint, Addr: hubAddr, Token: "hubtoken"}); err != nil {
 		t.Fatal(err)
 	}
 	waitPath(t, agent, "hub", PathDirect)
-	var err error
-	// The hub may still hold the session the join's first-use check opened.
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		var p *tunnel.Peer
-		if p, err = hub.Session(ctx, "b"); err != nil {
-			t.Fatal(err)
-		}
-		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err = p.Call(cctx, wire.MP2P, wire.P2PParams{Ufrag: "u", Pwd: "p", Candidates: []string{"x"}}, nil)
-		cancel()
-		if err == nil || err.Error() != "EOF" {
-			break
-		}
+	p, err := hub.Session(ctx, "b")
+	if err != nil {
+		t.Fatal(err)
 	}
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	err = p.Call(cctx, wire.MP2P, wire.P2PParams{Ufrag: "u", Pwd: "p", Candidates: []string{"x"}}, nil)
 	if err == nil || !strings.Contains(err.Error(), "may not") {
 		t.Errorf("a hub's offer was taken up: %v", err)
 	}

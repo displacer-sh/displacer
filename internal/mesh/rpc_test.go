@@ -30,7 +30,10 @@ func TestMesh_ExtraRPC_ByKind_OnlyListedKindsMayCall(t *testing.T) {
 	fromHub.From = []string{KindHub}
 	agent.cfg.RPCs = map[string]RPC{"agentOnly": fromHub}
 	aAddr := agent.listen(t, ctx)
-	if _, err := agent.JoinHub(ctx, HubSpec{Addr: hubAddr, Token: "hubtoken"}); err != nil {
+	// Knowing the hub already, the agent joins with one session. Otherwise it
+	// opens one to learn who the hub is and closes it, and the hub could
+	// still call the agent on that one.
+	if _, err := agent.JoinHub(ctx, HubSpec{Name: "hub", Fingerprint: hub.id.Fingerprint, Addr: hubAddr, Token: "hubtoken"}); err != nil {
 		t.Fatal(err)
 	}
 	laptop := newTestNode(t, ctx, "laptop", RoleLaptop, "")
