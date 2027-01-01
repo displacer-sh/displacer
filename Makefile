@@ -26,6 +26,8 @@ else
 RELEASE_PLATFORMS := darwin-amd64 darwin-arm64 linux-amd64 linux-arm64
 endif
 RELEASE_SRC       ?= .
+MAC_ARCHS         := arm64 amd64
+APP_CLI_FROM      ?=
 DIST              := dist/$(VERSION)
 NFPM              := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
 # Where a release's files are published: its GitHub release, tagged vVERSION.
@@ -47,7 +49,7 @@ SPARKLE_PUBLIC_KEY ?= $(shell cat macos/sparkle.pub 2>/dev/null)
 SPARKLE_BIN       := macos/.build/artifacts/sparkle/Sparkle/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help build install build-linux release app app-dist app-cli notary-status packages apt-repo ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version test-remote
+.PHONY: help build install build-linux release release-check release-build release-mac release-finish app app-dist app-cli notary-status packages apt-repo ui ui-dev ui-types ui-check e2e macos-test run test test-short test-race coverage lint fmt vet tidy check clean version test-remote
 
 help: ## list the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -64,16 +66,22 @@ build-linux: ## the same for Linux servers (arm64 and amd64), static
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build $(LDFLAGS) -o bin/displacer-linux-arm64 ./cmd/displacer
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build $(LDFLAGS) -o bin/displacer-linux-amd64 ./cmd/displacer
 
-# This target only reads the release key, and never makes one. minisign asks
-# for its password, or reads it from RELEASE_KEY_PASSWORD when that's set, as
-# a release built in CI does. SPARKLE_KEY_FILE is Sparkle's private
-# key (generate_keys -x); without it generate_appcast takes it from the
-# keychain.
-release: ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published (default: its GitHub release), SIGN_IDENTITY and NOTARY_PROFILE for the Mac, MAC=0 for Linux alone)
+# A release is three steps, so that CI can give a Mac only the one that
+# needs it: release-build compiles every platform's binary, release-mac signs
+# the Mac's and makes the app, and release-finish writes and signs the
+# manifest and makes the packages. Each works on what the last left in dist/.
+release: release-check ## every platform's binary, the Mac app, a manifest and its minisign signature in dist/VERSION (RELEASE_KEY=the secret key's path, RELEASE_URL=where it's published (default: its GitHub release), SIGN_IDENTITY and NOTARY_PROFILE for the Mac, MAC=0 for Linux alone)
 	@test -n "$(RELEASE_KEY)" || { echo "set RELEASE_KEY to the minisign secret key's path"; exit 1; }
 ifneq ($(MAC),0)
 	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE: the Mac binaries are signed and notarized"; exit 1; }
 endif
+	$(MAKE) release-build
+ifneq ($(MAC),0)
+	$(MAKE) release-mac
+endif
+	$(MAKE) release-finish
+
+release-check:
 	@test -n "$(RELEASE_URL)" || { echo "set RELEASE_URL to where dist/VERSION is published (the app's feed names its download there)"; exit 1; }
 	@test -n "$(RELEASE_KEYS)" || { echo "no public key in deploy/release/*.pub: agents built now could verify nothing"; exit 1; }
 	@test ! -f site/public/install.sh || for k in $$(echo "$(RELEASE_KEYS)" | tr , ' '); do \
@@ -81,20 +89,34 @@ endif
 	done
 	@case "$(VERSION)" in *dirty*) echo "$(VERSION): commit first"; exit 1;; esac
 	@go run ./cmd/release check-version $(if $(PRERELEASE),-allow-prerelease) $(VERSION)
+
+release-build: release-check ## a release's first step, on any machine: every platform's binary, unsigned, in dist/VERSION
 	rm -rf $(DIST) && mkdir -p $(DIST)
 	@for p in $(RELEASE_PLATFORMS); do \
 		echo "building displacer-$(VERSION)-$$p"; \
 		(cd $(RELEASE_SRC) && GOOS=$${p%-*} GOARCH=$${p#*-} CGO_ENABLED=0 go build $(RELEASE_GOFLAGS) -ldflags "$(RELEASE_LDFLAGS)" \
 			-o $(CURDIR)/$(DIST)/displacer-$(VERSION)-$$p ./cmd/displacer) || exit 1; \
 	done
-ifneq ($(MAC),0)
+
+release-mac: ## a release's second step, on a Mac, with no Go: sign and submit the Mac binaries, make the app that carries them, and its Sparkle feed
+	@test -n "$(SIGN_IDENTITY)" -a -n "$(NOTARY_PROFILE)" || { echo "set SIGN_IDENTITY and NOTARY_PROFILE"; exit 1; }
+	@for a in $(MAC_ARCHS); do \
+		test -x $(DIST)/displacer-$(VERSION)-darwin-$$a || { echo "$(DIST)/displacer-$(VERSION)-darwin-$$a: run make release-build"; exit 1; }; \
+	done
 	SIGN_IDENTITY="$(SIGN_IDENTITY)" macos/sign.sh $(DIST)/displacer-$(VERSION)-darwin-*
 	: >$(NOTARY_LOG)
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" NOTARY_LOG=$(NOTARY_LOG) macos/notarize.sh $(DIST)/displacer-$(VERSION)-darwin-*
-	$(MAKE) app-dist
+	$(MAKE) app-dist APP_CLI_FROM=$(DIST)/displacer-$(VERSION)-darwin
 	cp bin/Displacer.zip $(DIST)/Displacer-$(VERSION).zip
 	$(SPARKLE_BIN)/generate_appcast $(if $(SPARKLE_KEY_FILE),--ed-key-file "$(SPARKLE_KEY_FILE)") --download-url-prefix "$(RELEASE_URL)/" $(DIST)
-endif
+
+# This target only reads the release key, and never makes one. minisign asks
+# for its password, or reads it from RELEASE_KEY_PASSWORD when that's set, as
+# a release built in CI does. SPARKLE_KEY_FILE, which release-mac takes, is
+# Sparkle's private key (generate_keys -x); without it generate_appcast takes
+# it from the keychain.
+release-finish: ## a release's last step, on any machine: the manifest, its signature (RELEASE_KEY) and the packages
+	@test -n "$(RELEASE_KEY)" || { echo "set RELEASE_KEY to the minisign secret key's path"; exit 1; }
 	go run ./cmd/release manifest -version $(VERSION) -out $(DIST)/manifest.json -notes releases $(if $(filter 0,$(MAC)),,-appcast appcast.xml) \
 		$(foreach p,$(RELEASE_PLATFORMS),$(p)=$(DIST)/displacer-$(VERSION)-$(p))
 	@if [ -n "$${RELEASE_KEY_PASSWORD:-}" ]; then \
@@ -136,13 +158,19 @@ apt-repo: ## add dist/VERSION's .debs to the apt repository at APT_REPO, signed 
 	@test -n "$(APT_REPO)" -a -n "$(APT_KEY)" || { echo "set APT_REPO (the apt repo's checkout) and APT_KEY (go run ./cmd/release apt-key makes one)"; exit 1; }
 	go run ./cmd/release apt -repo "$(APT_REPO)" -key "$(APT_KEY)" $(wildcard $(DIST)/*.deb)
 
-# The CLI the app carries: RELEASE_SRC's, for both Mac architectures in one file.
+# The CLI the app carries: RELEASE_SRC's, for both Mac architectures in one
+# file. With APP_CLI_FROM it's put together from the binaries already built
+# at APP_CLI_FROM-arm64 and -amd64, as a release's are.
 app-cli: ## RELEASE_SRC's displacer for Apple silicon and Intel, as one binary in bin/app/
-	@mkdir -p bin/app/thin
-	@for a in arm64 amd64; do \
+	@rm -rf bin/app/thin && mkdir -p bin/app/thin
+ifneq ($(APP_CLI_FROM),)
+	@for a in $(MAC_ARCHS); do cp $(APP_CLI_FROM)-$$a bin/app/thin/displacer-$$a || exit 1; done
+else
+	@for a in $(MAC_ARCHS); do \
 		(cd $(RELEASE_SRC) && GOOS=darwin GOARCH=$$a CGO_ENABLED=0 go build $(RELEASE_GOFLAGS) -ldflags "$(RELEASE_LDFLAGS)" \
 			-o $(CURDIR)/bin/app/thin/displacer-$$a ./cmd/displacer) || exit 1; \
 	done
+endif
 	lipo -create -output bin/app/displacer bin/app/thin/displacer-arm64 bin/app/thin/displacer-amd64
 
 app: ui build ## the macOS menu bar app, bin/Displacer.app, with the UI (Swift; needs the Xcode command-line tools and Node)

@@ -7,6 +7,7 @@
 //
 //	go run ./cmd/release manifest -version 0.2.0 -out dist/0.2.0/manifest.json linux-amd64=dist/0.2.0/displacer-0.2.0-linux-amd64 ...
 //	go run ./cmd/release verify -keys RWQ...,RWQ... dist/0.2.0/manifest.json
+//	go run ./cmd/release notary-wait -key AuthKey.p8 -key-id ID -issuer UUID dist/notary-0.2.0.txt
 //	go run ./cmd/release brew -version 0.2.0 -url URL -dist dist/0.2.0 -out dist/0.2.0/homebrew
 //	go run ./cmd/release apt-key -out ~/keys/displacer-apt.asc
 //	go run ./cmd/release apt -repo ~/displacer-apt -key ~/keys/displacer-apt.asc dist/0.2.0/*.deb
@@ -25,7 +26,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: release manifest|verify|check-version|brew|apt-key|apt ...")
+		fmt.Fprintln(os.Stderr, "usage: release manifest|verify|check-version|notary-wait|brew|apt-key|apt ...")
 		os.Exit(2)
 	}
 	var err error
@@ -36,6 +37,8 @@ func main() {
 		err = verify(os.Args[2:])
 	case "check-version":
 		err = checkVersion(os.Args[2:])
+	case "notary-wait":
+		err = notaryWait(os.Args[2:])
 	case "brew":
 		err = brew(os.Args[2:])
 	case "apt-key":
@@ -43,7 +46,7 @@ func main() {
 	case "apt":
 		err = aptRepo(os.Args[2:])
 	default:
-		err = fmt.Errorf("unknown command %q: want manifest, verify, check-version, brew, apt-key or apt", os.Args[1])
+		err = fmt.Errorf("unknown command %q: want manifest, verify, check-version, notary-wait, brew, apt-key or apt", os.Args[1])
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "release:", err)
